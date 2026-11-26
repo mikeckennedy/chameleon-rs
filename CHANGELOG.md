@@ -5,7 +5,9 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.60] - 2026-11-26
+
+A `metal:fill-slot` body and the arguments of `render_partial` now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.
 
 chameleon-rs now follows Chameleon's `master` branch (`71e32cc`: 4.6.1 plus three fixes merged since), where it followed 4.6.0. Chameleon's suite at that commit, 238 tests, passes unmodified.
 
