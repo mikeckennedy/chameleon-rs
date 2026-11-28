@@ -12,6 +12,25 @@ for _name in ('CHAMELEON_EAGER', 'CHAMELEON_DEBUG', 'CHAMELEON_CACHE', 'CHAMELEO
 import pytest
 
 
+def name_process(title: str) -> None:
+    """Names this process for Activity Monitor and `ps` (see bench/procname.py); a no-op without
+    the dev tool `setproctitle`."""
+    try:
+        import setproctitle
+    except ImportError:
+        return
+    setproctitle.setproctitle(title)
+
+
+@pytest.fixture(autouse=True, scope='module')
+def process_title(request):
+    """The process is named for what it is running: `chameleon-rs-race` during the thread tests,
+    `chameleon-rs-fuzz` during the hypothesis suites, `chameleon-rs-test` otherwise."""
+    module = request.module.__name__.rpartition('.')[2]
+    role = 'race' if module == 'test_threads' else 'fuzz' if module.endswith('_fuzz') else 'test'
+    name_process(f'chameleon-rs-{role}')
+
+
 @pytest.fixture
 def configured(tmp_path):
     """`tmp_path` as the template folder for `render_partial` (built-in partials resolve against

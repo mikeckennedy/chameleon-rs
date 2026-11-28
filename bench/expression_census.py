@@ -128,4 +128,7 @@ def main(dirs: list[str]) -> None:
 
 
 if __name__ == '__main__':
+    from procname import name_process
+
+    name_process('chameleon-rs-bench')
     main(sys.argv[1:])

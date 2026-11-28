@@ -399,4 +399,8 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'bench'))
+    from procname import name_process
+
+    name_process('chameleon-rs-realsite')
     sys.exit(main())

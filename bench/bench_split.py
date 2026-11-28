@@ -54,6 +54,9 @@ def per_item(fn) -> float:
 
 
 if __name__ == '__main__':
+    from procname import name_process
+
+    name_process('chameleon-rs-bench')
     a, b, c = per_item(expressions_only), per_item(handwritten), per_item(chameleon)
     print(f'per item, n={N}')
     print(f'  (a) expressions only            {a * 1e9:7.0f} ns   {a / c:5.1%} of Chameleon')

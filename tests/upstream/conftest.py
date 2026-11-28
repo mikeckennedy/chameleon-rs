@@ -35,6 +35,14 @@ if ENGINE == 'rust':
 elif ENGINE != 'python':
     pytest.exit(f'Unknown CHAMELEON_ENGINE={ENGINE!r}; use "python" or "rust".', returncode=2)
 
+try:
+    # A name for Activity Monitor and `ps` (see bench/procname.py); `setproctitle` is a dev tool.
+    import setproctitle
+
+    setproctitle.setproctitle(f'chameleon-rs-upstream-{ENGINE}')
+except ImportError:
+    pass
+
 
 def _alias_vendored_test_module() -> None:
     # Fixture 079 does `import:chameleon.tests.test_templates.Message` and the test's

@@ -7,6 +7,9 @@ import sys
 import time
 
 from bench_render import make_videos, render, setup
+from procname import name_process
+
+name_process('chameleon-rs-profile')
 
 template = {'partials': 'home/listing.pt', 'inline': 'home/listing_inline.pt'}[sys.argv[1]]
 seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 5.0
