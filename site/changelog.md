@@ -3,6 +3,77 @@
 This changelog is generated automatically from [GitHub Releases](https://github.com/mikeckennedy/chameleon-rs/releases).
 
 
+# v0.3.60
+
+*2026-11-28* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.3.60)
+
+A `metal:fill-slot` body and the arguments of [render_partial](reference/render_partial.html#chameleon_rs.render_partial) now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.
+
+chameleon-rs now follows Chameleon's `master` branch (`71e32cc`: 4.6.1 plus three fixes merged since), where it followed 4.6.0. Chameleon's suite at that commit, 238 tests, passes unmodified.
+
+
+### Changed
+
+Behaviour that changed in Chameleon, and so here. The first three are on Chameleon's `master` and not in a release yet (the Compatibility page lists them under "Ahead of Chameleon 4.6.1"); the rest are in 4.6.1.
+
+- **`tal:on-error` no longer handles `RecursionError`** ([malthe/chameleon\[#462\](https://github.com/mikeckennedy/chameleon-rs/issues/462)](https://github.com/malthe/chameleon/issues/462)). A macro or a partial that includes itself without end raises it, where the handler's fallback was rendered after as many levels as the stack allowed.
+- **A slot fill is written where its slot is** ([malthe/chameleon\[#466\](https://github.com/mikeckennedy/chameleon-rs/issues/466)](https://github.com/malthe/chameleon/issues/466)). With the `metal:define-slot` inside `i18n:translate` or `i18n:name`, the fill came out before the translated text, as in Chameleon. Three of the five slot corner cases on the Compatibility page are gone with it.
+- **A default reads the name it is written with** ([malthe/chameleon\[#468\](https://github.com/mikeckennedy/chameleon-rs/issues/468)](https://github.com/malthe/chameleon/issues/468)): `${(lambda a=a: a)()}` and `def f(a=a)` in a `<?python ?>` block raised `NameError`, as in Chameleon, and a lambda's default could not read a parameter of the lambda around it.
+- **An unknown expression type is an `ExpressionError`**, not a bare `LookupError` ([malthe/chameleon\[#458\](https://github.com/mikeckennedy/chameleon-rs/issues/458)](https://github.com/malthe/chameleon/issues/458)): `tal:content="nocall: x"`, or `${markdown: x}` without Markdown configured. It has the expression and its position, and like any expression error it is raised at render time unless the template is strict.
+- **`tal:case` on the same element as `tal:switch` is a `LanguageError`** ([malthe/chameleon\[#461\](https://github.com/mikeckennedy/chameleon-rs/issues/461)](https://github.com/malthe/chameleon/pull/461)); it was an `AssertionError`.
+- **A slot fill of a Chameleon template older than that fix, rendered from a chameleon-rs template** that Chameleon itself called as a macro, is no longer moved into place. Only a site that renders both engines' templates in one page, on Chameleon 4.6.1 or older, could see it.
+- **A `<meta>` charset ends at whitespace** when a template's encoding is sniffed ([malthe/chameleon\[#457\](https://github.com/mikeckennedy/chameleon-rs/issues/457)](https://github.com/malthe/chameleon/pull/457)).
+
+
+### Fixed
+
+Two fixes to `<?python ?>` blocks from the review of our pull request to Chameleon ([malthe/chameleon\[#465\](https://github.com/mikeckennedy/chameleon-rs/issues/465)](https://github.com/malthe/chameleon/pull/465)), made the same way there:
+
+- **A name a code block binds with `def`, `class` or an import ends with its macro.** It stayed a plain name in every macro compiled after it, and in the main body: `${thing}` there raised `UnboundLocalError` (`NameError` in Chameleon) where the render data has a `thing`. Each macro is a function of its own, so the name is the template's there. Expressions in those macros also take the fast path again.
+- **`except E as name`, for a name a `def`, a class or an import had bound**, left it unbound once the handler ran, so reading it afterwards raised `UnboundLocalError` (in Chameleon too). It is the template's name then, as after any handler, and still the earlier binding if the handler didn't run.
+
+Fixes from a second reviewer's pass over rendering, async and `<?python ?>` blocks.
+
+Rendering:
+
+- **The last operand of `and` / `or` is no longer tested for truth.** `${fallback or report}` raised when `report`'s `__bool__` does (a lazy model object, an array); Python returns it as it is.
+- **A template whose render function was replaced is that function when used as a macro.** pyramid_chameleon's `macro=` sets one, and `metal:use-macro` of such a template rendered the whole template instead of the one macro.
+- **Non-ASCII text no longer slows compilation.** One character such as `·` between interpolations made every `${` try each candidate up to the end of the text: 800 fields took 0.8 s to compile, against 2 ms.
+- **A global `tal:define` that fails to unpack defines nothing.** With `tal:on-error` around `tal:define="global (x, y) row"`, the whole row became the global `x` and `y` and showed up after the next macro call.
+- **A repeated keyword argument is a `SyntaxError`**, as in Python: `${dict(x=1, x=2)}` rendered with the last value.
+- **Unpacking raises the iterator's own error.** A row that raised after its second column, unpacked into two names, was reported as `ValueError: too many values to unpack`.
+- **`locals()` and `vars()` without arguments** see the expression's frame, `econtext` included, as in Chameleon. After a `<?python ?>` block they, `dir()`, `eval` and `exec` also see what the block defined: `${eval('helper()')}` raised `NameError`.
+- **A condition tests each operand once.** `${a if flag and b else c}` asked `flag` for its truth twice when it was false, which is slow for a lazy object and wrong for one whose answer changes.
+- **A dict display evaluates its keys and values in Python's order**, so `{[]: 1, 'c': missing}` raises the `NameError` first.
+- **A template's `_render` set to `None`** raises `TypeError` when the template is used as a macro, as in Chameleon; the whole template was rendered.
+
+Async rendering:
+
+- **Overlapping reads of a partial's awaitable argument** (`asyncio.gather` of two reads) all get its value; the second reader got `None`. If the first reader is cancelled, the others get `RuntimeError: cannot reuse already awaited coroutine`, not a cancellation of their own.
+- **One coroutine passed under two keywords of a partial** (`a=v, b=v`) is awaited once; it raised `RuntimeError: cannot reuse already awaited coroutine`.
+- **A coroutine argument a partial never uses is closed** once nothing holds it any more, as is one made for a call whose later keyword fails. A render that went well warned that the coroutine was never awaited. A coroutine something else still holds is left alone: one a helper kept to await later, or one from the render data, which a partial that is not found used to close.
+
+`<?python ?>` blocks:
+
+- **A slot fill sees what a code block defined.** With helpers or imports in a `<?python ?>` block at the top of a page and the content in a layout's `metal:fill-slot`, `${fmt(x)}` in the fill raised `UnboundLocalError`. The fill now shares the namespace of the function that defines it, as Chameleon's closure does.
+- **So do the arguments of a native [render_partial](reference/render_partial.html#chameleon_rs.render_partial) call**: `${render_partial('card.pt', v=fmt(x))}` raised `NameError: fmt`.
+- **A parameter named like a template builtin** (`def f(template)`, `nothing`, `macros`) no longer breaks later reads of that builtin.
+- **A comprehension in a class body** no longer stores its targets in the template scope: `values = [a for a in items]` left the render data's `a` as the last item. Nor does a comprehension inside it.
+- **A class attribute or a parameter named `econtext`** no longer breaks name lookups after it (`AttributeError: 'str' object has no attribute 'get_name'`), however the class came to have it. Nor does any other binding of the name in a block: `econtext = ...`, a loop target.
+- **A class body reads its own namespace first for every name**, so one put there by `locals()['label'] = ...` or a metaclass's `__prepare__` is found.
+- **`nonlocal` works.** It was a `SyntaxError`, in Chameleon too, because the enclosing function's assignment was a store in the scope. That includes a name the function binds with a `match` capture, a `del` or a walrus in a comprehension.
+- **`except E as name` for a name declared `global`** in a class body or a method unbinds the template's name when the handler ends; render data of that name outlived it.
+- **A generator expression in a class body that runs after the class statement** reads the class by its name; it raised `NameError` or read render data of that name.
+- **`except E as name` in a class body** makes `name` the class's own, so a read of it before the handler no longer picks up an enclosing parameter or type parameter.
+- **`except E as a` on a function's own parameter** leaves it unbound after the handler, as in Python and Chameleon; the render data's `a` was read.
+- **`global len` followed by an assignment to `len` in a method** rebinds the builtin for the rest of the template, as a `def` of it did.
+- **A `match` capture is bound when its guard is false**, as in Python, and keeps a value the guard itself assigns to it.
+- **A `type` statement can name itself**: `type Tree = list[Tree]` raised `NameError`, and `type Alias = Alias` read render data of that name.
+- **A name a class body binds is, until then, the template's** wherever the class is: inside a generic class or a function, an enclosing type parameter, parameter or local of that name was read instead (`def f(a): class C: x = a; a = 1`), a `NameError` with `a` in the render data.
+- **`global a` inside `class Box[a]`**, in the body or a method, is the template's `a`; reads, writes, `del` and a `def`, `class` or `type` of it used the type parameter.
+- **`global Base` in a method of `class Base`** is the class: the read raised `NameError`, and an assignment was stored where the rest of the template didn't look.
+
+
 # v0.2.59
 
 *2026-11-23* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.2.59)

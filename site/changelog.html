@@ -112,7 +112,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="./chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-23">v0.2.59</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -164,7 +164,8 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul class="collapse">
-  <li><a href="#v0.2.59" id="toc-v0.2.59" class="nav-link active" data-scroll-target="#v0.2.59">v0.2.59</a></li>
+  <li><a href="#v0.3.60" id="toc-v0.3.60" class="nav-link active" data-scroll-target="#v0.3.60">v0.3.60</a></li>
+  <li><a href="#v0.2.59" id="toc-v0.2.59" class="nav-link" data-scroll-target="#v0.2.59">v0.2.59</a></li>
   <li><a href="#v0.2.58" id="toc-v0.2.58" class="nav-link" data-scroll-target="#v0.2.58">v0.2.58</a></li>
   <li><a href="#v0.2.57" id="toc-v0.2.57" class="nav-link" data-scroll-target="#v0.2.57">v0.2.57</a></li>
   <li><a href="#v0.1.56" id="toc-v0.1.56" class="nav-link" data-scroll-target="#v0.1.56">v0.1.56</a></li>
@@ -202,12 +203,79 @@ ul.task-list li input[type="checkbox"] {
 
 
 <p>This changelog is generated automatically from <a href="https://github.com/mikeckennedy/chameleon-rs/releases">GitHub Releases</a>.</p>
+<section id="v0.3.60" class="level1 changelog-version">
+<h1 class="changelog-version">v0.3.60</h1>
+<p><em>2026-11-28</em> · <a href="https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.3.60">GitHub</a></p>
+<p>A <code>metal:fill-slot</code> body and the arguments of <a href="reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> now see the functions and imports of a <code>&lt;?python ?&gt;</code> block, and this release has the fixes from two more reviews.</p>
+<p>chameleon-rs now follows Chameleon’s <code>master</code> branch (<code>71e32cc</code>: 4.6.1 plus three fixes merged since), where it followed 4.6.0. Chameleon’s suite at that commit, 238 tests, passes unmodified.</p>
+<section id="changed" class="level3">
+<h3 class="anchored" data-anchor-id="changed">Changed</h3>
+<p>Behaviour that changed in Chameleon, and so here. The first three are on Chameleon’s <code>master</code> and not in a release yet (the Compatibility page lists them under “Ahead of Chameleon 4.6.1”); the rest are in 4.6.1.</p>
+<ul>
+<li><strong><code>tal:on-error</code> no longer handles <code>RecursionError</code></strong> (<a href="https://github.com/malthe/chameleon/issues/462">malthe/chameleon[#462](https://github.com/mikeckennedy/chameleon-rs/issues/462)</a>). A macro or a partial that includes itself without end raises it, where the handler’s fallback was rendered after as many levels as the stack allowed.</li>
+<li><strong>A slot fill is written where its slot is</strong> (<a href="https://github.com/malthe/chameleon/issues/466">malthe/chameleon[#466](https://github.com/mikeckennedy/chameleon-rs/issues/466)</a>). With the <code>metal:define-slot</code> inside <code>i18n:translate</code> or <code>i18n:name</code>, the fill came out before the translated text, as in Chameleon. Three of the five slot corner cases on the Compatibility page are gone with it.</li>
+<li><strong>A default reads the name it is written with</strong> (<a href="https://github.com/malthe/chameleon/issues/468">malthe/chameleon[#468](https://github.com/mikeckennedy/chameleon-rs/issues/468)</a>): <code>${(lambda a=a: a)()}</code> and <code>def f(a=a)</code> in a <code>&lt;?python ?&gt;</code> block raised <code>NameError</code>, as in Chameleon, and a lambda’s default could not read a parameter of the lambda around it.</li>
+<li><strong>An unknown expression type is an <code>ExpressionError</code></strong>, not a bare <code>LookupError</code> (<a href="https://github.com/malthe/chameleon/issues/458">malthe/chameleon[#458](https://github.com/mikeckennedy/chameleon-rs/issues/458)</a>): <code>tal:content="nocall: x"</code>, or <code>${markdown: x}</code> without Markdown configured. It has the expression and its position, and like any expression error it is raised at render time unless the template is strict.</li>
+<li><strong><code>tal:case</code> on the same element as <code>tal:switch</code> is a <code>LanguageError</code></strong> (<a href="https://github.com/malthe/chameleon/pull/461">malthe/chameleon[#461](https://github.com/mikeckennedy/chameleon-rs/issues/461)</a>); it was an <code>AssertionError</code>.</li>
+<li><strong>A slot fill of a Chameleon template older than that fix, rendered from a chameleon-rs template</strong> that Chameleon itself called as a macro, is no longer moved into place. Only a site that renders both engines’ templates in one page, on Chameleon 4.6.1 or older, could see it.</li>
+<li><strong>A <code>&lt;meta&gt;</code> charset ends at whitespace</strong> when a template’s encoding is sniffed (<a href="https://github.com/malthe/chameleon/pull/457">malthe/chameleon[#457](https://github.com/mikeckennedy/chameleon-rs/issues/457)</a>).</li>
+</ul>
+</section>
+<section id="fixed" class="level3">
+<h3 class="anchored" data-anchor-id="fixed">Fixed</h3>
+<p>Two fixes to <code>&lt;?python ?&gt;</code> blocks from the review of our pull request to Chameleon (<a href="https://github.com/malthe/chameleon/pull/465">malthe/chameleon[#465](https://github.com/mikeckennedy/chameleon-rs/issues/465)</a>), made the same way there:</p>
+<ul>
+<li><strong>A name a code block binds with <code>def</code>, <code>class</code> or an import ends with its macro.</strong> It stayed a plain name in every macro compiled after it, and in the main body: <code>${thing}</code> there raised <code>UnboundLocalError</code> (<code>NameError</code> in Chameleon) where the render data has a <code>thing</code>. Each macro is a function of its own, so the name is the template’s there. Expressions in those macros also take the fast path again.</li>
+<li><strong><code>except E as name</code>, for a name a <code>def</code>, a class or an import had bound</strong>, left it unbound once the handler ran, so reading it afterwards raised <code>UnboundLocalError</code> (in Chameleon too). It is the template’s name then, as after any handler, and still the earlier binding if the handler didn’t run.</li>
+</ul>
+<p>Fixes from a second reviewer’s pass over rendering, async and <code>&lt;?python ?&gt;</code> blocks.</p>
+<p>Rendering:</p>
+<ul>
+<li><strong>The last operand of <code>and</code> / <code>or</code> is no longer tested for truth.</strong> <code>${fallback or report}</code> raised when <code>report</code>’s <code>__bool__</code> does (a lazy model object, an array); Python returns it as it is.</li>
+<li><strong>A template whose render function was replaced is that function when used as a macro.</strong> pyramid_chameleon’s <code>macro=</code> sets one, and <code>metal:use-macro</code> of such a template rendered the whole template instead of the one macro.</li>
+<li><strong>Non-ASCII text no longer slows compilation.</strong> One character such as <code>·</code> between interpolations made every <code>${</code> try each candidate up to the end of the text: 800 fields took 0.8 s to compile, against 2 ms.</li>
+<li><strong>A global <code>tal:define</code> that fails to unpack defines nothing.</strong> With <code>tal:on-error</code> around <code>tal:define="global (x, y) row"</code>, the whole row became the global <code>x</code> and <code>y</code> and showed up after the next macro call.</li>
+<li><strong>A repeated keyword argument is a <code>SyntaxError</code></strong>, as in Python: <code>${dict(x=1, x=2)}</code> rendered with the last value.</li>
+<li><strong>Unpacking raises the iterator’s own error.</strong> A row that raised after its second column, unpacked into two names, was reported as <code>ValueError: too many values to unpack</code>.</li>
+<li><strong><code>locals()</code> and <code>vars()</code> without arguments</strong> see the expression’s frame, <code>econtext</code> included, as in Chameleon. After a <code>&lt;?python ?&gt;</code> block they, <code>dir()</code>, <code>eval</code> and <code>exec</code> also see what the block defined: <code>${eval('helper()')}</code> raised <code>NameError</code>.</li>
+<li><strong>A condition tests each operand once.</strong> <code>${a if flag and b else c}</code> asked <code>flag</code> for its truth twice when it was false, which is slow for a lazy object and wrong for one whose answer changes.</li>
+<li><strong>A dict display evaluates its keys and values in Python’s order</strong>, so <code>{[]: 1, 'c': missing}</code> raises the <code>NameError</code> first.</li>
+<li><strong>A template’s <code>_render</code> set to <code>None</code></strong> raises <code>TypeError</code> when the template is used as a macro, as in Chameleon; the whole template was rendered.</li>
+</ul>
+<p>Async rendering:</p>
+<ul>
+<li><strong>Overlapping reads of a partial’s awaitable argument</strong> (<code>asyncio.gather</code> of two reads) all get its value; the second reader got <code>None</code>. If the first reader is cancelled, the others get <code>RuntimeError: cannot reuse already awaited coroutine</code>, not a cancellation of their own.</li>
+<li><strong>One coroutine passed under two keywords of a partial</strong> (<code>a=v, b=v</code>) is awaited once; it raised <code>RuntimeError: cannot reuse already awaited coroutine</code>.</li>
+<li><strong>A coroutine argument a partial never uses is closed</strong> once nothing holds it any more, as is one made for a call whose later keyword fails. A render that went well warned that the coroutine was never awaited. A coroutine something else still holds is left alone: one a helper kept to await later, or one from the render data, which a partial that is not found used to close.</li>
+</ul>
+<p><code>&lt;?python ?&gt;</code> blocks:</p>
+<ul>
+<li><strong>A slot fill sees what a code block defined.</strong> With helpers or imports in a <code>&lt;?python ?&gt;</code> block at the top of a page and the content in a layout’s <code>metal:fill-slot</code>, <code>${fmt(x)}</code> in the fill raised <code>UnboundLocalError</code>. The fill now shares the namespace of the function that defines it, as Chameleon’s closure does.</li>
+<li><strong>So do the arguments of a native <a href="reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> call</strong>: <code>${render_partial('card.pt', v=fmt(x))}</code> raised <code>NameError: fmt</code>.</li>
+<li><strong>A parameter named like a template builtin</strong> (<code>def f(template)</code>, <code>nothing</code>, <code>macros</code>) no longer breaks later reads of that builtin.</li>
+<li><strong>A comprehension in a class body</strong> no longer stores its targets in the template scope: <code>values = [a for a in items]</code> left the render data’s <code>a</code> as the last item. Nor does a comprehension inside it.</li>
+<li><strong>A class attribute or a parameter named <code>econtext</code></strong> no longer breaks name lookups after it (<code>AttributeError: 'str' object has no attribute 'get_name'</code>), however the class came to have it. Nor does any other binding of the name in a block: <code>econtext = ...</code>, a loop target.</li>
+<li><strong>A class body reads its own namespace first for every name</strong>, so one put there by <code>locals()['label'] = ...</code> or a metaclass’s <code>__prepare__</code> is found.</li>
+<li><strong><code>nonlocal</code> works.</strong> It was a <code>SyntaxError</code>, in Chameleon too, because the enclosing function’s assignment was a store in the scope. That includes a name the function binds with a <code>match</code> capture, a <code>del</code> or a walrus in a comprehension.</li>
+<li><strong><code>except E as name</code> for a name declared <code>global</code></strong> in a class body or a method unbinds the template’s name when the handler ends; render data of that name outlived it.</li>
+<li><strong>A generator expression in a class body that runs after the class statement</strong> reads the class by its name; it raised <code>NameError</code> or read render data of that name.</li>
+<li><strong><code>except E as name</code> in a class body</strong> makes <code>name</code> the class’s own, so a read of it before the handler no longer picks up an enclosing parameter or type parameter.</li>
+<li><strong><code>except E as a</code> on a function’s own parameter</strong> leaves it unbound after the handler, as in Python and Chameleon; the render data’s <code>a</code> was read.</li>
+<li><strong><code>global len</code> followed by an assignment to <code>len</code> in a method</strong> rebinds the builtin for the rest of the template, as a <code>def</code> of it did.</li>
+<li><strong>A <code>match</code> capture is bound when its guard is false</strong>, as in Python, and keeps a value the guard itself assigns to it.</li>
+<li><strong>A <code>type</code> statement can name itself</strong>: <code>type Tree = list[Tree]</code> raised <code>NameError</code>, and <code>type Alias = Alias</code> read render data of that name.</li>
+<li><strong>A name a class body binds is, until then, the template’s</strong> wherever the class is: inside a generic class or a function, an enclosing type parameter, parameter or local of that name was read instead (<code>def f(a): class C: x = a; a = 1</code>), a <code>NameError</code> with <code>a</code> in the render data.</li>
+<li><strong><code>global a</code> inside <code>class Box[a]</code></strong>, in the body or a method, is the template’s <code>a</code>; reads, writes, <code>del</code> and a <code>def</code>, <code>class</code> or <code>type</code> of it used the type parameter.</li>
+<li><strong><code>global Base</code> in a method of <code>class Base</code></strong> is the class: the read raised <code>NameError</code>, and an assignment was stored where the rest of the template didn’t look.</li>
+</ul>
+</section>
+</section>
 <section id="v0.2.59" class="level1 changelog-version">
 <h1 class="changelog-version">v0.2.59</h1>
 <p><em>2026-11-23</em> · <a href="https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.2.59">GitHub</a></p>
 <p>Fixes from seven more rounds of review of <code>&lt;?python ?&gt;</code> blocks: class bodies, <code>global</code>, type parameters and <code>type</code> statements now scope names as Python does.</p>
-<section id="fixed" class="level3">
-<h3 class="anchored" data-anchor-id="fixed">Fixed</h3>
+<section id="fixed-1" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-1">Fixed</h3>
 <p>Class bodies in <code>&lt;?python ?&gt;</code> blocks, which have had Python’s scoping since 0.2.57 (Chameleon has none: reading the class there is a <code>NameError</code>):</p>
 <ul>
 <li><strong>A comprehension or generator expression in a class body</strong> that read a name the class also binds raised <code>NameError</code>. It reads the template’s name, as in Python; only its first iterable sees the class’s.</li>
@@ -242,8 +310,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>A directory’s name could still grow the decorator APIs’ template cache</strong> after 0.2.57: an absolute path to it under the default settings, and with <code>strict_names</code> every case spelling on a case-insensitive filesystem. The loader keeps no template for a name that is not a file.</li>
 </ul>
 </section>
-<section id="fixed-1" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-1">Fixed</h3>
+<section id="fixed-2" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-2">Fixed</h3>
 <ul>
 <li><strong>A template builtin read inside a <code>lambda</code> raised <code>KeyError: '__rs_tpl'</code></strong> (0.2.57): <code>${(lambda q: q or nothing)(0)}</code>, or <a href="reference/flask.template.html#chameleon_rs.flask.template" class="gdls-link gdls-code">template</a>, <code>macros</code> and the others, in any expression.</li>
 <li><strong>Type parameters of a <code>def</code> or <code>class</code> in a <code>&lt;?python ?&gt;</code> block were not rewritten</strong> (0.2.57): a bound from the render data (<code>def f[T: Base]</code>) raised <code>NameError</code>.</li>
@@ -268,8 +336,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>The task limit of a concurrent render did not hold inside a partial rendering as a task.</strong> Each such partial started tasks of its own, as many as the page may, the count set by render data. A <code>[@concurrent](https://github.com/concurrent)</code> call in a partial is awaited in place, as documented.</li>
 </ul>
 </section>
-<section id="changed" class="level3">
-<h3 class="anchored" data-anchor-id="changed">Changed</h3>
+<section id="changed-1" class="level3">
+<h3 class="anchored" data-anchor-id="changed-1">Changed</h3>
 <ul>
 <li><strong>A <code>&lt;?python ?&gt;</code> block binds the names Python binds without an assignment</strong>: <code>except ... as</code>, <code>class</code>, <code>async def</code> and the captures of a <code>match</code>. Chameleon’s name rewriting misses them, so reading one raised <code>NameError</code>, or read render data of the same name. A template that relied on that <code>NameError</code> (<code>${C | 7}</code> after <code>class C</code>) renders differently.</li>
 <li><strong>A class body in a <code>&lt;?python ?&gt;</code> block is Python’s.</strong> Its assignments, annotations and methods are the class’s attributes, so <code>class C: v = 3</code> has <code>C.v</code> and a dataclass has its fields. Chameleon stores such an assignment in the template scope: a template that read <code>${v}</code> afterwards must read <code>${C.v}</code>. What a method assigns is still stored in the template scope, as in any <code>def</code>.</li>
@@ -277,8 +345,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>A template whose file does not exist is not kept by the loader</strong> (see Security): <code>loader['/missing.pt']</code> is a new object each time, until the file exists.</li>
 </ul>
 </section>
-<section id="fixed-2" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-2">Fixed</h3>
+<section id="fixed-3" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-3">Fixed</h3>
 <ul>
 <li><strong>Assigning to an attribute in a <code>&lt;?python ?&gt;</code> block was a <code>SyntaxError</code></strong> (<code>x.a = 1</code>, <code>x.a += 2</code>, <code>del x.a</code>), where Chameleon runs it.</li>
 <li><strong>A sub-expression of a custom expression type could not read what a <code>&lt;?python ?&gt;</code> block defined</strong> (a <code>def</code>, an import): <code>UnboundLocalError</code>, where Chameleon renders.</li>
@@ -304,8 +372,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>Placeholder nonces for concurrent renders come from the operating system’s random source</strong>, rather than from SipHash keys over a counter. Both were unpredictable; the new source needs no argument for it.</li>
 </ul>
 </section>
-<section id="fixed-3" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-3">Fixed</h3>
+<section id="fixed-4" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-4">Fixed</h3>
 <ul>
 <li><strong>A value of several parts in a slot body kept the parts written before an error</strong> when one part rendered a native partial whose own slot body had such a value: the inner value cleared the record of the outer one, so a <code>tal:on-error</code> around it kept output Chameleon never writes.</li>
 <li><strong><code>tal:case</code> awaited a coroutine passed to <a href="reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> twice</strong> (<code>RuntimeError: cannot reuse already awaited coroutine</code>) when the case did not match: the <code>default</code> comparison evaluates the expression again, as in Chameleon, and now reuses the awaited value.</li>
@@ -337,8 +405,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>An expression nested deeply could crash the process on a small thread stack.</strong> The compile’s nesting limit is measured on the thread that compiles, but evaluation recurses on the thread that renders: the deepest expressions it allowed (a few hundred levels of <code>a + a + ...</code>, <code>not not ...</code> or an attribute chain) overflowed a 128 to 256 KiB worker thread’s stack (SIGBUS). Expressions deeper than 64 levels now check the stack left before they are evaluated and raise <code>RecursionError</code>.</li>
 </ul>
 </section>
-<section id="fixed-4" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-4">Fixed</h3>
+<section id="fixed-5" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-5">Fixed</h3>
 <ul>
 <li><strong>Errors inside a slot fill name the expression that failed</strong> (malthe/chameleon<a href="https://github.com/mikeckennedy/chameleon-rs/issues/447">#447</a>, reported by gelbi123; also <a href="https://github.com/mikeckennedy/chameleon-rs/issues/291">#291</a>, reported by Franco Pellegrini, and <a href="https://github.com/mikeckennedy/chameleon-rs/issues/259">#259</a>, reported by castilma). An error in a <code>metal:fill-slot</code> body was reported at the page’s <code>metal:use-macro</code>, often after the macro’s last expression, which had nothing to do with it: in Plone, every error in a view’s content pointed at <code>context/main_template/macros/master</code>. The message now leads with the fill’s failing expression, its file, line and source, followed by the <code>use-macro</code> that led there; the macro’s unrelated expression is gone. Errors outside slot fills are reported as before. This changes messages Chameleon gets wrong; see “Chameleon bugs fixed” in the compatibility guide.</li>
 <li><strong><code>render_async(offload=True)</code> lost the caller’s context variables</strong> on Python 3.12 to 3.14: the worker thread ran without the calling task’s <code>contextvars</code> (a request’s, a framework’s current app, tracing spans). Offloaded renders now run in <code>asyncio.to_thread</code>, which copies them.</li>
@@ -362,8 +430,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong><code>chameleon_rs.template.HTML5_BOOLEAN_ATTRIBUTES</code></strong> (<a href="https://github.com/mikeckennedy/chameleon-rs/issues/11">#11</a>, reported by zopyx): Chameleon’s 12 boolean attributes plus HTML5’s 20 (<code>required</code>, <code>autofocus</code>, <code>formnovalidate</code>, …), the set z3c.pt uses for Zope and Plone. Set <code>boolean_attributes = HTML5_BOOLEAN_ATTRIBUTES</code> to render <code>required="required"</code> instead of <code>required="True"</code>. The default stays Chameleon’s.</li>
 </ul>
 </section>
-<section id="fixed-5" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-5">Fixed</h3>
+<section id="fixed-6" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-6">Fixed</h3>
 <ul>
 <li><strong>A valueless attribute given a value is written <code>name="value"</code></strong> (malthe/chameleon<a href="https://github.com/mikeckennedy/chameleon-rs/issues/429">#429</a>, reported by petschki): <code>&lt;input disabled tal:attributes="disabled True"&gt;</code> rendered <code>&lt;input disableddisabled&gt;</code>, and the same for any valueless attribute set by <code>tal:attributes</code> or translated by <code>i18n:attributes</code> (<code>titlehello</code>, <code>altAlt</code>). It’s now written as an added attribute is, <code>disabled="disabled"</code>. <code>default</code> still keeps the attribute as written (<code>checked</code>). This changes output that Chameleon gets wrong; see “Chameleon bugs fixed” in the compatibility guide.</li>
 <li><strong><code>repeat</code> in a recursive macro</strong> (malthe/chameleon<a href="https://github.com/mikeckennedy/chameleon-rs/issues/177">#177</a>, reported by marcidy): when a loop ended inside a loop of the same name, <code>repeat.item</code> kept the inner loop’s item, so the outer loop’s next items read its <code>index</code> and <code>number</code> (<code>-1</code> and <code>0</code> after a leaf’s empty loop). The outer loop’s item is put back when the inner loop ends. Loops one after another still leave the last loop’s item, and a <code>repeat</code> passed in by the caller is left alone.</li>
@@ -381,8 +449,8 @@ ul.task-list li input[type="checkbox"] {
 <h1 class="changelog-version">v0.1.53</h1>
 <p><em>2026-10-30</em> · <a href="https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.1.53">GitHub</a></p>
 <p>Less shared reference counting per render on free-threaded Python.</p>
-<section id="changed-1" class="level3">
-<h3 class="anchored" data-anchor-id="changed-1">Changed</h3>
+<section id="changed-2" class="level3">
+<h3 class="anchored" data-anchor-id="changed-2">Changed</h3>
 <ul>
 <li><strong>Less shared reference counting per render on free-threaded Python,</strong> from Kitewing’s profile of a page served over HTTP. Each of these updated a count every rendering thread shares:
 <ul>
@@ -399,14 +467,14 @@ ul.task-list li input[type="checkbox"] {
 <h1 class="changelog-version">v0.1.52</h1>
 <p><em>2026-10-30</em> · <a href="https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.1.52">GitHub</a></p>
 <p>Free-threaded scaling for pages with partials, and three bugs found on the way.</p>
-<section id="changed-2" class="level3">
-<h3 class="anchored" data-anchor-id="changed-2">Changed</h3>
+<section id="changed-3" class="level3">
+<h3 class="anchored" data-anchor-id="changed-3">Changed</h3>
 <ul>
 <li><strong>Pages with partials scale across threads on free-threaded Python.</strong> Every partial call copied the template’s render defaults (<code>__translate</code>, <code>__decode</code>, …) from one dict shared by every thread, and on free-threaded CPython reading a dict takes its lock: six threads rendering a page with 52 partials did 2.4× the work of one. A loop or a mention of <code>repeat</code> now only gives a scope a fresh <code>repeat</code>. The defaults are copied in only where a template can see them (it names <code>econtext</code>, <code>rcontext</code> or a default, has names only known at render time, or calls a macro); an error message still lists them, as Chameleon’s does. Switching between a page’s and its partials’ frames no longer takes references to shared objects, and on free-threaded builds the string constants of templates read from files are interned, as CPython does for code constants (never those of a template made from a string, which may be one per request). At six threads a page with partials now scales 3.7× (37,500 renders a second where it was 22,900), and a flat template shared by every thread 4.3×.</li>
 </ul>
 </section>
-<section id="fixed-6" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-6">Fixed</h3>
+<section id="fixed-7" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-7">Fixed</h3>
 <ul>
 <li><strong>A partial whose code read a render default by its plain name</strong> (<code>translate</code>, <code>decode</code>, <code>on_error_handler</code>, which expressions read as <code>econtext['__translate']</code> and so on) raised <code>KeyError</code> when it had no loop.</li>
 <li><strong>An async render of a macro recursing until <code>tal:on-error</code> caught the <code>RecursionError</code> rendered fewer levels than Chameleon</strong> (936 against 991 at the default limit): it kept a fixed reserve of 64 frames. It now measures the stack as a sync render does, and stops where <a href="reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> called in place of <code>await render_async(...)</code> would.</li>
@@ -436,8 +504,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong><code>CHAMELEON_CONCURRENT_LIMIT</code></strong> (default 64): one asynchronous render starts at most this many tasks for <code>[@concurrent](https://github.com/concurrent)</code> calls and concurrent partials; further calls are awaited in place, so a <code>tal:repeat</code> over request-sized data can’t fan out without bound.</li>
 </ul>
 </section>
-<section id="fixed-7" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-7">Fixed</h3>
+<section id="fixed-8" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-8">Fixed</h3>
 <ul>
 <li><strong>A <code>tal:on-error</code> inside a <code>metal:fill-slot</code> kept text Chameleon drops</strong>, when the macro’s slot sits inside an <code>i18n:translate</code> or <code>i18n:name</code>. Chameleon writes a text node with its <code>${...}</code> expressions (and an interpolated attribute value) as one string, so when an expression fails, the text before it in that node was never written. chameleon-rs wrote it first: <code>&lt;i&gt;a&lt;i&gt;E&lt;/i&gt;</code> where Chameleon gives <code>&lt;i&gt;&lt;i&gt;E&lt;/i&gt;</code>. The last of the slot-body known differences of this kind; the render fuzzer now generates handlers in such bodies.</li>
 <li><strong>A cancellation during an async render’s cleanup was swallowed.</strong> When a <code>[@concurrent](https://github.com/concurrent)</code> call failed, the render cancelled the others and waited for their <code>finally</code> blocks; a <code>CancelledError</code> arriving then (a client disconnect, <code>asyncio.timeout</code>, <code>wait_for</code>) was replaced by the template’s error, so a disconnect became a logged 500 and a timeout never fired. Cancellation now wins, with the template error as its context.</li>
@@ -456,8 +524,8 @@ ul.task-list li input[type="checkbox"] {
 <li>The README said async rendering never blocks the event loop; it never blocks it on I/O. A page that is all CPU work holds the loop while it renders (see “Offloading a render to a thread”).</li>
 </ul>
 </section>
-<section id="changed-3" class="level3">
-<h3 class="anchored" data-anchor-id="changed-3">Changed</h3>
+<section id="changed-4" class="level3">
+<h3 class="anchored" data-anchor-id="changed-4">Changed</h3>
 <ul>
 <li>The Jinja-shaped engines’ <a href="reference/starlette.Templates.html#chameleon_rs.starlette.Templates.get_template" class="gdls-link gdls-code">get_template()</a> (Starlette, Litestar, Robyn) remembers the names it found when templates don’t reload, as the decorator API does: a name seen before costs no <code>stat</code> (0.5 µs, from 2.3 µs).</li>
 </ul>
@@ -486,8 +554,8 @@ ul.task-list li input[type="checkbox"] {
 <li><strong>More deep nesting crashes fixed:</strong> <code>chameleon_rs.parser.ElementParser</code>, and compiles on small thread stacks or with most of the stack already used, overflowed the native stack. Compiling now also checks the stack actually left (with the <code>stacker</code> crate).</li>
 </ul>
 </section>
-<section id="fixed-8" class="level3">
-<h3 class="anchored" data-anchor-id="fixed-8">Fixed</h3>
+<section id="fixed-9" class="level3">
+<h3 class="anchored" data-anchor-id="fixed-9">Fixed</h3>
 <ul>
 <li>A directory name given to <a href="reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> or a Jinja-style <a href="reference/starlette.Templates.html#chameleon_rs.starlette.Templates.get_template" class="gdls-link gdls-code">get_template</a> is “not found”, rather than an <code>IsADirectoryError</code>. <a href="reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonTemplate</a> raises <a href="reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">TemplateNotFound</a> for a missing file too.</li>
 <li>With nothing configured, a template loaded by a <a href="reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> below a package’s <code>templates</code> folder finds partials elsewhere in that folder again (a Pyramid layout).</li>
