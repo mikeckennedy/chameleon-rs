@@ -114,7 +114,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-20">v0.2.58</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-23">v0.2.59</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -345,6 +345,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#behaviour-of-the-helper-libraries" id="toc-behaviour-of-the-helper-libraries" class="nav-link" data-scroll-target="#behaviour-of-the-helper-libraries">Behaviour of the helper libraries</a></li>
   <li><a href="#render_async-and-a-replaced-render" id="toc-render_async-and-a-replaced-render" class="nav-link" data-scroll-target="#render_async-and-a-replaced-render"><code>render_async</code> and a replaced <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a></a></li>
   <li><a href="#chameleon-bugs-fixed" id="toc-chameleon-bugs-fixed" class="nav-link" data-scroll-target="#chameleon-bugs-fixed">Chameleon bugs fixed</a></li>
+  <li><a href="#ahead-of-chameleon-4.6.1" id="toc-ahead-of-chameleon-4.6.1" class="nav-link" data-scroll-target="#ahead-of-chameleon-4.6.1">Ahead of Chameleon 4.6.1</a></li>
   </ul></li>
   <li><a href="#found-a-difference" id="toc-found-a-difference" class="nav-link" data-scroll-target="#found-a-difference">Found a difference?</a></li>
   </ul>
@@ -373,6 +374,7 @@ ul.task-list li input[type="checkbox"] {
 
 
 <p>chameleon-rs’s goal is to produce exactly what Chameleon produces, for every template, and to raise the same errors. This page says how that’s measured, and lists the few places where chameleon-rs knowingly differs.</p>
+<p>“Chameleon” here is its <code>master</code> branch as of 2026-11-24: 4.6.1 plus three fixes merged since, which its next release will have. Where that differs from the released 4.6.1, chameleon-rs follows <code>master</code>: see <a href="#ahead-of-chameleon-4.6.1">Ahead of Chameleon 4.6.1</a>.</p>
 <section id="how-its-measured" class="level1">
 <h1>How it’s measured</h1>
 <p>Each level is a check that runs on every change:</p>
@@ -385,8 +387,8 @@ ul.task-list li input[type="checkbox"] {
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>Chameleon’s own test suite.</strong> All 233 tests, vendored unmodified, run against chameleon-rs.</td>
-<td>Every test that passes on Chameleon passes on chameleon-rs: 227 of 227. The other 6 depend on the test environment and are skipped on both engines.</td>
+<td><strong>Chameleon’s own test suite.</strong> All 244 tests, vendored unmodified, run against chameleon-rs.</td>
+<td>Every test that passes on Chameleon passes on chameleon-rs: 238 of 238. The other 6 depend on the test environment and are skipped on both engines.</td>
 </tr>
 <tr class="even">
 <td><strong>Fixture renders.</strong> Every input template in Chameleon’s test suite, rendered by both engines.</td>
@@ -466,13 +468,10 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="corner-cases-in-slot-bodies" class="level2">
 <h2 class="anchored" data-anchor-id="corner-cases-in-slot-bodies">Corner cases in slot bodies</h2>
-<p>Five cases, all involving the slot fills of a macro call together with <code>tal:on-error</code> or i18n settings, render differently. No real template we’ve seen does this; each is pinned by a test that fails if the behaviour changes.</p>
+<p>Two cases, both involving the slot fills of a macro call together with <code>tal:on-error</code> or i18n settings, render differently. No real template we’ve seen does this; each is pinned by a test that fails if the behaviour changes.</p>
 <ul>
-<li><strong>A failing expression under a handler in a slot body</strong> whose slot sits inside <code>i18n:translate</code> or <code>i18n:name</code>. Chameleon writes a text node and its expressions as one piece, so when an expression fails, the text before it in the same node is dropped with it. chameleon-rs writes that text first, so it stays (<code>&lt;q&gt;Q</code> where Chameleon gives <code>&lt;q&gt;</code>).</li>
-<li><strong>A handler on an <code>i18n:name</code> element</strong> whose content calls a macro that fails partway: the same difference, for the text of the failing node inside the macro.</li>
-<li><strong>A handler around a nested macro call in a slot body</strong> whose slot sits inside <code>i18n:translate</code> or <code>i18n:name</code>, when the nested call’s own fill fails. Chameleon keeps the start tag of the failed fill and never closes it (<code>T &lt;u&gt;E U</code>). chameleon-rs takes the failed fill’s output back (<code>T E U</code>).</li>
+<li><strong>A handler on an <code>i18n:name</code> element</strong> whose content calls a macro that fails partway. Chameleon writes a text node and its expressions as one piece, so when an expression fails, the text before it in the same node is dropped with it. chameleon-rs writes that text first, so it stays.</li>
 <li><strong>A fill no macro took</strong>, used by a later macro call while the calling template has different <code>i18n:domain</code>, <code>i18n:context</code> or <code>i18n:target</code> settings: values converted by that fill use the settings where it was defined. Chameleon uses the settings at the later call.</li>
-<li><strong>A fill no macro took, defined inside <code>i18n:name</code></strong>, used by a later macro call. Chameleon renders that slot empty, without even its default content (<code>M2[]</code>). chameleon-rs renders the fill (<code>M2[&lt;i&gt;FILL&lt;/i&gt;]</code>), as both engines do when the fill is defined anywhere else.</li>
 </ul>
 </section>
 <section id="behaviour-of-the-helper-libraries" class="level2">
@@ -534,6 +533,51 @@ ul.task-list li input[type="checkbox"] {
 <td>A <code>type</code> statement in a <code>&lt;?python ?&gt;</code> block: <code>type Pair[T] = tuple[T, T]</code></td>
 <td><code>SyntaxError</code>.</td>
 <td>The alias is a name of the template, as a <code>def</code> is.</td>
+</tr>
+<tr class="even">
+<td><code>nonlocal</code> in a <code>&lt;?python ?&gt;</code> block: a counter that a nested function increments</td>
+<td><code>SyntaxError: no binding for nonlocal</code>, because the enclosing function’s assignment is stored in the template’s scope.</td>
+<td>The name is a local of the function that binds it, as in Python.</td>
+</tr>
+<tr class="odd">
+<td>A translation or an <code>__html__</code> method that returns something other than a string, inside <code>tal:on-error</code></td>
+<td>The <code>TypeError</code> is raised when the output is joined, after the handler has been left, so the render fails.</td>
+<td>The error is raised at the element, and the handler’s fallback is rendered.</td>
+</tr>
+<tr class="even">
+<td>A <code>tal:attributes</code> dictionary whose value translates to <code>None</code></td>
+<td><code>TypeError: can only concatenate str (not "NoneType") to str</code>.</td>
+<td>The attribute is written with an empty value.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="ahead-of-chameleon-4.6.1" class="level2">
+<h2 class="anchored" data-anchor-id="ahead-of-chameleon-4.6.1">Ahead of Chameleon 4.6.1</h2>
+<p>These are fixed on Chameleon’s <code>master</code> and not yet in a release. chameleon-rs behaves as <code>master</code> does, so a site moving from Chameleon 4.6.1 sees them change:</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Template</th>
+<th>Chameleon 4.6.1</th>
+<th>Chameleon <code>master</code> and chameleon-rs</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A macro that calls itself without end inside <code>tal:on-error</code> (<a href="https://github.com/malthe/chameleon/issues/462">#462</a>)</td>
+<td>Renders until the stack runs out, then the handler’s fallback: output that depends on how deep the caller is.</td>
+<td><code>RecursionError</code>. <code>tal:on-error</code> handles no <code>RecursionError</code>, from a partial either.</td>
+</tr>
+<tr class="even">
+<td>A slot fill whose <code>metal:define-slot</code> is inside <code>i18n:translate</code> or <code>i18n:name</code> (<a href="https://github.com/malthe/chameleon/issues/466">#466</a>)</td>
+<td>The fill comes out before the translated text.</td>
+<td>The fill comes out where the slot is.</td>
+</tr>
+<tr class="odd">
+<td>A default that reads a name: <code>lambda a=a: a</code>, <code>def f(a=a)</code> in a <code>&lt;?python ?&gt;</code> block (<a href="https://github.com/malthe/chameleon/issues/468">#468</a>)</td>
+<td><code>NameError</code>.</td>
+<td>The default is the template’s <code>a</code>.</td>
 </tr>
 </tbody>
 </table>
