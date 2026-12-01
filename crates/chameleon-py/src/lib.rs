@@ -44,7 +44,7 @@ mod _native {
     #[pymodule_export]
     use super::markdown::{MarkdownProfile, markdown_cache_info, markdown_cache_limits, set_markdown_cache};
     #[pymodule_export]
-    use super::program::{DefaultMarker, Program, render_page, render_page_async};
+    use super::program::{DefaultMarker, Program, current_request, render_page, render_page_async, render_view};
     #[pymodule_export]
     use super::repeat::RepeatDict;
     #[pymodule_export]

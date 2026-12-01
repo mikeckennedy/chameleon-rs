@@ -281,6 +281,55 @@ impl Expr {
         }
     }
 
+    /// The templates this expression names by a literal path, as `(kind, path)`: `"partial"`
+    /// for `render_partial('path', ...)`, `"load"` for `load: path` (one per alternative of a
+    /// pipe). A path computed at render time is not listed.
+    pub(crate) fn literal_paths(&self, py: Python<'_>, out: &mut Vec<(&'static str, String)>) {
+        let mut pending = vec![self];
+        while let Some(e) = pending.pop() {
+            if let Self::Call { func, args, .. } = e
+                && let Some(first) = args.first()
+            {
+                let kind = match func.as_ref() {
+                    Self::Name(n) | Self::Builtin(n, _) | Self::TemplateBuiltin(n)
+                        if n.bind(py) == "render_partial" =>
+                    {
+                        Some("partial")
+                    }
+                    Self::RenderBuiltin(n) if n.bind(py) == "__loader" => Some("load"),
+                    _ => None,
+                };
+                // Stripped, as the loader and `render_partial` strip a path.
+                if let Some(kind) = kind
+                    && let Some(path) = first.literal_str(py).map(|p| p.trim().to_owned())
+                    && !out.iter().any(|(k, p)| *k == kind && *p == path)
+                {
+                    out.push((kind, path));
+                }
+            }
+            e.for_each_child(&mut |child| pending.push(child));
+        }
+    }
+
+    /// The text of a constant string (or of an interpolated string with no expressions).
+    fn literal_str(&self, py: Python<'_>) -> Option<String> {
+        match self {
+            Self::Token(_, _, e) => e.literal_str(py),
+            Self::Const(v) => v.bind(py).cast::<PyString>().ok().map(ToString::to_string),
+            Self::Interp(s) => {
+                let mut text = String::new();
+                for part in &s.parts {
+                    match part {
+                        StrPart::Text(t) => text.push_str(&t.bind(py).to_string()),
+                        StrPart::Expr(_) => return None,
+                    }
+                }
+                Some(text)
+            }
+            _ => None,
+        }
+    }
+
     /// Calls `f` on each direct sub-expression (a `string:`'s parts and a custom type's
     /// sub-expressions included).
     fn for_each_child<'a>(&'a self, f: &mut impl FnMut(&'a Expr)) {
@@ -647,6 +696,7 @@ pub(crate) struct Model<'py> {
 }
 
 /// Render-wide state shared by every frame.
+#[allow(clippy::struct_excessive_bools)] // the render's independent flags
 pub(crate) struct RenderCtx<'py> {
     pub(crate) marker: Bound<'py, PyAny>,
     /// Native partial frames: their units (builtins, defaults, `rcontext`) and the render's
@@ -695,6 +745,13 @@ pub(crate) struct RenderCtx<'py> {
     pub(crate) nonce: Cell<u128>,
     /// An asynchronous render's answers to "is this type awaitable".
     pub(crate) await_types: crate::awaitable::AwaitTypes<'py>,
+    /// The request of a render for a web framework (`render_view`): every native partial frame
+    /// of the render gets it as its variable `req`, besides its arguments, and a partial called
+    /// with `req=` is refused.
+    pub(crate) req: Option<Bound<'py, PyAny>>,
+    /// A synchronous render that raises `TypeError` where an expression's final value is
+    /// awaitable (the values an asynchronous render would await), instead of writing it.
+    pub(crate) refuse_awaitables: bool,
 }
 
 /// What expressions see of the active frame: its template's builtins (a macro's are those
@@ -812,6 +869,8 @@ impl<'py> RenderCtx<'py> {
             deferred: RefCell::new(Vec::new()),
             nonce: Cell::new(0),
             await_types: RefCell::new(Vec::new()),
+            req: None,
+            refuse_awaitables: false,
         }
     }
 
@@ -838,6 +897,7 @@ impl<'py> RenderCtx<'py> {
             fanned_out: self.fanned_out,
             deferred: self.deferred.into_inner(),
             nonce: self.nonce.get(),
+            req: self.req.map(Bound::unbind),
         }
     }
 
@@ -872,6 +932,8 @@ impl<'py> RenderCtx<'py> {
             deferred: RefCell::new(saved.deferred),
             nonce: Cell::new(saved.nonce),
             await_types: RefCell::new(Vec::new()),
+            req: saved.req.map(|r| r.into_bound(py)),
+            refuse_awaitables: false,
         }
     }
 }
@@ -896,12 +958,18 @@ pub(crate) struct SavedRender {
     fanned_out: bool,
     pub(crate) deferred: Vec<crate::deferred::Deferred>,
     nonce: u128,
+    req: Option<Py<PyAny>>,
 }
 
 impl SavedRender {
     /// The placeholders' nonce.
     pub(crate) fn nonce(&self) -> u128 {
         self.nonce
+    }
+
+    /// Sets the render's request (see [`RenderCtx::req`]).
+    pub(crate) fn set_req(&mut self, req: Option<Py<PyAny>>) {
+        self.req = req;
     }
 
     /// Visits every Python object held (a suspended render's `__traverse__`).
@@ -916,6 +984,9 @@ impl SavedRender {
         }
         visit.call(&self.builtins)?;
         if let Some(r) = &self.rcontext {
+            visit.call(r)?;
+        }
+        if let Some(r) = &self.req {
             visit.call(r)?;
         }
         for (_, ns) in &self.namespaces {

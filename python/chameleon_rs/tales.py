@@ -25,7 +25,7 @@ import functools
 import re
 import sys
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Optional
 
 from chameleon_rs._native import DEFAULT_MARKER
 from chameleon_rs.astutil import Builtin, ItemLookupOnAttributeErrorVisitor, Symbol, parse, store
@@ -394,16 +394,21 @@ def _spec(factory: Any) -> tuple[Any, ...]:
     return ('custom', factory)
 
 
-def native_types(expression_types: Mapping[str, Any]) -> list[tuple[str, tuple[Any, ...]]]:
+def native_types(
+    expression_types: Mapping[str, Any], markdown_profiles: Optional[Mapping[str, Any]] = None
+) -> list[tuple[str, tuple[Any, ...]]]:
     """``(prefix, spec)`` for each entry, as the native compiler reads them, then the Markdown
-    profiles ``chameleon_rs.configure(markdown=...)`` set up, for prefixes the template class
-    doesn't define itself (a custom ``markdown`` type an application registers wins)."""
-    from chameleon_rs import _settings
+    profiles (``markdown_profiles``, else those ``chameleon_rs.configure(markdown=...)`` set up),
+    for prefixes the template class doesn't define itself (a custom ``markdown`` type an
+    application registers wins)."""
+    if markdown_profiles is None:
+        from chameleon_rs import _settings
 
+        markdown_profiles = _settings.markdown_profiles
     specs = [(prefix, _spec(factory)) for prefix, factory in expression_types.items()]
     specs.extend(
         (prefix, ('markdown', profile))
-        for prefix, profile in _settings.markdown_profiles.items()
+        for prefix, profile in markdown_profiles.items()
         if prefix not in expression_types
     )
     return specs

@@ -318,6 +318,12 @@ pub(crate) fn partial_step(
     if !builtin && !func.is_instance_of::<pyo3::types::PyFunction>() {
         return Ok(Step::Ready(eval(call, cx)?.unbind()));
     }
+    // A render for a web framework hands its request to every partial: one passed by hand
+    // would be a different value under the same name.
+    let req = cx.render.req.as_ref();
+    if req.is_some() && kwargs.iter().any(|(key, _)| key.bind(py) == "req") {
+        return Err(req_refused());
+    }
     // Python's order: the function, the path, the keyword arguments, then the call.
     let path = eval(path, cx)?;
     let scope = Scope::empty(py)?;
@@ -356,9 +362,14 @@ pub(crate) fn partial_step(
     if cx.render.awaits {
         await_once(py, kwargs, locals)?;
     }
+    // The request after the arguments, as one of the partial's model's keys.
+    let mut initial = kwargs.len();
+    if let Some(req) = req {
+        locals.set_item(intern!(py, "req"), req)?;
+        initial += 1;
+    }
     // chameleon_partials: `template_data['render_partial'] = render_partial` unless given (the
     // built-in passes the partial template's own, which resolves relative to it).
-    let initial = kwargs.len();
     let p = target.program.get();
     let added = if kwargs.iter().any(|(key, _)| key.bind(py).is(name)) {
         Added::Nothing
@@ -397,6 +408,15 @@ pub(crate) fn partial_step(
         cx.render.defer_next.set(true);
     }
     Ok(Step::Call(call))
+}
+
+/// `render_partial(..., req=...)` in a render that has a request (see
+/// [`crate::expr::RenderCtx::req`]).
+pub(crate) fn req_refused() -> PyErr {
+    pyo3::exceptions::PyTypeError::new_err(
+        "render_partial() got req=: every partial of this render already sees the request as `req`; \
+         pass the value under another name",
+    )
 }
 
 /// Wraps each coroutine among a partial's arguments so that it is awaited where the partial

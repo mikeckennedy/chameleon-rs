@@ -7,7 +7,9 @@
 
 use std::sync::Arc;
 
-use pyo3::exceptions::{PyException, PyKeyError, PyNameError, PyRecursionError, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{
+    PyException, PyKeyError, PyNameError, PyRecursionError, PyRuntimeError, PyTypeError, PyValueError,
+};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::pyclass::CompareOp;
@@ -85,6 +87,27 @@ impl<'a, 'py, const ASYNC: bool> PyRuntime<'a, 'py, ASYNC> {
             }
             step => Ok(step),
         }
+    }
+
+    /// The error of a synchronous render that refuses awaitable values (see
+    /// [`RenderCtx::refuse_awaitables`]): the value is left as it is (never closed: the
+    /// application made it, and a task may hold it), and the render's error handler adds where
+    /// it is.
+    #[cold]
+    #[inline(never)]
+    fn awaitable_refused(&self, token: u32, value: &Bound<'py, PyAny>) -> PyErr {
+        let program = self.program();
+        let text = program
+            .token_info(token)
+            .map(|(text, _, _)| convert::source_str(self.py, text, program.core.surrogate_base()))
+            .and_then(Result::ok)
+            .map_or_else(String::new, |s| format!("{} ", s.to_string_lossy().trim()));
+        let kind = value.get_type().name().map_or_else(|_| "awaitable".to_owned(), |n| n.to_string());
+        PyTypeError::new_err(format!(
+            "the expression {text}is awaitable (a {kind}), and this render is synchronous: it cannot await it \
+             (a `def` view's render, or a render_partial() called as Python); render from an `async def` view, \
+             with the partial written as ${{render_partial(...)}}"
+        ))
     }
 
     /// Records a task started for a placeholder and returns the placeholder.
@@ -292,7 +315,14 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         if ASYNC {
             return self.eval_async(e, emitted);
         }
-        if emitted { eval_emitted(e, &self.cx()) } else { Ok(Step::Ready(eval(e, &self.cx())?.unbind())) }
+        let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
+        if self.render.refuse_awaitables
+            && let Step::Ready(value) = &step
+            && crate::awaitable::is_awaitable_with(value.bind(self.py), Some(&self.render.await_types))?
+        {
+            return Err(self.awaitable_refused(site.token, value.bind(self.py)));
+        }
+        Ok(step)
     }
 
     #[inline]
@@ -351,7 +381,9 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
             pending.model,
             false,
             true,
-        )?;
+        )?
+        // Its partials get the request too.
+        .with_view(&crate::program::View { req: self.render.req.clone(), ..Default::default() });
         let (task, _) = crate::deferred::start_task(&event_loop, Bound::new(py, render)?.as_any())?;
         Ok(Some(self.register(task, crate::deferred::DeferKind::Partial)))
     }

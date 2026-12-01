@@ -856,7 +856,7 @@ def test_no_runtime_dependencies() -> None:
     result = run_python("""
         import importlib, importlib.abc, importlib.util, pkgutil, sys, sysconfig
         stdlib = sysconfig.get_paths()['stdlib']
-        FRAMEWORKS = {'chameleon_rs.flask', 'chameleon_rs.fastapi', 'chameleon_rs.starlette', 'chameleon_rs.robyn', 'chameleon_rs.litestar'}
+        FRAMEWORKS = {'chameleon_rs.flask', 'chameleon_rs.fastapi', 'chameleon_rs.starlette', 'chameleon_rs.robyn', 'chameleon_rs.litestar', 'chameleon_rs.kitewing'}
 
         class Block(importlib.abc.MetaPathFinder):
             on = True
@@ -876,7 +876,7 @@ def test_no_runtime_dependencies() -> None:
         for info in pkgutil.walk_packages(chameleon_rs.__path__, 'chameleon_rs.'):
             if info.name not in FRAMEWORKS:
                 importlib.import_module(info.name)
-        imported = {'flask', 'werkzeug', 'quart', 'fastapi', 'starlette', 'pydantic', 'robyn', 'litestar', 'msgspec'} & set(sys.modules)
+        imported = {'flask', 'werkzeug', 'quart', 'fastapi', 'starlette', 'pydantic', 'robyn', 'litestar', 'msgspec', 'kitewing'} & set(sys.modules)
         assert not imported and not FRAMEWORKS & set(sys.modules), 'framework imported'
         for old in ('chameleon_flask', 'fastapi_chameleon', 'chameleon_robyn'):
             try:
@@ -889,8 +889,11 @@ def test_no_runtime_dependencies() -> None:
         block.on = False
         # Robyn has no wheel for every Python we test (3.15, free-threaded).
         has_robyn = importlib.util.find_spec('robyn') is not None
+        # Kitewing is private until its launch: installed only in the Kitewing lane's venvs.
+        has_kitewing = importlib.util.find_spec('kitewing') is not None
+        missing = {'chameleon_rs.robyn': has_robyn, 'chameleon_rs.kitewing': has_kitewing}
         for module in FRAMEWORKS:
-            if module != 'chameleon_rs.robyn' or has_robyn:
+            if missing.get(module, True):
                 importlib.import_module(module)
         import chameleon_flask, chameleon_flask.engine
         from chameleon_flask.exceptions import FlaskChameleonException

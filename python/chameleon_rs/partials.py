@@ -43,7 +43,7 @@ import weakref
 from collections.abc import Callable
 from typing import Any, Optional
 
-from chameleon_rs import _settings
+from chameleon_rs import _native, _settings
 from chameleon_rs.web import TemplateError
 
 __all__ = [
@@ -106,9 +106,20 @@ class PartialRenderer:
         return None if self._template is None else self._template()
 
     def __call__(self, template_file: str, **template_data: Any) -> HTML:
+        # Called as Python inside a render that has a request (`chameleon_rs.kitewing`): the
+        # partial sees it as `req`, as a native partial frame does, and so do its own partials.
+        req = _native.current_request()
+        if req is not None and 'req' in template_data:
+            raise TypeError(
+                'render_partial() got req=: every partial of this render already sees the request as `req`; '
+                'pass the value under another name'
+            )
         template = resolve(self.template, template_file)
         if 'render_partial' not in template_data:
             template_data['render_partial'] = getattr(template, '_partial_renderer', self)
+        if req is not None and _prepare(template) is not None:
+            # Synchronous: a Python call can't await, so an awaitable value is refused.
+            return HTML(_native.render_view(template, template_data, req, refuse_awaitables=True))
         return HTML(template.render(encoding='utf-8', **template_data))
 
     def __repr__(self) -> str:
@@ -163,16 +174,39 @@ def _configured(settings: Optional[_settings.Settings]) -> None:
 # --- Resolution -------------------------------------------------------------------------
 
 
+def _owner(caller: Any) -> Any:
+    """The object whose settings ``caller``'s partials resolve against instead of the
+    process-wide ones (a ``chameleon_rs.kitewing.Templates``, set on each template it loads as
+    ``_rs_owner``), or ``None``. It has ``template_folder``, ``loader``, ``partial_search`` and
+    ``shared(template)`` (one template per file)."""
+    if caller is None:
+        return None
+    try:
+        return caller.__dict__.get('_rs_owner')
+    except AttributeError:
+        return None
+
+
+def _lookup(caller: Any) -> tuple[Any, bool, Any]:
+    """Where ``caller``'s partials are looked for: the registered folder's settings (``None``:
+    none), whether the caller's folders are searched too, and the owner (``_owner``)."""
+    owner = _owner(caller)
+    if owner is not None:
+        return owner, owner.partial_search == 'caller', owner
+    settings = _settings.partials if has_registered_extensions else None
+    return settings, caller is not None and _settings.search_mode == 'caller', None
+
+
 def resolve(caller: Any, template_file: str) -> Any:
     """The template ``render_partial(template_file)`` names when called from ``caller`` (a
     template, or ``None`` from Python). Cached per caller and path until the configuration
     changes."""
-    search = caller is not None and _settings.search_mode == 'caller'
-    if not has_registered_extensions and not search:
+    registered, search, _ = _lookup(caller)
+    if registered is None and not search:
         msg = 'You must call register_extensions() before this function can be used.'
         raise PartialsException(msg)
     # The flag too: code written for chameleon_partials resets it by hand.
-    generation = (_settings.generation, has_registered_extensions, search)
+    generation = (_settings.generation, registered is not None, search)
     cache = None if caller is None else caller.__dict__.get('_partial_cache')
     if cache is None:
         cache = _GLOBAL_CACHE if caller is None else caller.__dict__.setdefault('_partial_cache', {})
@@ -239,8 +273,7 @@ def _find(caller: Any, template_file: str) -> tuple[Any, str]:
     """The template for ``template_file``, and the path it was found as."""
     spec = template_file.strip()
     name = _spelling(spec)
-    settings = _settings.partials if has_registered_extensions else None
-    search = caller is not None and _settings.search_mode == 'caller'
+    settings, search, owner = _lookup(caller)
     if settings is not None:
         try:
             if not _in_folder(name, settings.template_folder):
@@ -255,13 +288,14 @@ def _find(caller: Any, template_file: str) -> tuple[Any, str]:
         except ValueError:
             if not search:
                 raise
-    for folder, root in _folders(caller, settings):
+    for folder, root in _folders(caller, settings, owner is not None):
         path = os.path.normpath(os.path.join(folder, name))
         # Never outside the root the folder belongs to: no `..` or absolute path out of it.
         if _inside(path, root):
             identity = _file_id(path)
             if identity is not None:
-                return _sibling(caller, path, identity), path
+                sibling = _sibling(caller, path, identity)
+                return (sibling if owner is None else owner.shared(sibling)), path
     raise _not_found(spec)
 
 
@@ -339,12 +373,13 @@ def _in_folder(spec: str, folder: str) -> bool:
     return _inside(os.path.join(root, spec), root)
 
 
-def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[str, str]]:
+def _folders(caller: Any, settings: Any, owned: bool = False) -> list[tuple[str, str]]:
     """``(folder, root)`` pairs: the caller's search path (without its own folder, which comes
     next), each its own root; then its folder and each one above it, up to the outermost root
     (a configured folder, partials' or an integration's, or a search path entry) that holds it. A caller in no root climbs
     to its package's ``templates`` folder at most (``_package_templates``): the walk never
-    leaves the template tree."""
+    leaves the template tree. An ``owned`` caller's root is its owner's folder (``settings``)
+    alone, never a process-wide one."""
     paths = [
         os.path.abspath(p) for p in getattr(caller, '_partial_paths', ()) if isinstance(p, str) and not _is_package(p)
     ]
@@ -352,7 +387,10 @@ def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[
     filename = getattr(caller, 'filename', None)
     if isinstance(filename, str) and os.path.isabs(filename) and getattr(caller, 'package_name', None) is None:
         here = os.path.dirname(os.path.normpath(filename))
-        roots = [*paths, *_configured_folders(settings), _package_templates(here)]
+        configured = [os.path.abspath(settings.template_folder)] if owned else _configured_folders(settings)
+        roots = [*paths, *configured]
+        if not owned or not any(_inside(here, r) for r in roots):
+            roots.append(_package_templates(here))
         # The outermost root that holds it (its own folder, at least: the package fallback).
         root = min((r for r in roots if _inside(here, r)), key=lambda r: len(_key(r)))
         while True:

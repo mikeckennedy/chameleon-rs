@@ -25,7 +25,7 @@ use chameleon_core::{Done, Output, VmError, VmState, run, throw};
 use crate::deferred::{DeferKind, Deferred};
 use crate::errors::{catch_panics, vm_error};
 use crate::expr::{Cx, FrameCx, Model, RenderCtx, SavedRender};
-use crate::program::{Program, output_str, record_error, render_error};
+use crate::program::{Program, record_error, render_error};
 use crate::repeat::is_type;
 use crate::runtime::PyRuntime;
 use crate::scope::Scope;
@@ -121,6 +121,7 @@ fn await_iter<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
 }
 
 /// A render in progress.
+#[allow(clippy::struct_excessive_bools)] // independent flags of the render's progress
 struct Running {
     st: VmState<Py<PyAny>>,
     render: Option<SavedRender>,
@@ -138,6 +139,8 @@ struct Running {
     owns_args: bool,
     /// The render returned its result.
     returned: bool,
+    /// The result is UTF-8 `bytes`, not a `str` (`render_view`).
+    as_bytes: bool,
 }
 
 /// What the awaited value is for.
@@ -217,8 +220,20 @@ impl RenderAwaitable {
                 phase: Phase::Vm,
                 owns_args,
                 returned: false,
+                as_bytes: false,
             })),
         })
+    }
+
+    /// The render for a web framework (`render_view`): its request and its output's type.
+    pub(crate) fn with_view(mut self, view: &crate::program::View<'_>) -> Self {
+        if let Some(running) = self.running.as_mut() {
+            running.as_bytes = view.as_bytes;
+            if let Some(render) = running.render.as_mut() {
+                render.set_req(view.req.as_ref().map(|r| r.clone().unbind()));
+            }
+        }
+        self
     }
 }
 
@@ -587,6 +602,7 @@ impl Running {
         let render = RenderCtx::restore(saved, py);
         let program = self.program.bind(py).clone();
         let scope = self.scope.bind(py).clone();
+        let guard = crate::program::RequestGuard::push(render.req.as_ref());
         let result = catch_panics(py, || {
             let mut rt = PyRuntime::<true>::new(&render, program.clone(), scope.clone());
             let done = match error {
@@ -602,13 +618,14 @@ impl Running {
                 Err(e) => Err(vm_error(py, e)),
             }
         });
+        drop(guard);
         self.render = Some(render.save());
         result
     }
 
     fn finish(&mut self, py: Python<'_>) -> Outcome {
         self.program.get().core.record_size(self.st.out.len());
-        match output_str(py, &self.st.out) {
+        match crate::program::output(py, &self.st.out, self.as_bytes) {
             Ok(s) => {
                 self.returned = true;
                 Outcome::Return(s.into_any().unbind())

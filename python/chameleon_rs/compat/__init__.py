@@ -45,7 +45,7 @@ from typing import Optional
 NOT_PROVIDED = frozenset({'nodes', 'program', 'zpt.program', 'benchmark'})
 
 # chameleon-rs's own public modules that are not Chameleon's (not aliased under `chameleon.`).
-OWN_MODULES = frozenset({'fastapi', 'flask', 'litestar', 'partials', 'robyn', 'starlette', 'web'})
+OWN_MODULES = frozenset({'fastapi', 'flask', 'kitewing', 'litestar', 'partials', 'robyn', 'starlette', 'web'})
 
 # Libraries built into chameleon-rs: old top-level name -> (module, submodule names that are
 # the same module).

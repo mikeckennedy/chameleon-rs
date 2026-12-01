@@ -54,7 +54,7 @@ ROBYN_VERSION := 0.88.0
 ROBYN_VENV := $(CURDIR)/temp/venv-robyn
 
 .PHONY: dev reference build build-release build-profiling build-pgo wheels wheels-windows sdist release-local check-wheels test test-rust test-python \
-	test-upstream test-upstream-rust test-robyn integration test-integration lint fmt bench docs docs-serve
+	test-upstream test-upstream-rust test-robyn integration test-integration test-kitewing lint fmt bench docs docs-serve
 
 dev: reference temp/litestar-chameleon
 	uv pip install --python $(PY) --group dev --group docs -e temp/chameleon -e temp/chameleon_partials
@@ -246,6 +246,29 @@ test-integration: integration
 		INTEGRATION_MODE=builtin PYTHONPATH=$(CURDIR)/tests/integration:$(CURDIR)/temp/$$suite \
 			$(INTEGRATION_VENV)/bin/python -m pytest -q -c pyproject.toml --rootdir . \
 			-p chameleon_compat_plugin -p no:cacheprovider tests; \
+	done
+	$(MAKE) test-kitewing
+
+# Kitewing (private until its launch, so this lane lives on the kitewing-adapter branch): its
+# template contract suite, vendored in tests/kitewing at the Kitewing commit its README names,
+# and chameleon-rs's own tests of chameleon_rs.kitewing, in one venv per interpreter Kitewing
+# supports, with Kitewing installed from a local wheel (no PyPI release exists). Build the wheels
+# from that commit into KITEWING_WHEELS first (tests/kitewing/README.md says how).
+KITEWING_WHEELS ?= $(CURDIR)/temp/kitewing-wheels
+KITEWING_PYTHONS := 3.15t 3.14 3.14t
+
+test-kitewing:
+	set -e; for v in $(KITEWING_PYTHONS); do \
+		venv=$(CURDIR)/temp/venv-kw-$$v; abi=cp$$(echo $$v | tr -d .); tag=$$(echo $$abi | tr -d t); \
+		wheel=$$(ls $(KITEWING_WHEELS)/kitewing-*-$$tag-$$abi-*.whl 2>/dev/null | tail -1); \
+		if [ -z "$$wheel" ]; then echo "test-kitewing: no $$abi Kitewing wheel in $(KITEWING_WHEELS)"; exit 1; fi; \
+		test -x $$venv/bin/python || uv venv -q $$venv --python $$v; \
+		uv pip install -q --python $$venv/bin/python --reinstall-package kitewing $$wheel \
+			pytest==9.1.1 pytest-timeout==2.4.0 maturin==1.15.0 pydantic==2.14.1; \
+		VIRTUAL_ENV=$$venv PYO3_PYTHON=$$venv/bin/python CARGO_TARGET_DIR=$(CURDIR)/target/kw-$$v \
+			$$venv/bin/maturin develop -q --profile dev-opt; \
+		echo "== kitewing ($$v)"; \
+		$$venv/bin/python -m pytest -q -c tests/kitewing/pytest.ini --rootdir tests/kitewing tests/kitewing; \
 	done
 
 lint: temp/robyn-typing

@@ -710,7 +710,7 @@ class PageTemplate(BaseTemplate):
             return Program(
                 body,
                 str(self.filename),
-                expression_types=native_types(self.expression_types),
+                expression_types=native_types(self.expression_types, self._markdown_profiles()),
                 default_expression=self.default_expression,
                 builtins=sorted(builtins),
                 fast_path=self.__dict__.get('_fast_path', True),
@@ -724,6 +724,12 @@ class PageTemplate(BaseTemplate):
             if exc.object is not body:
                 raise
             raise _surrogate_error(body, exc.start) from None
+
+    def _markdown_profiles(self) -> Optional[Mapping[str, Any]]:
+        """The ``markdown:`` profiles this template compiles with (``None``: the process-wide
+        ones, ``chameleon_rs.configure(markdown=...)``); ``chameleon_rs.kitewing`` gives its
+        templates their ``Templates`` object's own."""
+        return None
 
     @property
     def include(self) -> MacroInclude | Callable[..., Any]:

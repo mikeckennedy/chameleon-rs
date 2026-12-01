@@ -217,7 +217,9 @@ impl Program {
     ) -> PyResult<Bound<'py, PyString>> {
         let py = slf.py();
         let scope = Scope::new_root(py, variables)?;
-        render_in(slf, &scope, defaults, builtins, None, false)
+        render_in(slf, &scope, defaults, builtins, None, false, &View::default())?
+            .cast_into::<PyString>()
+            .map_err(Into::into)
     }
 
     /// Renders with `scope` itself as the scope, so names the template assigns stay in it
@@ -228,7 +230,19 @@ impl Program {
         scope: &Bound<'py, Scope>,
         builtins: Option<Bound<'py, PyDict>>,
     ) -> PyResult<Bound<'py, PyString>> {
-        render_in(slf, scope, None, builtins, None, true)
+        render_in(slf, scope, None, builtins, None, true, &View::default())?.cast_into::<PyString>().map_err(Into::into)
+    }
+
+    /// The templates this program names by a literal path: `(kind, path)` pairs, `"partial"`
+    /// for `render_partial('path', ...)` and `"load"` for `load: path`, each once, in the order
+    /// of the expressions. What a framework compiles ahead of the first request
+    /// (`chameleon_rs.kitewing`'s `start`); a path computed at render time is not listed.
+    fn literal_paths(&self, py: Python<'_>) -> Vec<(&'static str, String)> {
+        let mut out = Vec::new();
+        for site in &self.exprs {
+            site.expr.literal_paths(py, &mut out);
+        }
+        out
     }
 
     /// A readable listing of the bytecode.
@@ -291,13 +305,106 @@ pub(crate) fn render_page<'py>(
     encoding: Option<Bound<'py, PyAny>>,
     kw: &Bound<'py, PyDict>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    match page(template, encoding, kw)? {
+    match page(template, encoding, kw, None)? {
         Page::Protocol(result) => Ok(result),
         Page::Native { program, scope, defaults, builtins, model } => {
             let model = model.map(|initial| Model { initial, added: None });
-            Ok(render_in(&program, &scope, Some(defaults), Some(builtins), model, false)?.into_any())
+            render_in(&program, &scope, Some(defaults), Some(builtins), model, false, &View::default())
         }
     }
+}
+
+/// What a render for a web framework adds to a page render (`render_view`): the request, the
+/// output as UTF-8 `bytes`, and (synchronous) the refusal of awaitable values.
+#[derive(Default)]
+pub(crate) struct View<'py> {
+    pub(crate) req: Option<Bound<'py, PyAny>>,
+    pub(crate) as_bytes: bool,
+    pub(crate) refuse_awaitables: bool,
+}
+
+/// A page render for a web framework (`chameleon_rs.kitewing`): `render_page(template, 'utf-8',
+/// model)` with `req` added to the page's scope (and given to every native partial frame of
+/// the render, see [`RenderCtx::req`]); `model` itself is never written to (the scope is a copy
+/// of it, as for any page render). `run_async`: a [`RenderAwaitable`], as `render_page_async`
+/// (with `concurrent`); otherwise the result, and `refuse_awaitables` makes an awaitable value
+/// raise `TypeError` where the template uses it. `as_bytes`: the output as UTF-8 `bytes`
+/// (lone surrogates raise `UnicodeEncodeError`), never building the `str`.
+#[pyfunction]
+#[pyo3(signature = (template, model, req = None, *, run_async = false, concurrent = false, as_bytes = false, refuse_awaitables = false))]
+#[allow(clippy::fn_params_excessive_bools)] // the Python keyword arguments
+pub(crate) fn render_view<'py>(
+    template: &Bound<'py, PyAny>,
+    model: &Bound<'py, PyDict>,
+    req: Option<Bound<'py, PyAny>>,
+    run_async: bool,
+    concurrent: bool,
+    as_bytes: bool,
+    refuse_awaitables: bool,
+) -> PyResult<Bound<'py, PyAny>> {
+    let py = template.py();
+    let req = req.filter(|r| !r.is_none());
+    let encoding = Some(intern!(py, "utf-8").clone().into_any());
+    let view = View { req, as_bytes, refuse_awaitables: refuse_awaitables && !run_async };
+    match page(template, encoding, model, view.req.as_ref())? {
+        Page::Protocol(_) if run_async || view.as_bytes || view.req.is_some() => Err(PyTypeError::new_err(
+            "render_view: a template with a render function of its own (Chameleon's protocol) renders as a str, \
+             synchronously and without the request",
+        )),
+        Page::Protocol(result) => Ok(result),
+        Page::Native { program, scope, defaults, builtins, model } => {
+            let model = model.map(|initial| Model { initial, added: None });
+            if run_async {
+                let awaitable =
+                    RenderAwaitable::start(&program, &scope, Some(defaults), Some(builtins), model, concurrent, false)?
+                        .with_view(&view);
+                Ok(Bound::new(py, awaitable)?.into_any())
+            } else {
+                render_in(&program, &scope, Some(defaults), Some(builtins), model, false, &view)
+            }
+        }
+    }
+}
+
+thread_local! {
+    /// The requests of the renders running on this thread, innermost last ([`RequestGuard`]).
+    static REQUESTS: std::cell::RefCell<Vec<Py<PyAny>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// While a render with a request runs (a synchronous render, or one step of an asynchronous
+/// one), its request is the thread's current one: `render_partial(...)` called as Python from
+/// its expressions (not a native frame) reads it with `current_request()`.
+pub(crate) struct RequestGuard(bool);
+
+impl RequestGuard {
+    pub(crate) fn push(req: Option<&Bound<'_, PyAny>>) -> Self {
+        match req {
+            Some(req) => {
+                REQUESTS.with(|r| r.borrow_mut().push(req.clone().unbind()));
+                Self(true)
+            }
+            None => Self(false),
+        }
+    }
+}
+
+impl Drop for RequestGuard {
+    fn drop(&mut self) {
+        if self.0 {
+            // Always dropped while attached (inside the render's call), so the reference is
+            // released here. Renders on one thread nest, so this is the guard's own request.
+            let popped = REQUESTS.with(|r| r.borrow_mut().pop());
+            debug_assert!(popped.is_some(), "a request guard popped an empty stack");
+            drop(popped);
+        }
+    }
+}
+
+/// The request of the innermost render with one running on this thread (see
+/// [`RequestGuard`]), or `None`.
+#[pyfunction]
+pub(crate) fn current_request(py: Python<'_>) -> Option<Py<PyAny>> {
+    REQUESTS.with(|r| r.borrow().last().map(|req| req.clone_ref(py)))
 }
 
 /// `render_page`'s asynchronous counterpart (`PageTemplate.render_async`, D9): the same setup,
@@ -313,7 +420,7 @@ pub(crate) fn render_page_async<'py>(
     kw: &Bound<'py, PyDict>,
     concurrent: bool,
 ) -> PyResult<Bound<'py, PyAny>> {
-    match page(template, encoding, kw)? {
+    match page(template, encoding, kw, None)? {
         Page::Protocol(result) => Ok(result),
         Page::Native { program, scope, defaults, builtins, model } => {
             let model = model.map(|initial| Model { initial, added: None });
@@ -338,11 +445,13 @@ enum Page<'py> {
     },
 }
 
-/// The steps of `render_page` before the render itself.
+/// The steps of `render_page` before the render itself. `req`: added to the scope as `req`,
+/// after the model (`render_view`).
 fn page<'py>(
     template: &Bound<'py, PyAny>,
     encoding: Option<Bound<'py, PyAny>>,
     kw: &Bound<'py, PyDict>,
+    req: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<Page<'py>> {
     let py = template.py();
     let translate = kw.get_item(intern!(py, "translate"))?.filter(|t| !t.is_none());
@@ -386,6 +495,15 @@ fn page<'py>(
     let (program, builtins): (Bound<'py, Program>, Bound<'py, PyDict>) = compiled.extract()?;
     let scope = Scope::new_root(py, kw)?;
     let locals = scope.as_super();
+    if let Some(req) = req {
+        let name = intern!(py, "req");
+        if locals.contains(name)? {
+            return Err(PyValueError::new_err(
+                "the model has a key named `req`, the name the request has in every template; rename it",
+            ));
+        }
+        locals.set_item(name, req)?;
+    }
     let p = program.get();
     let model = if p.full_scope {
         // The defaults it lacks (`PyDict_Merge` without override: no PyO3 iterator to panic if
@@ -410,7 +528,8 @@ fn render_in<'py>(
     builtins: Option<Bound<'py, PyDict>>,
     model: Option<Model<'py>>,
     exposed: bool,
-) -> PyResult<Bound<'py, PyString>> {
+    view: &View<'py>,
+) -> PyResult<Bound<'py, PyAny>> {
     let py = slf.py();
     crate::errors::render_room()?;
     catch_panics(py, || {
@@ -418,6 +537,9 @@ fn render_in<'py>(
         let builtins = builtins.unwrap_or_else(|| PyDict::new(py));
         let mut render = RenderCtx::new(program.marker.bind(py).clone(), defaults, builtins);
         render.model = model;
+        render.req.clone_from(&view.req);
+        render.refuse_awaitables = view.refuse_awaitables;
+        let guard = RequestGuard::push(view.req.as_ref());
         // A scope given by the caller (`render_scope`) is already in user code's hands.
         render.scope_exposed.set(exposed);
         // `render(..., target_language=__kw.get("target_language"))`.
@@ -431,15 +553,35 @@ fn render_in<'py>(
             target_language,
         );
         let mut rt = PyRuntime::<false>::new(&render, slf.clone(), scope.clone());
-        match run(&mut st, &mut rt) {
+        let done = run(&mut st, &mut rt);
+        drop(guard);
+        match done {
             Ok(Done::Finished) => {}
             Ok(Done::Suspended(_)) => return Err(internal_error(py, "a synchronous render suspended")),
             Err(VmError::Runtime(e)) => return Err(render_error(py, e, scope, &render)),
             Err(e) => return Err(vm_error(py, e)),
         }
         program.core.record_size(st.out.len());
-        output_str(py, &st.out)
+        output(py, &st.out, view.as_bytes)
     })
+}
+
+/// The render's output: a `str` ([`output_str`]), or with `as_bytes` the UTF-8 `bytes`
+/// ([`output_bytes`]).
+pub(crate) fn output<'py>(py: Python<'py>, out: &Output, as_bytes: bool) -> PyResult<Bound<'py, PyAny>> {
+    if as_bytes { Ok(output_bytes(py, out)?.into_any()) } else { Ok(output_str(py, out)?.into_any()) }
+}
+
+/// The output as UTF-8 `bytes`, copied once from the buffer. A buffer with lone surrogates
+/// (D6) has no UTF-8 form: `UnicodeEncodeError`, the error encoding its `str` would raise
+/// (built that way, off the hot path, so the error names the surrogate's position).
+pub(crate) fn output_bytes<'py>(py: Python<'py>, out: &Output) -> PyResult<Bound<'py, PyBytes>> {
+    if out.has_surrogates() {
+        let text = output_str(py, out)?;
+        let encoded = text.call_method1(intern!(py, "encode"), (intern!(py, "utf-8"),))?;
+        return Ok(encoded.cast_into::<PyBytes>()?);
+    }
+    Ok(PyBytes::new(py, out.as_bytes()))
 }
 
 static RENDER_ERROR: PyOnceLock<Py<PyAny>> = PyOnceLock::new();

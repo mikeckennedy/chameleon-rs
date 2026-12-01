@@ -1,0 +1,526 @@
+"""chameleon-rs's own tests of ``chameleon_rs.kitewing``: what Kitewing's contract suite doesn't
+cover yet (its handoff's list), through a real Kitewing app where a request matters, and through
+the engine's methods where the bytes do.
+
+Run by ``make test-kitewing``, in venvs that have Kitewing installed from a local wheel."""
+
+import asyncio
+import gc
+import inspect
+import subprocess
+import sys
+import threading
+import time
+import weakref
+from pathlib import Path
+from typing import Any
+
+import pytest
+from chameleon_rs import _native, _settings
+from chameleon_rs.exc import ExpressionError, ParseError
+from chameleon_rs.kitewing import Templates, template
+from kitewing import App, HTTPError, Request
+
+
+def write(folder: Path, files: dict[str, str]) -> Path:
+    for name, text in files.items():
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    return folder
+
+
+def get(engine: Templates, name: str, model: Any, *, sync: bool = False, path: str = '/p', **mark: Any) -> Any:
+    """``GET path`` on an app whose one route renders ``name`` with ``model`` (a ``def`` view when
+    ``sync``), as the test client's response."""
+    app = App(templates=engine)
+
+    if sync:
+
+        @app.get(path)
+        @template(name, **mark)
+        def page_sync() -> Any:
+            return model
+
+    else:
+
+        @app.get(path)
+        @template(name, **mark)
+        async def page() -> Any:
+            return model
+
+    with app.test_client() as client:
+        return client.get(path)
+
+
+class FakeRequest:
+    """A stand-in request for the engine's own methods."""
+
+    def __init__(self, path: str = '/p') -> None:
+        self.path = path
+
+
+# --- req in partials ----------------------------------------------------------------------------
+
+
+def test_every_partial_sees_req_without_being_passed_it(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'page.pt': "<main>${render_partial('a.pt', x=1)}</main>",
+            'a.pt': "<a>${req.path} ${x} ${render_partial('sub/b.pt')}</a>",
+            'sub/b.pt': '<b>${req.path}</b><i tal:replace="structure render_partial(\'c.pt\')"/>',
+            'sub/c.pt': '<c>${req.path}</c>',
+        },
+    )
+    resp = get(Templates(tmp_path), 'page.pt', {}, path='/here')
+    assert resp.status == 200
+    assert resp.text == '<main><a>/here 1 <b>/here</b><c>/here</c></a></main>'
+
+
+def test_a_partial_called_as_python_sees_req_and_its_partials_too(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'page.pt': '<main tal:define="html render_partial(\'a.pt\')">${html}</main>',
+            'a.pt': "<a>${req.path}${render_partial('b.pt')}</a>",
+            'b.pt': '<b>${req.path}</b>',
+        },
+    )
+    resp = get(Templates(tmp_path), 'page.pt', {}, path='/py')
+    assert resp.text == '<main><a>/py<b>/py</b></a></main>'
+
+
+def test_a_macro_of_a_loaded_layout_sees_req(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'layout.pt': '<html metal:define-macro="layout"><p>${req.path}</p><div metal:define-slot="body"/></html>',
+            'page.pt': (
+                '<html metal:use-macro="load: layout.pt"><div metal:fill-slot="body">'
+                "${render_partial('p.pt')}</div></html>"
+            ),
+            'p.pt': '<span>${req.path}</span>',
+        },
+    )
+    resp = get(Templates(tmp_path), 'page.pt', {}, path='/m')
+    assert resp.text == '<html><p>/m</p><div><span>/m</span></div></html>'
+
+
+@pytest.mark.parametrize(
+    'page',
+    [
+        "<main>${render_partial('a.pt', req=1)}</main>",
+        '<main tal:define="h render_partial(\'a.pt\', req=1)">${h}</main>',
+    ],
+    ids=['native', 'python'],
+)
+def test_render_partial_with_req_raises(tmp_path: Path, page: str):
+    write(tmp_path, {'page.pt': page, 'a.pt': '<a/>'})
+    resp = get(Templates(tmp_path), 'page.pt', {})
+    assert resp.status == 500
+    assert isinstance(resp.exception, TypeError)
+    assert 'req=' in str(resp.exception)
+
+
+def test_a_model_key_req_is_refused_by_the_engine(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p/>'})
+    engine = Templates(tmp_path)
+    with pytest.raises(ValueError, match='req'):
+        engine.render_page('page.pt', {'req': 1}, FakeRequest(), {})
+
+
+def test_no_request_is_left_current_after_a_render(tmp_path: Path):
+    write(tmp_path, {'page.pt': "<main>${render_partial('a.pt')}</main>", 'a.pt': '<a>${req.path}</a>'})
+    engine = Templates(tmp_path)
+    engine.render_page('page.pt', {}, FakeRequest(), {})
+    asyncio.run(engine.render_page_async('page.pt', {}, FakeRequest(), {}))
+    assert _native.current_request() is None
+
+
+def test_a_render_outside_a_request_has_no_req(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p>${value} ${exists: req}</p>'})
+    engine = Templates(tmp_path)
+    assert engine.render('page.pt', {'value': 'v'}) == '<p>v 0</p>'
+    assert asyncio.run(engine.render_async('page.pt', {'value': 'v'})) == '<p>v 0</p>'
+
+
+# --- start ----------------------------------------------------------------------------------------
+
+
+def test_a_missing_partial_stops_the_start_naming_it(tmp_path: Path):
+    write(
+        tmp_path,
+        {'page.pt': "<main>${render_partial('nested.pt')}</main>", 'nested.pt': "${render_partial('gone.pt')}"},
+    )
+    with pytest.raises(ValueError, match=r'Template not found: gone\.pt\.'):
+        Templates(tmp_path).start(('page.pt',), dev=False)
+
+
+def test_a_missing_load_layout_stops_the_start_naming_it(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<html metal:use-macro="load: layouts/gone.pt"/>'})
+    with pytest.raises(ValueError, match=r'gone\.pt'):
+        Templates(tmp_path).start(('page.pt',), dev=False)
+
+
+def test_a_broken_template_stops_the_start(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p tal:content="">x</p>', 'bad.pt': '<div tal:condition="x">', 'ok.pt': '<p/>'})
+    engine = Templates(tmp_path, strict_tags=True)
+    with pytest.raises(ParseError):
+        engine.start(('bad.pt',), dev=False)
+    engine.start(('ok.pt',), dev=False)
+
+
+def test_start_compiles_layouts_and_partials_once_for_the_whole_object(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'layout.pt': '<html metal:define-macro="layout"><div metal:define-slot="body"/></html>',
+            'a.pt': '<html metal:use-macro="load: layout.pt"><div metal:fill-slot="body">${render_partial(\'p.pt\')}</div></html>',
+            'b.pt': '<html metal:use-macro="load: layout.pt"><div metal:fill-slot="body">${render_partial(\'p.pt\')}</div></html>',
+            'p.pt': '<span/>',
+        },
+    )
+    engine = Templates(tmp_path)
+    engine.start(('a.pt', 'b.pt'), dev=False)
+    assert engine.compiles == {'a.pt': 1, 'b.pt': 1, 'layout.pt': 1, 'p.pt': 1}
+    assert get(engine, 'a.pt', {}).text == '<html><div><span/></div></html>'
+    assert engine.compiles == {'a.pt': 1, 'b.pt': 1, 'layout.pt': 1, 'p.pt': 1}
+
+
+def test_a_computed_partial_path_is_not_followed_at_start(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<main>${render_partial(name)}</main>', 'x.pt': '<x/>'})
+    engine = Templates(tmp_path)
+    engine.start(('page.pt',), dev=False)
+    assert engine.compiles == {'page.pt': 1}
+
+
+def test_dev_reloads_a_changed_file(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p>one</p>'})
+    engine = Templates(tmp_path)
+    engine.start(('page.pt',), dev=True)
+    assert engine.render('page.pt') == '<p>one</p>'
+    time.sleep(0.01)
+    write(tmp_path, {'page.pt': '<p>two</p>'})
+    page = tmp_path / 'page.pt'
+    stat = page.stat()
+    import os
+
+    os.utime(page, (stat.st_atime, stat.st_mtime + 5))
+    assert engine.render('page.pt') == '<p>two</p>'
+
+
+# --- names ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize('name', ['../x.pt', '/etc/passwd', 'a/../../x.pt', ' page.pt', 'a\\b.pt', 'pkg:x.pt', ''])
+def test_strict_names_refuses_a_name_that_could_leave_the_folder(tmp_path: Path, name: str):
+    folder = write(tmp_path / 'templates', {'page.pt': '<p/>'})
+    write(tmp_path, {'x.pt': '<secret/>'})
+    engine = Templates(folder)
+    with pytest.raises(ValueError, match='Template not found'):
+        engine.render_page(name, {}, FakeRequest(), {})
+    with pytest.raises(ValueError, match='Template not found'):
+        engine.start((name,), dev=False)
+
+
+def test_strict_names_off_allows_dot_dot(tmp_path: Path):
+    folder = write(tmp_path / 'templates', {'page.pt': '<p/>'})
+    write(tmp_path, {'x.pt': '<x/>'})
+    assert Templates(folder, strict_names=False).render('../x.pt') == '<x/>'
+
+
+def test_a_txt_name_is_escaped_as_html(tmp_path: Path):
+    write(tmp_path, {'x.txt': '${value}\n', 'x.xml': '<x>${value}</x>'})
+    engine = Templates(tmp_path)
+    assert get(engine, 'x.txt', {'value': '<b>&'}).text == '&lt;b&gt;&amp;\n'
+    assert get(engine, 'x.xml', {'value': '<b>&'}).text == '<x>&lt;b&gt;&amp;</x>'
+
+
+# --- bytes ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize('value', ['plain ascii', 'non-ASCII — café \U0001f600'], ids=['ascii', 'non-ascii'])
+def test_the_bytes_renders_are_the_str_render_encoded(tmp_path: Path, value: str):
+    write(
+        tmp_path,
+        {
+            'page.pt': '<main title="${value}">${value} é${render_partial(\'frag.pt\', value=value)}</main>\n',
+            'frag.pt': '<p>${value}</p>\n',
+        },
+    )
+    engine = Templates(tmp_path)
+    model = {'value': value}
+    for name in ('page.pt', 'frag.pt'):
+        expected = engine.render(name, model).encode('utf-8')
+        sync = engine.render_page(name, model, FakeRequest(), {})
+        assert type(sync) is bytes
+        assert sync == expected
+        rendered = asyncio.run(engine.render_page_async(name, model, FakeRequest(), {}))
+        assert type(rendered) is bytes
+        assert rendered == expected
+    page = get(engine, 'page.pt', model, htmx='frag.pt')
+    assert page.body == engine.render('page.pt', model).encode('utf-8')
+
+
+def test_lone_surrogates_raise_unicode_encode_error(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p>${value}</p>'})
+    engine = Templates(tmp_path)
+    model = {'value': 'a\ud800b'}
+    assert engine.render('page.pt', model) == '<p>a\ud800b</p>'
+    with pytest.raises(UnicodeEncodeError):
+        engine.render_page('page.pt', model, FakeRequest(), {})
+    with pytest.raises(UnicodeEncodeError):
+        asyncio.run(engine.render_page_async('page.pt', model, FakeRequest(), {}))
+
+
+# --- awaitables -----------------------------------------------------------------------------------
+
+
+def test_a_sync_render_of_an_awaitable_raises_and_leaves_it_unclosed(tmp_path: Path):
+    write(tmp_path, {'awaits.pt': '<p>${value}</p>'})
+
+    async def later() -> str:
+        return 'never'
+
+    coroutine = later()
+    try:
+        resp = get(Templates(tmp_path), 'awaits.pt', {'value': coroutine}, sync=True)
+        assert resp.status == 500
+        assert isinstance(resp.exception, TypeError)
+        assert 'value' in str(resp.exception)
+        assert 'async def' in str(resp.exception)
+        del resp
+        assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CREATED
+    finally:
+        coroutine.close()
+
+
+def test_a_sync_render_refuses_an_awaitable_in_a_partial_and_a_condition(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'partial.pt': "<main>${render_partial('a.pt', v=value)}</main>",
+            'a.pt': '<a>${v}</a>',
+            'condition.pt': '<p tal:condition="value">x</p>',
+        },
+    )
+    engine = Templates(tmp_path)
+
+    async def later() -> str:
+        return 'never'
+
+    for name in ('partial.pt', 'condition.pt'):
+        coroutine = later()
+        try:
+            with pytest.raises(TypeError, match='awaitable'):
+                engine.render_page(name, {'value': coroutine}, FakeRequest(), {})
+            assert inspect.getcoroutinestate(coroutine) == inspect.CORO_CREATED
+        finally:
+            coroutine.close()
+
+
+def test_an_async_render_awaits_in_partials(tmp_path: Path):
+    write(tmp_path, {'page.pt': "<main>${render_partial('a.pt', v=value)}</main>", 'a.pt': '<a>${v} ${req.path}</a>'})
+
+    async def later() -> str:
+        await asyncio.sleep(0)
+        return 'awaited'
+
+    assert get(Templates(tmp_path), 'page.pt', {'value': later()}).text == '<main><a>awaited /p</a></main>'
+
+
+def test_concurrent_through_the_marks_options(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'page.pt': "<main>${render_partial('a.pt', v=one)}${render_partial('a.pt', v=two)}</main>",
+            'a.pt': '<a>${v} ${req.path}</a>',
+        },
+    )
+    mark = template('page.pt', concurrent=True)
+    assert dict(mark.options) == {'concurrent': True}
+    assert dict(template('page.pt').options) == {}
+    with pytest.raises(TypeError):
+        template('page.pt', concurrent='yes')  # ty: ignore[invalid-argument-type]
+
+    async def slow(text: str) -> str:
+        await asyncio.sleep(0.3)
+        return text
+
+    def timed(**mark: Any) -> tuple[float, str]:
+        started = time.perf_counter()
+        resp = get(Templates(tmp_path), 'page.pt', {'one': slow('1'), 'two': slow('2')}, **mark)
+        return time.perf_counter() - started, resp.text
+
+    together, text = timed(concurrent=True)
+    assert text == '<main><a>1 /p</a><a>2 /p</a></main>'
+    one_by_one, text = timed()
+    assert text == '<main><a>1 /p</a><a>2 /p</a></main>'
+    assert together < 0.5 <= one_by_one
+
+
+def test_http_error_from_a_template_reaches_kitewing(tmp_path: Path):
+    write(
+        tmp_path, {'page.pt': '<p>${fail()}</p>', 'partial.pt': "<main>${render_partial('page.pt', fail=fail)}</main>"}
+    )
+
+    def fail() -> None:
+        raise HTTPError(404)
+
+    async def fail_later() -> None:
+        raise HTTPError(403)
+
+    engine = Templates(tmp_path)
+    for name in ('page.pt', 'partial.pt'):
+        for sync in (True, False):
+            resp = get(engine, name, {'fail': fail}, sync=sync)
+            assert resp.status == 404
+            assert type(resp.exception) is HTTPError
+    write(tmp_path, {'awaited.pt': '<p>${fail()}</p>'})
+    assert get(engine, 'awaited.pt', {'fail': fail_later}).status == 403
+
+
+# --- the model ------------------------------------------------------------------------------------
+
+
+class Watched:
+    """A value a weak reference can watch."""
+
+    def __str__(self) -> str:
+        return 'watched'
+
+
+def test_the_model_is_left_as_it_was_and_kept_by_nobody(tmp_path: Path):
+    write(
+        tmp_path,
+        {
+            'page.pt': '<main tal:repeat="i items">${i}${render_partial(\'a.pt\', w=w)}</main><p tal:define="global g 1"/>',
+            'a.pt': '<a tal:define="x 1">${w}</a>',
+        },
+    )
+    engine = Templates(tmp_path)
+    for sync in (True, False):
+        w = Watched()
+        model = {'items': [1, 2], 'w': w}
+        copied = dict(model)
+        watched = weakref.ref(w)
+        resp = get(engine, 'page.pt', model, sync=sync)
+        assert resp.text.startswith('<main>1<a>watched</a></main>')
+        assert model == copied
+        del model, copied, resp, w
+        gc.collect()
+        assert watched() is None
+
+
+def test_requests_are_not_kept(tmp_path: Path):
+    # kitewing.Request has no weak references; what this engine could keep it in is the render's
+    # state and the thread's current request, so count the requests alive instead.
+    write(tmp_path, {'page.pt': "<main>${render_partial('a.pt')}</main>", 'a.pt': '<a>${req.path}</a>'})
+    engine = Templates(tmp_path)
+
+    def alive() -> int:
+        gc.collect()
+        return sum(1 for o in gc.get_objects() if type(o) is Request)
+
+    before = alive()
+    for sync in (True, False):
+        for _ in range(5):
+            assert get(engine, 'page.pt', {}, sync=sync).status == 200
+    assert alive() <= before
+
+
+# --- settings on the object -----------------------------------------------------------------------
+
+
+def test_markdown_through_the_objects_profiles_with_no_configure(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<div>${markdown: text}</div>'})
+    assert _settings.markdown_profiles == {}
+    engine = Templates(tmp_path, markdown=True)
+    assert get(engine, 'page.pt', {'text': '*hi* <b>'}).text == '<div><p><em>hi</em> &lt;b&gt;</p>\n</div>'
+    with pytest.raises(ExpressionError):
+        Templates(tmp_path).start(('page.pt',), dev=False)
+    assert _settings.markdown_profiles == {}
+
+
+def test_two_objects_with_different_folders_find_their_own_partials(tmp_path: Path):
+    one = write(tmp_path / 'one', {'page.pt': "<main>${render_partial('p.pt')}</main>", 'p.pt': '<p>one</p>'})
+    two = write(tmp_path / 'two', {'page.pt': "<main>${render_partial('p.pt')}</main>", 'p.pt': '<p>two</p>'})
+    first, second = Templates(one), Templates(two)
+    first.start(('page.pt',), dev=False)
+    second.start(('page.pt',), dev=False)
+    assert get(first, 'page.pt', {}).text == '<main><p>one</p></main>'
+    assert get(second, 'page.pt', {}).text == '<main><p>two</p></main>'
+    assert first.render('page.pt') == '<main><p>one</p></main>'
+
+
+def test_the_process_wide_settings_are_neither_needed_nor_changed(tmp_path: Path):
+    write(tmp_path, {'page.pt': "<main>${render_partial('p.pt')}</main>", 'p.pt': '<p/>'})
+    assert _settings.partials is None
+    assert get(Templates(tmp_path), 'page.pt', {}).text == '<main><p/></main>'
+    assert _settings.partials is None
+    assert all(slot is None for slot in _settings.views.values())
+
+
+def test_registered_partial_search_looks_in_the_folder_only(tmp_path: Path):
+    write(tmp_path, {'sub/page.pt': "<main>${render_partial('p.pt')}</main>", 'sub/p.pt': '<p/>'})
+    assert Templates(tmp_path).render('sub/page.pt') == '<main><p/></main>'
+    with pytest.raises(ValueError, match='Template not found'):
+        Templates(tmp_path, partial_search='registered').render('sub/page.pt')
+
+
+def test_restricted_namespace_off_allows_alpine_attributes(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<div x-on:click="open = true" :class="a">${value}</div>'})
+    with pytest.raises(KeyError, match='Undefined namespace prefix: x-on'):
+        Templates(tmp_path).render('page.pt', {'value': 1})
+    assert Templates(tmp_path, restricted_namespace=False).render('page.pt', {'value': 1}) == (
+        '<div x-on:click="open = true" :class="a">1</div>'
+    )
+
+
+def test_the_settings_are_read_only(tmp_path: Path):
+    engine = Templates(tmp_path)
+    assert engine.strict_names is True
+    with pytest.raises(AttributeError):
+        engine.strict_names = False  # ty: ignore[invalid-assignment]
+    with pytest.raises(ValueError, match='partial_search'):
+        Templates(tmp_path, partial_search='everywhere')
+    with pytest.raises(TypeError):
+        Templates(tmp_path, strict_tags=1)  # ty: ignore[invalid-argument-type]
+
+
+def test_start_from_many_threads_at_once_while_rendering(tmp_path: Path):
+    write(tmp_path, {f'p{i}.pt': f"<main>${{render_partial('shared.pt')}}{i}</main>" for i in range(20)})
+    write(tmp_path, {'shared.pt': '<s>${req.path}</s>'})
+    engine = Templates(tmp_path)
+    names = tuple(sorted(f'p{i}.pt' for i in range(20)))
+    barrier = threading.Barrier(8)
+    errors: list[BaseException] = []
+
+    def run(i: int) -> None:
+        try:
+            barrier.wait(10)
+            if i % 2:
+                engine.start(names, dev=False)
+            else:
+                for name in names:
+                    assert engine.render_page(name, {}, FakeRequest(), {}).startswith(b'<main><s>/p</s>')
+        except BaseException as e:  # noqa: BLE001 - reported by the assert below
+            errors.append(e)
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(60)
+    assert errors == []
+    assert set(engine.compiles.values()) == {1}
+
+
+# --- free-threading -------------------------------------------------------------------------------
+
+
+@pytest.mark.skipif(not hasattr(sys, '_is_gil_enabled') or sys._is_gil_enabled(), reason='a free-threaded build')
+def test_importing_the_adapter_leaves_the_gil_off():
+    code = 'import sys, chameleon_rs.kitewing; assert not sys._is_gil_enabled(), "the GIL was turned on"'
+    subprocess.run([sys.executable, '-W', 'error', '-c', code], check=True)
