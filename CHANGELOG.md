@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `MAJOR.MINOR.BUILD`: MINOR goes up for new features and changes in behaviour, MAJOR for breaking
 changes, and BUILD counts releases, so it goes up by one each time and never resets.
 
+## [Unreleased]
+
+### Security
+
+- **Markdown text has a lower default length limit: 100,000 characters, down from a million.** Converting takes a few hundred bytes of memory per character, so text of a million characters (nested quotes or brackets, say) cost about 250 MB, and a few such requests at once cost gigabytes. At 100,000 characters it costs about 25 MB. Text over a profile's `max_length` raises `ValueError`, as before. For trusted text that's longer, set the profile's `max_length` to a larger number, or `None`.
+- **The security guide says more about untrusted input.**
+  - Give text that visitors write its own Markdown profile, with a small `max_length` and `images=False`.
+  - Keep secrets out of render data, because a render error's message lists the data's strings and goes to your logs.
+  - Build render data from named fields, never by spreading a request's parameters: `?nothing=x` would make `tal:condition="nothing"` true.
+
 ## [0.3.60] - 2026-11-26
 
 A `metal:fill-slot` body and the arguments of `render_partial` now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.

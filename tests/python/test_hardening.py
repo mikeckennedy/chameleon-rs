@@ -1194,8 +1194,10 @@ def test_markdown_longer_than_the_profiles_limit_is_refused() -> None:
     try:
         page = PageTemplate('${markdown: t}')
         assert page(t='*hi*') == '<p><em>hi</em></p>\n'
-        with pytest.raises(ValueError, match='max_length of 1000000'):
-            page(t='x' * 1_000_001)
+        # The default limit: 100,000 characters converts, one more is refused.
+        assert page(t='x' * 100_000) == '<p>' + 'x' * 100_000 + '</p>\n'
+        with pytest.raises(ValueError, match='max_length of 100000'):
+            page(t='x' * 100_001)
         with pytest.raises(ValueError, match='max_length of 10'):
             PageTemplate('${md-short: t}')(t='x' * 11)
         assert len(PageTemplate('${md-any: t}')(t='x' * 1_000_001)) > 1_000_000
