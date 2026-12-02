@@ -413,21 +413,46 @@ def test_the_model_is_left_as_it_was_and_kept_by_nobody(tmp_path: Path):
         assert watched() is None
 
 
-def test_requests_are_not_kept(tmp_path: Path):
-    # kitewing.Request has no weak references; what this engine could keep it in is the render's
-    # state and the thread's current request, so count the requests alive instead.
-    write(tmp_path, {'page.pt': "<main>${render_partial('a.pt')}</main>", 'a.pt': '<a>${req.path}</a>'})
-    engine = Templates(tmp_path)
+@pytest.mark.parametrize(
+    'page',
+    [
+        "<main>${render_partial('a.pt')}</main>",
+        '<main tal:define="h render_partial(\'a.pt\')">${h}</main>',
+    ],
+    ids=['native', 'python'],
+)
+@pytest.mark.parametrize('sync', [True, False], ids=['def', 'async'])
+def test_the_request_is_kept_by_nobody_once_the_response_is_gone(tmp_path: Path, page: str, sync: bool):
+    # Where this engine could keep `req`: the render's state, a native partial frame, and the
+    # thread's current request that a partial called as Python reads.
+    write(tmp_path, {'page.pt': page, 'a.pt': '<a>${req.path}</a>'})
+    app = App(templates=Templates(tmp_path))
+    seen: list[weakref.ref[Request]] = []
 
-    def alive() -> int:
+    if sync:
+
+        @app.get('/p')
+        @template('page.pt')
+        def page_sync(req: Request) -> Any:
+            seen.append(weakref.ref(req))
+            return {}
+
+    else:
+
+        @app.get('/p')
+        @template('page.pt')
+        async def page_async(req: Request) -> Any:
+            seen.append(weakref.ref(req))
+            return {}
+
+    with app.test_client() as client:
+        resp = client.get('/p')
+        assert resp.text == '<main><a>/p</a></main>'
+        del resp
         gc.collect()
-        return sum(1 for o in gc.get_objects() if type(o) is Request)
-
-    before = alive()
-    for sync in (True, False):
-        for _ in range(5):
-            assert get(engine, 'page.pt', {}, sync=sync).status == 200
-    assert alive() <= before
+        assert len(seen) == 1
+        assert seen[0]() is None
+    assert _native.current_request() is None
 
 
 # --- settings on the object -----------------------------------------------------------------------

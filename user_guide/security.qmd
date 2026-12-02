@@ -85,13 +85,15 @@ template = PAGES.get(slug)  # None for anything else: a 404
 Keyword arguments to `render()` become names in the template, and they win over most
 built-in names: `len`, `str` and other Python builtins in expressions, and `translate`,
 `target_language` and `nothing`. (In `<?python ?>` code blocks, builtins can't be replaced.)
-So never pass a request's parameters straight in, as in `render(**request.args)`. Build the
-data in your view, with the names the template expects.
+So never pass a request's parameters straight in, as in `render(**request.args)`: a query
+string of `?nothing=x` would make `tal:condition="nothing"` true. Build the data in your view
+from named fields, with the names the template expects.
 
 ## Errors and logs
 
 When a render fails, the error message lists the template's variables and their values, as
-in Chameleon: strings appear as they are. That text goes to your logs. None of the framework
+in Chameleon: each string appears as it is, cut at about 50 characters. That text goes to your
+logs, so keep secrets (tokens, keys, passwords) out of the render data. None of the framework
 integrations put it in an HTTP response: you get the framework's own error page, unless its
 debug mode is on. Keep debug mode off in production, and don't render with secrets that
 the template doesn't need.
@@ -108,7 +110,7 @@ chameleon-rs keeps the cost of a render in proportion to its input:
 - The Markdown cache has a limit in entries and in bytes.
 - A template nested too deeply to compile raises `RecursionError` instead of crashing the
   process.
-- Markdown text longer than a profile's `max_length` (a million characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character. See [Markdown](markdown.qmd#profile-options).
+- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character, about 25 MB at the default limit. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.qmd#profile-options).
 - Rendering, and freeing a compiled template, are safe on threads with small stacks. On Python 3.12 and 3.13, compiling is only as safe as CPython's own parser, which can overflow a thread stack of 256 KiB or less on an expression nested a hundred levels deep; Python 3.14 raises an error instead. Compile templates (and let `auto_reload` recompile them) on threads with the default stack size there.
 
 A large input still costs time in proportion to its size, so limit the size of what users

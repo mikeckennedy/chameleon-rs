@@ -1,25 +1,29 @@
-"""The engine contract suite (plan 014, T35): the same cases run against every engine installed, the fake always and
-`chameleon_rs.kitewing` when the installed chameleon-rs has it, skipping with the reason otherwise. Each engine
-supplies the six fixtures under `tests/contract_templates/<engine>/`.
+"""The engine contract suite (plan 014, T35): the same cases run against every engine, the fake and
+`chameleon_rs.kitewing`, which the `test` group pins (step 7). Each engine supplies the six fixtures under
+`tests/contract_templates/<engine>/`.
 
 Step 2 holds `start`'s duties: two threads at once, a cheap repeat counted in compiles, `dev=True` sticky, and a
 missing include stopping the start. Step 4a-2 adds the render cases, each through a real route and the test client:
 the fixtures' output, escaping in text and in an attribute, `req` reaching a partial, the fragment for an HTMX request,
 a raise, an awaitable awaited, the model left as it was and kept by nobody, and cancellation at the response timeout
-reaching the model awaitable the render waits on."""
+reaching the model awaitable the render waits on. Step 7 runs it all on chameleon-rs's adapter, with its fixtures in
+`tests/contract_templates/chameleon/`, loosens the echo case to what the specification asks (`"` escaped in the
+attribute; text may leave it raw), and adds the request kept by nobody once its response is gone, now that `Request`
+takes weak references."""
 
 import asyncio
 import gc
-import importlib.util
 import threading
+import time
 import weakref
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import chameleon_rs.kitewing as chameleon_kitewing
 import pytest
-from kitewing import App, TemplateMark
+from kitewing import App, Request, TemplateMark
 from template_engines import FakeEngine
 
 FIXTURES = ('echo', 'with_partial', 'fragment', 'raises', 'awaits', 'missing_include')
@@ -46,36 +50,19 @@ def fake() -> Contracted:
 
 
 def chameleon() -> Contracted:
-    # chameleon-rs's adapter over its fixtures (plan 014, step 7): `Templates` counts its compiles by each template's
-    # path in its folder, and says whether `start(..., dev=True)` turned reloading on.
-    from chameleon_rs.kitewing import Templates
-
+    # chameleon-rs's adapter over its fixtures (step 7): `Templates.compiles` counts each template's compiles by its
+    # path in the folder (a copy), and `Templates.reloading` says whether `start(..., dev=True)` turned reloading on.
+    # The `test` group pins chameleon-rs with the adapter, so this lane never skips.
     folder = Path(__file__).parent / 'contract_templates' / 'chameleon'
     return Contracted(
-        make=lambda: Templates(folder),
+        make=lambda: chameleon_kitewing.Templates(folder),
         name=lambda fixture: f'{fixture}.pt',
         compiles=lambda engine: engine.compiles,
         reloading=lambda engine: engine.reloading,
     )
 
 
-def has_chameleon_adapter() -> bool:
-    try:
-        return importlib.util.find_spec('chameleon_rs.kitewing') is not None
-    except ModuleNotFoundError:
-        return False
-
-
-ENGINES = [
-    pytest.param(fake, id='fake'),
-    pytest.param(
-        chameleon,
-        id='chameleon',
-        marks=pytest.mark.skipif(
-            not has_chameleon_adapter(), reason='the installed chameleon-rs has no chameleon_rs.kitewing'
-        ),
-    ),
-]
+ENGINES = [pytest.param(fake, id='fake'), pytest.param(chameleon, id='chameleon')]
 
 
 @pytest.fixture(params=ENGINES)
@@ -169,9 +156,10 @@ def test_echo_escapes_in_text_and_in_an_attribute(contracted: Contracted):
     resp = served(contracted, 'echo', {'value': '<b>"x"&'})
     assert resp.status == 200
     text = resp.text
-    assert '<b>' not in text and '"x"' not in text
+    # The attribute escapes `"` too; text may leave it raw, as HTML allows and Chameleon does (plan 014, step 7).
+    assert 'title="&lt;b&gt;&quot;x&quot;&amp;"' in text or 'title="&lt;b&gt;&#34;x&#34;&amp;"' in text
+    assert '<b>' not in text
     assert '&lt;b&gt;' in text and '&amp;' in text
-    assert '&quot;' in text or '&#34;' in text
 
 
 def test_with_partial_hands_req_to_the_partial(contracted: Contracted):
@@ -210,6 +198,46 @@ def test_the_model_is_kept_by_nobody_once_the_response_is_gone(contracted: Contr
     del model, resp
     gc.collect()
     assert watched() is None
+
+
+@pytest.mark.usefixtures('unkept_log')
+@pytest.mark.parametrize('fixture', ['with_partial', 'raises'])
+@pytest.mark.parametrize('kind', ['async', 'def'])
+def test_the_request_is_kept_by_nobody_once_the_response_is_gone(contracted: Contracted, kind: str, fixture: str):
+    # Duty 3 for `req` (step 7): a weak reference to the request dies once the response is gone, after a render that
+    # hands `req` to a partial and after one that raises, whose exception the response keeps until then (and pytest's
+    # log capture would keep for the whole test, so `unkept_log` drops the logged record).
+    app = App(templates=contracted.make())
+    seen: list[weakref.ref[Request]] = []
+
+    if kind == 'async':
+
+        @app.get('/p')
+        @TemplateMark(contracted.name(fixture))
+        async def page(req: Request) -> Any:
+            seen.append(weakref.ref(req))
+            return {}
+
+    else:
+
+        @app.get('/p')
+        @TemplateMark(contracted.name(fixture))
+        def page_sync(req: Request) -> Any:
+            seen.append(weakref.ref(req))
+            return {}
+
+    with app.test_client() as client:
+        resp = client.get('/p')
+        assert resp.status == (200 if fixture == 'with_partial' else 500)
+        del resp
+        # A raised exception's frames can hold the request a few ms longer, freed on the pool thread, so poll.
+        deadline = time.monotonic() + 5
+        gc.collect()
+        while seen[0]() is not None and time.monotonic() < deadline:
+            time.sleep(0.005)
+            gc.collect()
+        assert len(seen) == 1
+        assert seen[0]() is None
 
 
 def test_a_cancellation_at_the_response_timeout_reaches_the_model_awaitable(contracted: Contracted):

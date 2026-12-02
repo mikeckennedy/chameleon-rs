@@ -138,11 +138,23 @@ prefix itself in `expression_types` keeps its own.
 | `heading_ids` | `False` | `True` gives headings GitHub-style ids and anchor links. A string adds a prefix to each id, such as `'doc-'` (letters, digits, `-` and `_`). |
 | `classes` | `{}` | A class attribute per element, such as `{'table': 'table is-striped', 'pre': 'code'}`. Elements: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table`, `a`, `img`, `hr`. See the notes below. |
 | `extensions` | all on | Switch GFM extensions off: `{'table': False}`. Keys: `table`, `strikethrough`, `tasklist`, `autolink`, `footnotes`. |
-| `max_length` | `1_000_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character of text, so a megabyte of Markdown from a request can cost hundreds of megabytes. `None` removes the limit, for trusted text only. |
+| `max_length` | `100_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Set a larger number for trusted long text, or `None` to remove the limit (trusted text only). |
 
 ```{python}
 chameleon_rs.configure(markdown={'markdown': {'classes': {'table': 'table is-striped', 'blockquote': 'note'}}})
 print(PageTemplate('${markdown: s}')(s='> Tip\n\n| a |\n|---|\n| 1 |'))
+```
+
+For text that visitors write (comments, profiles, posts), use a profile of its own with a
+`max_length` that fits it and `images=False`. With images on, a visitor's
+`![](https://example.com/pixel.png)` makes every reader's browser load that URL, which tells
+its owner who read the page and when. Limit the text's size where it arrives, too:
+
+```python
+chameleon_rs.configure(markdown={
+    'markdown': True,  # your own pages
+    'md-comment': {'max_length': 5_000, 'images': False},  # visitors' comments
+})
 ```
 
 Notes on `classes`:

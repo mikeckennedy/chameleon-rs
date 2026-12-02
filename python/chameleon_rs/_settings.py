@@ -130,9 +130,11 @@ _PREFIX = re.compile(r'[a-z][a-z0-9\-_]*')
 _ID_PREFIX = re.compile(r'[A-Za-z0-9_-]*')
 _RESERVED = frozenset({'python', 'string', 'not', 'exists', 'import', 'structure', 'load'})
 _MARKDOWN_OPTIONS = frozenset({'raw_html', 'images', 'inline', 'heading_ids', 'classes', 'extensions', 'max_length'})
-# A profile's default `max_length`, in characters: far above a comment or a page of
-# documentation, below what costs a request gigabytes (a few hundred bytes a character).
-MARKDOWN_MAX_LENGTH = 1_000_000
+# A profile's default `max_length`, in characters: above a comment or a long page of
+# documentation. Converting costs a few hundred bytes a character (`'>' * 1_000_000` peaks near
+# 250 MB), so a million let a handful of posted texts at once cost gigabytes; 100,000 costs
+# about 25 MB. Trusted long text sets a larger limit, or None.
+MARKDOWN_MAX_LENGTH = 100_000
 _EXTENSIONS = ('table', 'strikethrough', 'tasklist', 'autolink', 'footnotes')
 
 

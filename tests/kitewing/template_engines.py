@@ -5,7 +5,7 @@ and fails on demand.
 The syntax: `{{ name }}` or `{{ name.attr }}` writes a model value (`{{ req.path }}` reads the request), escaped with
 `html.escape`; `{% include other.html %}` renders another template with the same model and request; `{% raise %}` raises
 `ValueError`. The async render awaits an awaitable value where it is written; the sync render raises `TypeError` there
-(T40), closing a coroutine so nothing is left unawaited.
+(T40) and closes nothing (plan 018, W1): the app made the awaitable, and a task may already hold it.
 
 `start` compiles each name and what it includes, once per engine object: a repeat compiles nothing (`compiles` counts
 each name's compiles), `dev=True` sets `reloading` for good, and a name in `failing` raises as a missing one does. A
