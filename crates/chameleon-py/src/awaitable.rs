@@ -123,7 +123,15 @@ fn await_iter<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
 /// A render in progress.
 #[allow(clippy::struct_excessive_bools)] // independent flags of the render's progress
 struct Running {
-    st: VmState<Py<PyAny>>,
+    /// The VM's state, moved to `drive`'s stack frame while the VM runs (`None` meanwhile), as
+    /// a synchronous render keeps it. Left in the box, its distance from the VM's own stack
+    /// variables depended on the caller's stack depth and on the process's address layout
+    /// (ASLR), and in many layouts the VM's stores to it and its loads from the stack falsely
+    /// aliased: served under Kitewing (Linux arm64, 3.14), the VM loop itself took ~28% longer
+    /// under `await` than driven by `send(None)`, 4.6 to 7.2 µs a 64 KiB page, varying by
+    /// process. On the stack that cost was gone (1.0 to 2.8 µs over a hand render, as the
+    /// synchronous render costs).
+    st: Option<VmState<Py<PyAny>>>,
     render: Option<SavedRender>,
     program: Py<Program>,
     /// The render's `econtext`, for its error message.
@@ -211,7 +219,7 @@ impl RenderAwaitable {
         );
         Ok(Self {
             running: Some(Box::new(Running {
-                st,
+                st: Some(st),
                 render: Some(render.save()),
                 program: program.clone().unbind(),
                 scope: scope.clone().unbind(),
@@ -235,6 +243,11 @@ impl RenderAwaitable {
         }
         self
     }
+}
+
+/// The error of a render whose state is gone (not expected: `drive` always puts it back).
+fn state_missing() -> PyErr {
+    PyRuntimeError::new_err("render state missing")
 }
 
 /// What a step ended with: a value to yield to the event loop, or the render's end (its
@@ -376,9 +389,10 @@ impl Running {
     fn vm_event(&mut self, py: Python<'_>, event: Event) -> Result<Py<PyAny>, Outcome> {
         let result = match event {
             Event::Start => self.drive(py, None),
-            Event::Awaited(Ok(value)) => match self.st.resume_with::<PyErr>(value) {
-                Ok(()) => self.drive(py, None),
-                Err(e) => Err(vm_error(py, e)),
+            Event::Awaited(Ok(value)) => match self.st.as_mut().map(|st| st.resume_with::<PyErr>(value)) {
+                Some(Ok(())) => self.drive(py, None),
+                Some(Err(e)) => Err(vm_error(py, e)),
+                None => Err(state_missing()),
             },
             Event::Awaited(Err(error)) => self.drive(py, Some(error)),
         };
@@ -491,7 +505,8 @@ impl Running {
             .filter_map(|(entry, text)| text.map(|(bytes, surrogates)| (entry.id, bytes, surrogates)))
             .collect();
         let nonce = self.render.as_ref().map_or(0, SavedRender::nonce);
-        if let Err(message) = crate::deferred::fill(&mut self.st.out, nonce, &mut filled) {
+        let Some(st) = self.st.as_mut() else { return Err(Outcome::Raise(state_missing())) };
+        if let Err(message) = crate::deferred::fill(&mut st.out, nonce, &mut filled) {
             return Err(Outcome::Raise(crate::errors::internal_error(py, message)));
         }
         self.phase = Phase::Vm;
@@ -598,7 +613,8 @@ impl Running {
     /// on `value`, `None` finished.
     fn drive(&mut self, py: Python<'_>, error: Option<PyErr>) -> PyResult<Option<Py<PyAny>>> {
         crate::errors::render_room()?;
-        let saved = self.render.take().ok_or_else(|| PyRuntimeError::new_err("render state missing"))?;
+        let saved = self.render.take().ok_or_else(state_missing)?;
+        let mut st = self.st.take().ok_or_else(state_missing)?;
         let render = RenderCtx::restore(saved, py);
         let program = self.program.bind(py).clone();
         let scope = self.scope.bind(py).clone();
@@ -606,8 +622,8 @@ impl Running {
         let result = catch_panics(py, || {
             let mut rt = PyRuntime::<true>::new(&render, program.clone(), scope.clone());
             let done = match error {
-                Some(e) => throw(&mut self.st, &mut rt, e),
-                None => run(&mut self.st, &mut rt),
+                Some(e) => throw(&mut st, &mut rt, e),
+                None => run(&mut st, &mut rt),
             };
             match done {
                 Ok(Done::Finished) => Ok(None),
@@ -619,13 +635,15 @@ impl Running {
             }
         });
         drop(guard);
+        self.st = Some(st);
         self.render = Some(render.save());
         result
     }
 
     fn finish(&mut self, py: Python<'_>) -> Outcome {
-        self.program.get().core.record_size(self.st.out.len());
-        match crate::program::output(py, &self.st.out, self.as_bytes) {
+        let Some(st) = self.st.as_ref() else { return Outcome::Raise(state_missing()) };
+        self.program.get().core.record_size(st.out.len());
+        match crate::program::output(py, &st.out, self.as_bytes) {
             Ok(s) => {
                 self.returned = true;
                 Outcome::Return(s.into_any().unbind())
@@ -803,13 +821,15 @@ impl RenderAwaitable {
 
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         let Some(running) = &self.running else { return Ok(()) };
-        let mut result = Ok(());
-        running.st.for_each_value(|v| {
-            if result.is_ok() {
-                result = visit.call(v);
-            }
-        });
-        result?;
+        if let Some(st) = &running.st {
+            let mut result = Ok(());
+            st.for_each_value(|v| {
+                if result.is_ok() {
+                    result = visit.call(v);
+                }
+            });
+            result?;
+        }
         if let Some(render) = &running.render {
             render.traverse(&visit)?;
         }
