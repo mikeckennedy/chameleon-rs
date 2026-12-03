@@ -16,6 +16,10 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
   - Keep secrets out of render data, because a render error's message lists the data's strings and goes to your logs.
   - Build render data from named fields, never by spreading a request's parameters: `?nothing=x` would make `tal:condition="nothing"` true.
 
+### Fixed
+
+- **An awaited render (`render_async`) could run its template several microseconds slower than a synchronous render, depending on the process.** The awaitable kept the template VM's state on the heap. In many processes the VM's writes to that state and its reads from its own stack falsely aliased, depending on the caller's stack depth and the address layout the process got (ASLR). Served on Linux arm64 under 3.14, a 64 KiB page cost 4.6 to 7.2 µs more under `await` than the same render driven by `send(None)`, varying from one server process to the next. The state now sits on the stack while the VM runs, as a synchronous render keeps it, and the gap to a synchronous render is gone.
+
 ## [0.3.60] - 2026-11-26
 
 A `metal:fill-slot` body and the arguments of `render_partial` now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.
