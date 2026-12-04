@@ -523,6 +523,57 @@ def test_await_returning_a_non_iterator_is_a_type_error() -> None:
     assert run(page.render_async(bad=Bad())) == "<p>__await__() returned non-iterator of type 'int'</p>"
 
 
+class AwaitableStr(str):
+    def __await__(self) -> Any:
+        yield from asyncio.sleep(0).__await__()
+        return 'awaited str'
+
+
+class AwaitableDict(dict):
+    def __await__(self) -> Any:
+        yield from asyncio.sleep(0).__await__()
+        return 'awaited dict'
+
+
+def test_builtin_subclasses_with_await_are_awaited() -> None:
+    # The check answers `None` and the exact builtins from the type alone: a subclass is not
+    # one of them, and gets the full check.
+    page = PageTemplate('<p>${s}|${d}</p>')
+    assert run(page.render_async(s=AwaitableStr('x'), d=AwaitableDict(k=1))) == '<p>awaited str|awaited dict</p>'
+
+
+def test_a_coroutine_argument_beside_plain_ones_is_awaited_once(tmp_path: Path, configured: Path) -> None:
+    # A partial whose arguments are all plain builtins skips wrapping coroutine arguments; one
+    # coroutine among them is still wrapped, and awaited once however often it is used.
+    (tmp_path / 'twice.pt').write_text('${value}-${value} ${n} ${items[0]}')
+    page = PageTemplate('<p>${render_partial("twice.pt", value=aw("V"), n=1, items=["i"])}</p>')
+    with _no_unawaited_coroutines():
+        assert run(page.render_async(aw=aw)) == '<p>V-V 1 i</p>'
+
+
+def test_one_coroutine_under_two_keywords_is_one_value(tmp_path: Path, configured: Path) -> None:
+    (tmp_path / 'both.pt').write_text('${a}+${b}')
+    page = PageTemplate('<p>${render_partial("both.pt", a=v, b=v)}</p>')
+    with _no_unawaited_coroutines():
+        assert run(page.render_async(v=aw('V'))) == '<p>V+V</p>'
+
+
+def test_gc_collect_inside_an_awaited_render() -> None:
+    # `gc.collect()` mid-render, while the VM state is on `drive`'s stack and the render
+    # object is borrowed: the page still renders whole, and suspends on afterwards.
+    calls = []
+
+    def collect(i: int) -> int:
+        calls.append(gc.collect())
+        return i
+
+    page = PageTemplate('<ul><li tal:repeat="i range(5)">${collect(i)}:${aw(i)}</li></ul>')
+    out = run(page.render_async(collect=collect, aw=aw))
+    assert len(calls) == 5
+    assert out == page.render(collect=lambda i: i, aw=lambda v: v)
+    assert out.count('<li>') == 5
+
+
 def test_async_iterables_in_repeat_are_not_supported() -> None:
     # Decided in Phase 11: as in a sync render, an async iterable is not iterable (collect it
     # in an async helper first); an awaitable that returns a list is fine.

@@ -821,6 +821,9 @@ impl RenderAwaitable {
 
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         let Some(running) = &self.running else { return Ok(()) };
+        // `st` is `None` only while `drive` runs the VM, when PyO3 skips `__traverse__` (the
+        // object is mutably borrowed), so the `None` case is not reached. Keep the check anyway:
+        // it is defence in depth should that ever change.
         if let Some(st) = &running.st {
             let mut result = Ok(());
             st.for_each_value(|v| {
