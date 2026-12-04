@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import itertools
 import traceback
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from typing import Any, Self
@@ -322,6 +323,23 @@ class ExceptionFormatter:
         return '\n'.join(map(safe_native, [formatted, *out]))
 
 
+def has_native_state(cls: type[BaseException]) -> bool:
+    """Whether instances of ``cls`` keep state in a native struct larger than its nearest
+    builtin exception's (an extension module's exception class, such as a PyO3 class with
+    fields: a web framework's HTTP error may keep its status there). The formatted copy
+    (``create_formatted_exception``) is made with ``BaseException.__new__`` and copies only
+    ``args`` and ``__dict__``: such an instance would lose that state, so it is raised as it is,
+    unformatted. (Chameleon makes the broken copy.) A class defined in Python that grows the
+    struct with ``__slots__`` is copied as Chameleon copies it, slots lost, so that the default
+    stays Chameleon's."""
+    for c, base in itertools.pairwise(cls.__mro__):
+        if c.__module__ == 'builtins':
+            return False
+        if c.__basicsize__ > base.__basicsize__ and '__slots__' not in vars(c):
+            return True
+    return False
+
+
 def render_error(
     exc: BaseException,
     errors: list[tuple[str, int, int, str, BaseException]],
@@ -339,6 +357,8 @@ def render_error(
             formatter._errors.extend(errors)
         return exc
 
+    if has_native_state(type(exc)):
+        return exc
     template = builtins.get('__rs_template', builtins.get('template'))
     represent = getattr(template, 'value_repr', value_repr)
     formatter = ExceptionFormatter(errors, econtext, rcontext, represent)

@@ -19,6 +19,7 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 ### Fixed
 
 - **An awaited render (`render_async`) could run its template several microseconds slower than a synchronous render, depending on the process.** The awaitable kept the template VM's state on the heap. In many processes the VM's writes to that state and its reads from its own stack falsely aliased, depending on the caller's stack depth and the address layout the process got (ASLR). Served on Linux arm64 under 3.14, a 64 KiB page cost 4.6 to 7.2 µs more under `await` than the same render driven by `send(None)`, varying from one server process to the next. The state now sits on the stack while the VM runs, as a synchronous render keeps it, and the gap to a synchronous render is gone.
+- **An exception class that keeps state in its native struct lost it when a template raised it.** A render error is re-raised as a formatted copy (made with `BaseException.__new__`, copying only `args` and `__dict__`), so an extension module's exception class with fields of its own, such as a PyO3 class holding an HTTP status, arrived without them. Such an error is now raised as it is, unformatted. Classes defined in Python, slotted ones included, are still formatted as Chameleon formats them. Chameleon makes the broken copy.
 
 ### Performance
 

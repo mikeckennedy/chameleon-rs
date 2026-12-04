@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, cast
 
 import chameleon
 import chameleon.zpt.template
@@ -662,3 +662,61 @@ def test_unpacking_raises_the_iterators_own_error(source: str, count: int) -> No
 
     assert result(chameleon_rs)[:2] == result(chameleon)[:2]
     assert result(chameleon_rs)[1] == ('RuntimeError' if count <= 2 else 'ValueError')
+
+
+class FakeClass:
+    """Stands in for a class in ``has_native_state``'s MRO walk (no C extension in the
+    standard library defines an exception class with fields of its own)."""
+
+    def __init__(self, module: str, basicsize: int, base: Optional[FakeClass] = None) -> None:
+        self.__module__ = module
+        self.__basicsize__ = basicsize
+        self.__mro__ = (self, *(base.__mro__ if base else ()))
+
+
+def native_state(cls: FakeClass) -> bool:
+    return chameleon_rs.exc.has_native_state(cast('type[BaseException]', cls))
+
+
+def test_native_state_is_a_native_class_growing_the_struct() -> None:
+    # An extension's exception class with fields (a PyO3 class, say) keeps state the
+    # formatted copy would drop.
+    base = FakeClass('builtins', Exception.__basicsize__)
+    assert native_state(FakeClass('ext', Exception.__basicsize__ + 16, base))
+    assert not native_state(FakeClass('ext', Exception.__basicsize__, base))
+    assert not chameleon_rs.exc.has_native_state(type('Plain', (Exception,), {}))
+    assert not chameleon_rs.exc.has_native_state(KeyError)
+    assert not chameleon_rs.exc.has_native_state(type('O', (OSError,), {}))
+    # `__slots__` grow the struct too, but a Python class is copied as Chameleon copies it.
+    slotted = type('Slotted', (Exception,), {'__slots__': ('status',)})
+    assert slotted.__basicsize__ > Exception.__basicsize__
+    assert not chameleon_rs.exc.has_native_state(slotted)
+    assert not chameleon_rs.exc.has_native_state(type('Sub', (slotted,), {}))
+
+
+def test_an_error_with_native_state_is_raised_unformatted(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Status(Exception):
+        pass
+
+    error = Status('gone')
+
+    def fail() -> None:
+        raise error
+
+    monkeypatch.setattr(chameleon_rs.exc, 'has_native_state', lambda cls: cls is Status)
+    with pytest.raises(Status) as caught:
+        chameleon_rs.PageTemplate('<p>${fail()}</p>').render(fail=fail)
+    assert caught.value is error
+    assert str(caught.value) == 'gone'
+
+
+def test_an_error_of_a_python_class_is_formatted_as_before() -> None:
+    slotted = type('Slotted', (Exception,), {'__slots__': ('status',)})
+
+    def fail() -> None:
+        raise slotted('gone')
+
+    with pytest.raises(slotted) as caught:
+        chameleon_rs.PageTemplate('<p>${fail()}</p>').render(fail=fail)
+    assert type(caught.value) is not slotted
+    assert '- Expression: "fail()"' in str(caught.value)
