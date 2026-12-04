@@ -73,20 +73,6 @@ impl<'a, 'py, const ASYNC: bool> PyRuntime<'a, 'py, ASYNC> {
         }
     }
 
-    /// [`Eval::eval`] in an asynchronous render: a final value that is awaitable suspends the
-    /// render (D9). Values computed inside the expression are not awaited (`coro().title`
-    /// is the coroutine's attribute), nor are a native partial's arguments.
-    #[inline(never)]
-    fn eval_async(&self, e: &crate::expr::Expr, emitted: bool) -> PyResult<Step<Py<PyAny>>> {
-        let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
-        match step {
-            Step::Ready(v) if crate::awaitable::is_awaitable_with(v.bind(self.py), Some(&self.render.await_types))? => {
-                Ok(Step::Suspend(v))
-            }
-            step => Ok(step),
-        }
-    }
-
     /// Records a task started for a placeholder and returns the placeholder.
     /// The render started as many tasks as it may (`crate::deferred::limit`).
     fn at_limit(&self) -> PyResult<bool> {
@@ -289,10 +275,19 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
             crate::errors::eval_room(site.depth)?;
         }
         let e = &site.expr;
-        if ASYNC {
-            return self.eval_async(e, emitted);
+        let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
+        // An asynchronous render suspends on an awaitable final value (D9); values computed
+        // inside the expression are not awaited (`coro().title` is the coroutine's attribute),
+        // nor are a native partial's arguments.
+        match step {
+            Step::Ready(value)
+                if ASYNC
+                    && crate::awaitable::is_awaitable_with(value.bind(self.py), Some(&self.render.await_types))? =>
+            {
+                Ok(Step::Suspend(value))
+            }
+            step => Ok(step),
         }
-        if emitted { eval_emitted(e, &self.cx()) } else { Ok(Step::Ready(eval(e, &self.cx())?.unbind())) }
     }
 
     #[inline]

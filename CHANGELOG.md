@@ -20,6 +20,10 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 - **An awaited render (`render_async`) could run its template several microseconds slower than a synchronous render, depending on the process.** The awaitable kept the template VM's state on the heap. In many processes the VM's writes to that state and its reads from its own stack falsely aliased, depending on the caller's stack depth and the address layout the process got (ASLR). Served on Linux arm64 under 3.14, a 64 KiB page cost 4.6 to 7.2 µs more under `await` than the same render driven by `send(None)`, varying from one server process to the next. The state now sits on the stack while the VM runs, as a synchronous render keeps it, and the gap to a synchronous render is gone.
 
+### Performance
+
+- **An awaited render (`render_async`) checks its values for awaitables faster.** Every value a template produces is checked, and the check already answered from the type for `None` and the exact builtins (`str`, `int`, `bool`, `float`, `list`, `tuple`, `dict`, `bytes`). It was still a function call per value, about 1.2 µs on a served 64 KiB page. Those type compares now run inline; other types get the full check as before. A native partial whose arguments are all such builtins also skips the pass that wraps coroutine arguments.
+
 ## [0.3.60] - 2026-11-26
 
 A `metal:fill-slot` body and the arguments of `render_partial` now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.
