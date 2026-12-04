@@ -332,6 +332,8 @@ pub(crate) fn partial_step(
     // may render on its own (`crate::deferred`).
     let fan_out = cx.render.concurrent && cx.render.partials.top() == 0;
     let mut awaits = false;
+    // Whether an argument may be a coroutine or a `@concurrent` call, for `await_once`.
+    let mut maybe_coroutine = false;
     for (key, value) in kwargs {
         let value = match eval(value, cx) {
             Ok(value) => value,
@@ -344,6 +346,7 @@ pub(crate) fn partial_step(
         if fan_out && !awaits {
             awaits = crate::awaitable::is_awaitable(&value)?;
         }
+        maybe_coroutine = maybe_coroutine || !crate::awaitable::plainly_not_awaitable(&value);
         locals.set_item(key.bind(py), value)?;
     }
     let site_key = std::ptr::from_ref(site) as usize;
@@ -359,7 +362,7 @@ pub(crate) fn partial_step(
     let Some(target) = target else {
         return Ok(Step::Ready(func.call((path,), Some(locals))?.unbind()));
     };
-    if cx.render.awaits {
+    if cx.render.awaits && maybe_coroutine {
         await_once(py, kwargs, locals)?;
     }
     // The request after the arguments, as one of the partial's model's keys.

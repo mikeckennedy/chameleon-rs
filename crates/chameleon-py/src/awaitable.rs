@@ -49,10 +49,15 @@ pub(crate) type AwaitTypes<'py> = std::cell::RefCell<Vec<(Bound<'py, PyType>, bo
 /// How many types [`AwaitTypes`] remembers.
 const AWAIT_TYPES: usize = 16;
 
-/// [`is_awaitable`], remembering the answer per type in `cache`.
-pub(crate) fn is_awaitable_with<'py>(value: &Bound<'py, PyAny>, cache: Option<&AwaitTypes<'py>>) -> PyResult<bool> {
-    if value.is_none()
-        || value.is_exact_instance_of::<PyString>()
+/// Whether `value` is `None` or an exact `str`, `int`, `bool`, `float`, `list`, `tuple`,
+/// `dict` or `bytes`, none of which `await` accepts: type pointer compares, inlined where a
+/// render checks each value (as an out-of-line call, the check cost a served 64 KiB page about
+/// 1.2 µs, nearly all of it the call). Anything else gets the full check.
+#[allow(clippy::inline_always)] // the point: a call per value is the cost
+#[inline(always)]
+pub(crate) fn plainly_not_awaitable(value: &Bound<'_, PyAny>) -> bool {
+    value.is_exact_instance_of::<PyString>()
+        || value.is_none()
         || value.is_exact_instance_of::<PyInt>()
         || value.is_exact_instance_of::<PyBool>()
         || value.is_exact_instance_of::<PyFloat>()
@@ -60,9 +65,21 @@ pub(crate) fn is_awaitable_with<'py>(value: &Bound<'py, PyAny>, cache: Option<&A
         || value.is_exact_instance_of::<PyTuple>()
         || value.is_exact_instance_of::<PyDict>()
         || value.is_exact_instance_of::<PyBytes>()
-    {
+}
+
+/// [`is_awaitable`], remembering the answer per type in `cache`.
+#[allow(clippy::inline_always)] // as `plainly_not_awaitable`
+#[inline(always)]
+pub(crate) fn is_awaitable_with<'py>(value: &Bound<'py, PyAny>, cache: Option<&AwaitTypes<'py>>) -> PyResult<bool> {
+    if plainly_not_awaitable(value) {
         return Ok(false);
     }
+    is_awaitable_slow(value, cache)
+}
+
+/// [`is_awaitable_with`] for a value that is not one of the common types.
+#[inline(never)]
+fn is_awaitable_slow<'py>(value: &Bound<'py, PyAny>, cache: Option<&AwaitTypes<'py>>) -> PyResult<bool> {
     let py = value.py();
     // Compared by pointer: `get_type()` would take a reference to a type every thread shares.
     let known = cache.and_then(|c| c.borrow().iter().find(|(t, _)| is_type(value, t.as_any())).map(|(_, a)| *a));

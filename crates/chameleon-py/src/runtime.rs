@@ -75,20 +75,6 @@ impl<'a, 'py, const ASYNC: bool> PyRuntime<'a, 'py, ASYNC> {
         }
     }
 
-    /// [`Eval::eval`] in an asynchronous render: a final value that is awaitable suspends the
-    /// render (D9). Values computed inside the expression are not awaited (`coro().title`
-    /// is the coroutine's attribute), nor are a native partial's arguments.
-    #[inline(never)]
-    fn eval_async(&self, e: &crate::expr::Expr, emitted: bool) -> PyResult<Step<Py<PyAny>>> {
-        let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
-        match step {
-            Step::Ready(v) if crate::awaitable::is_awaitable_with(v.bind(self.py), Some(&self.render.await_types))? => {
-                Ok(Step::Suspend(v))
-            }
-            step => Ok(step),
-        }
-    }
-
     /// The error of a synchronous render that refuses awaitable values (see
     /// [`RenderCtx::refuse_awaitables`]): the value is left as it is (never closed: the
     /// application made it, and a task may hold it), and the render's error handler adds where
@@ -312,17 +298,24 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
             crate::errors::eval_room(site.depth)?;
         }
         let e = &site.expr;
-        if ASYNC {
-            return self.eval_async(e, emitted);
-        }
         let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
-        if self.render.refuse_awaitables
-            && let Step::Ready(value) = &step
-            && crate::awaitable::is_awaitable_with(value.bind(self.py), Some(&self.render.await_types))?
-        {
-            return Err(self.awaitable_refused(site.token, value.bind(self.py)));
+        // An asynchronous render suspends on an awaitable final value (D9); values computed
+        // inside the expression are not awaited (`coro().title` is the coroutine's attribute),
+        // nor are a native partial's arguments. A synchronous render that refuses awaitables
+        // raises instead.
+        match step {
+            Step::Ready(value)
+                if (ASYNC || self.render.refuse_awaitables)
+                    && crate::awaitable::is_awaitable_with(value.bind(self.py), Some(&self.render.await_types))? =>
+            {
+                if ASYNC {
+                    Ok(Step::Suspend(value))
+                } else {
+                    Err(self.awaitable_refused(site.token, value.bind(self.py)))
+                }
+            }
+            step => Ok(step),
         }
-        Ok(step)
     }
 
     #[inline]
