@@ -73,6 +73,43 @@ def test_refused_awaitables_raise_where_used_and_stay_open():
         coroutine.close()
 
 
+class AwaitableStr(str):
+    closed = False
+
+    def __await__(self) -> Any:
+        yield from asyncio.sleep(0).__await__()
+        return 'awaited str'
+
+    def close(self) -> None:
+        self.closed = True
+
+
+class AwaitableDict(dict):
+    closed = False
+
+    def __await__(self) -> Any:
+        yield from asyncio.sleep(0).__await__()
+        return 'awaited dict'
+
+    def close(self) -> None:
+        self.closed = True
+
+
+@pytest.mark.parametrize('value', [AwaitableStr('x'), AwaitableDict(k=1)], ids=['str', 'dict'])
+def test_builtin_subclasses_with_await_are_refused_and_awaited(value: Any):
+    # Not exact builtins, so the type-pointer shortcut doesn't answer for them: a refusing sync
+    # render raises and leaves the value as it is, the async render awaits it.
+    page = PageTemplate('<p>${value}</p>')
+    with pytest.raises(TypeError, match=type(value).__name__):
+        _native.render_view(page, {'value': value}, refuse_awaitables=True)
+    assert not value.closed
+
+    async def main() -> Any:
+        return await _native.render_view(page, {'value': value}, run_async=True)
+
+    assert asyncio.run(main()) == f'<p>awaited {type(value).__mro__[1].__name__}</p>'
+
+
 def test_the_request_reaches_native_and_python_partials(tmp_path: Path):
     (tmp_path / 'a.pt').write_text("<a>${req.path}${render_partial('b.pt')}</a>")
     (tmp_path / 'b.pt').write_text('<b>${req.path}</b>')
