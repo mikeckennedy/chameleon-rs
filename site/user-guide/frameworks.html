@@ -614,7 +614,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<p>Every template also has <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> built in, and <code>markdown:</code> once it’s turned on.</p>
+<p>Every template also has <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> built in, and <code>markdown:</code> once it’s turned on. For names every page needs, such as a cache-busting helper, pass <code>builtins={'cache_id': fn}</code> to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> instead of returning them from every view. See <a href="../user-guide/configuration.html#names-in-every-template">Names in every template</a>.</p>
 </section>
 <section id="decorator-order" class="level2">
 <h2 class="anchored" data-anchor-id="decorator-order">Decorator order</h2>

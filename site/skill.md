@@ -34,6 +34,7 @@ pip install chameleon-rs
 | Render Chameleon templates from Robyn handlers | `chameleon_rs.robyn: configure(folder, app=app), then @template('page.pt') below @app.get (Robyn has wheels for Python 3.10-3.14)` |
 | Render without blocking the event loop | `await template.render_async(**model); in the framework integrations, an async def view with @template does this` |
 | Run several slow async helpers of one page at the same time | `@chameleon_rs.concurrent on the helper, called as a whole ${helper(...)}; or PageTemplate(..., concurrent=True) / @template(..., concurrent=True) for partials with awaitable arguments` |
+| Make a helper or value available in every template without passing it from each view | `chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id}) (Jinja's env.globals); a model key of the same name wins` |
 | Convert Markdown to HTML in a template | `chameleon_rs.configure(markdown=True), then ${markdown: post.body}; profiles such as {'md-trusted': {'raw_html': 'allow'}} for different content` |
 | Render Chameleon templates from Pyramid or Zope / Plone (z3c.pt, Products.PageTemplates) | `pyramid_chameleon or z3c.pt unchanged, with chameleon_rs.compat.install() before they are imported` |
 | Use Chameleon templates as Litestar's template engine | `TemplateConfig(engine=chameleon_rs.litestar.ChameleonEngine, directory=folder); return chameleon_rs.litestar.Template('page.pt', context=...) (served as text/html; renders synchronously)` |

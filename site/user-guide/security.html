@@ -440,11 +440,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="render-data" class="level1">
 <h1>Render data</h1>
-<p>Keyword arguments to <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> become names in the template, and they win over most built-in names: <code>len</code>, <code>str</code> and other Python builtins in expressions, and <code>translate</code>, <code>target_language</code> and <code>nothing</code>. (In <code>&lt;?python ?&gt;</code> code blocks, builtins can’t be replaced.) So never pass a request’s parameters straight in, as in <code>render(**request.args)</code>. Build the data in your view, with the names the template expects.</p>
+<p>Keyword arguments to <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> become names in the template, and they win over most built-in names: <code>len</code>, <code>str</code> and other Python builtins in expressions, and <code>translate</code>, <code>target_language</code> and <code>nothing</code>. (In <code>&lt;?python ?&gt;</code> code blocks, builtins can’t be replaced.) So never pass a request’s parameters straight in, as in <code>render(**request.args)</code>: a query string of <code>?nothing=x</code> would make <code>tal:condition="nothing"</code> true. Build the data in your view from named fields, with the names the template expects.</p>
 </section>
 <section id="errors-and-logs" class="level1">
 <h1>Errors and logs</h1>
-<p>When a render fails, the error message lists the template’s variables and their values, as in Chameleon: strings appear as they are. That text goes to your logs. None of the framework integrations put it in an HTTP response: you get the framework’s own error page, unless its debug mode is on. Keep debug mode off in production, and don’t render with secrets that the template doesn’t need.</p>
+<p>When a render fails, the error message lists the template’s variables and their values, as in Chameleon: each string appears as it is, cut at about 50 characters. That text goes to your logs, so keep secrets (tokens, keys, passwords) out of the render data. None of the framework integrations put it in an HTTP response: you get the framework’s own error page, unless its debug mode is on. Keep debug mode off in production, and don’t render with secrets that the template doesn’t need.</p>
 <p><a href="../user-guide/switching-from-chameleon.html#check-your-own-app-first-shadow-mode">Shadow mode</a> logs up to 4 KB of the difference between the two engines’ output, which can include users’ data. It’s meant for staging, and it’s off unless you install it.</p>
 </section>
 <section id="untrusted-input-size" class="level1">
@@ -454,7 +454,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>Wide Markdown tables convert in linear time.</li>
 <li>The Markdown cache has a limit in entries and in bytes.</li>
 <li>A template nested too deeply to compile raises <code>RecursionError</code> instead of crashing the process.</li>
-<li>Markdown text longer than a profile’s <code>max_length</code> (a million characters by default) raises <code>ValueError</code>: converting takes a few hundred bytes of memory per character. See <a href="../user-guide/markdown.html#profile-options">Markdown</a>.</li>
+<li>Markdown text longer than a profile’s <code>max_length</code> (100,000 characters by default) raises <code>ValueError</code>: converting takes a few hundred bytes of memory per character, about 25 MB at the default limit. Give visitors’ text a profile with a smaller limit and <code>images=False</code>. See <a href="../user-guide/markdown.html#profile-options">Markdown</a>.</li>
 <li>Rendering, and freeing a compiled template, are safe on threads with small stacks. On Python 3.12 and 3.13, compiling is only as safe as CPython’s own parser, which can overflow a thread stack of 256 KiB or less on an expression nested a hundred levels deep; Python 3.14 raises an error instead. Compile templates (and let <code>auto_reload</code> recompile them) on threads with the default stack size there.</li>
 </ul>
 <p>A large input still costs time in proportion to its size, so limit the size of what users can submit (a comment’s length, say) in your application, as you would anyway.</p>

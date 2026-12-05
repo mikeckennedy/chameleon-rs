@@ -89,6 +89,7 @@ class Integration:
         _settings.check_folder(template_folder, self.error)
         # The opt-in checks a `configure()` turned on stay on: this call has no way to ask
         # for them, and dropping `strict_names` would open the folder again without a word.
+        # So do its `builtins`, which templates would otherwise fail without.
         base = _settings.views[self.name] or _settings.first_configured()
         settings = _settings.Settings(
             str(template_folder),
@@ -96,6 +97,7 @@ class Integration:
             bool(restricted_namespace),
             base.strict_tags if base else None,
             base.strict_names if base else None,
+            base.builtins if base else None,
         )
         _settings.install(views_settings={self.name: settings})
 

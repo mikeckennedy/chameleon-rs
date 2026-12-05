@@ -155,6 +155,8 @@ skill:
       use: "await template.render_async(**model); in the framework integrations, an async def view with @template does this"
     - need: "Run several slow async helpers of one page at the same time"
       use: "@chameleon_rs.concurrent on the helper, called as a whole ${helper(...)}; or PageTemplate(..., concurrent=True) / @template(..., concurrent=True) for partials with awaitable arguments"
+    - need: "Make a helper or value available in every template without passing it from each view"
+      use: "chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id}) (Jinja's env.globals); a model key of the same name wins"
     - need: "Convert Markdown to HTML in a template"
       use: "chameleon_rs.configure(markdown=True), then ${markdown: post.body}; profiles such as {'md-trusted': {'raw_html': 'allow'}} for different content"
     - need: "Render Chameleon templates from Pyramid or Zope / Plone (z3c.pt, Products.PageTemplates)"

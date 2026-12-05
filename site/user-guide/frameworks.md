@@ -181,7 +181,7 @@ An `async def` view renders with [render_async](../reference/robyn.render_async.
 | Litestar | `request`, `csrf_input`, `url_for`, `csrf_token`, `url_for_static_asset` and your registered template callables. |
 | Pyramid | `request`, `context`, `view` and `renderer_name`. |
 
-Every template also has [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) built in, and `markdown:` once it's turned on.
+Every template also has [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) built in, and `markdown:` once it's turned on. For names every page needs, such as a cache-busting helper, pass `builtins={'cache_id': fn}` to [configure()](../reference/configure.md#chameleon_rs.configure) instead of returning them from every view. See [Names in every template](configuration.md#names-in-every-template).
 
 
 ## Decorator order

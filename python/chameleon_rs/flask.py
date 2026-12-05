@@ -196,6 +196,7 @@ def configure(
     *,
     auto_reload: Optional[bool] = None,
     restricted_namespace: Optional[bool] = None,
+    builtins: Optional[Mapping[str, Any]] = None,
     app: Any = None,
     check_order: bool = True,
 ) -> None:
@@ -212,13 +213,22 @@ def configure(
     routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
     Raises ``TypeError`` if ``app`` is not a Flask or Quart application.
 
+    ``builtins``: names every template can use without the view passing them (pages and
+    partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``. With
+    ``app``, for that app's views only.
+
     Raises ``FlaskChameleonException`` if the folder is missing or not a directory.
     """
     if app is not None:
         _flask.check_app(app)
         base = app.extensions.get(EXTENSION) or _settings.views['flask']
         app.extensions[EXTENSION] = _settings.build(
-            template_folder, auto_reload, restricted_namespace, base=base, error=FlaskChameleonException
+            template_folder,
+            auto_reload,
+            restricted_namespace,
+            builtins=builtins,
+            base=base,
+            error=FlaskChameleonException,
         )
         if check_order:
             _flask.watch_app(app)
@@ -227,6 +237,7 @@ def configure(
         template_folder,
         auto_reload,
         restricted_namespace,
+        builtins=builtins,
         base=_settings.views['flask'] or _settings.partials,
         error=FlaskChameleonException,
     )

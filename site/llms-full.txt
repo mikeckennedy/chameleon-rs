@@ -128,7 +128,7 @@ digest(self, body: 'str', names: 'Collection[str]') -> 'str'
 Process-wide settings for templates loaded by name, partials and Markdown.
 
 
-configure(template_folder: 'Optional[str | os.PathLike[str]]' = None, *, auto_reload: 'Optional[bool]' = None, restricted_namespace: 'Optional[bool]' = None, strict_tags: 'Optional[bool]' = None, strict_names: 'Optional[bool]' = None, partial_search: 'Optional[str]' = None, markdown: 'Optional[MarkdownSetting]' = None, markdown_cache: 'Optional[int]' = None) -> 'Optional[Settings]'
+configure(template_folder: 'Optional[str | os.PathLike[str]]' = None, *, auto_reload: 'Optional[bool]' = None, restricted_namespace: 'Optional[bool]' = None, strict_tags: 'Optional[bool]' = None, strict_names: 'Optional[bool]' = None, builtins: 'Optional[Mapping[str, Any]]' = None, partial_search: 'Optional[str]' = None, markdown: 'Optional[MarkdownSetting]' = None, markdown_cache: 'Optional[int]' = None) -> 'Optional[Settings]'
 
 Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown).
 
@@ -148,6 +148,12 @@ reach outside the template folder (absolute, ``..``, a backslash, a drive letter
 spec, a NUL, surrounding whitespace) with the loader's ``ValueError('Template not found:
 ...')``, as for a missing file (default: ``CHAMELEON_STRICT_NAMES``, else off: they accept
 such names, as the original libraries do).
+``builtins``: names every template loaded by name can use (pages and partials), as
+Chameleon's ``extra_builtins``: ``{'cache_id': build_cache_id}`` makes ``${cache_id(path)}``
+work without each view passing it. A model key of the same name wins. A new value replaces
+the old one whole (``{}`` removes them); templates compile again with it. Names must be
+Python identifiers, and not ``template``, ``macros``, ``nothing``, ``econtext``,
+``rcontext`` or start with ``__``.
 ``partial_search``: ``'caller'`` (the default: partials are looked for in the template
 folder, then on the calling template's search path, then in its folder and each folder above
 it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the template folder only, a path not
@@ -160,8 +166,9 @@ Markdown settings don't need one). Applies every time it is called (there is no
 ``cache_init``).
 
 Raises ``chameleon_rs.web.TemplateError`` for a missing folder, ``ValueError`` for an
-unknown ``partial_search`` or an invalid Markdown setting, ``TypeError`` for a Markdown
-setting of the wrong type (nothing changes then).
+unknown ``partial_search``, an invalid Markdown setting or an invalid or reserved builtin
+name, ``TypeError`` for a Markdown or ``builtins`` setting of the wrong type (nothing
+changes then).
 
 core_version()
 
@@ -1158,11 +1165,23 @@ prefix itself in `expression_types` keeps its own.
 | `heading_ids` | `False` | `True` gives headings GitHub-style ids and anchor links. A string adds a prefix to each id, such as `'doc-'` (letters, digits, `-` and `_`). |
 | `classes` | `{}` | A class attribute per element, such as `{'table': 'table is-striped', 'pre': 'code'}`. Elements: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table`, `a`, `img`, `hr`. See the notes below. |
 | `extensions` | all on | Switch GFM extensions off: `{'table': False}`. Keys: `table`, `strikethrough`, `tasklist`, `autolink`, `footnotes`. |
-| `max_length` | `1_000_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character of text, so a megabyte of Markdown from a request can cost hundreds of megabytes. `None` removes the limit, for trusted text only. |
+| `max_length` | `100_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Set a larger number for trusted long text, or `None` to remove the limit (trusted text only). |
 
 ```{python}
 chameleon_rs.configure(markdown={'markdown': {'classes': {'table': 'table is-striped', 'blockquote': 'note'}}})
 print(PageTemplate('${markdown: s}')(s='> Tip\n\n| a |\n|---|\n| 1 |'))
+```
+
+For text that visitors write (comments, profiles, posts), use a profile of its own with a
+`max_length` that fits it and `images=False`. With images on, a visitor's
+`![](https://example.com/pixel.png)` makes every reader's browser load that URL, which tells
+its owner who read the page and when. Limit the text's size where it arrives, too:
+
+```python
+chameleon_rs.configure(markdown={
+    'markdown': True,  # your own pages
+    'md-comment': {'max_length': 5_000, 'images': False},  # visitors' comments
+})
 ```
 
 Notes on `classes`:
@@ -1592,6 +1611,7 @@ chameleon_rs.configure(
     restricted_namespace=True,
     strict_tags=True,
     strict_names=True,
+    builtins={'cache_id': build_cache_id},
     partial_search='caller',
     markdown=True,
     markdown_cache=1024,
@@ -1605,6 +1625,7 @@ chameleon_rs.configure(
 | `restricted_namespace` | `True` | `False` allows attributes with other namespaces or prefixes, such as Alpine.js's `@click` or Vue's `v-on:click`. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | `True` makes an unclosed element carrying template attributes a `ParseError` that points at it. Recommended. See [Catching unclosed tags](strict-tags.qmd). |
 | `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, `render`, `response`, `ErrorPage`'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.qmd#template-names-from-requests). |
+| `builtins` | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
 | `partial_search` | `'caller'` | Where `render_partial` looks: `'caller'` searches the template folder, then the calling template's search path and folders. `'registered'` searches the template folder only, as chameleon_partials does. See [Partials](partials.qmd#how-a-path-is-found). |
 | `markdown` | none | The `markdown:` expression: `True` for the defaults, or a dict of profiles (prefix → options). `False` removes it. See [Markdown](markdown.qmd). |
 | `markdown_cache` | `1024` | How many Markdown conversions to keep. `0` turns the cache off. |
@@ -1618,11 +1639,13 @@ How it behaves:
 - **It's safe with threads.** Each configuration is an immutable object that's swapped in whole,
   so a render running at the same time never sees half of one. Still, call it at startup,
   not per request.
+- **`builtins` replaces the earlier names whole.** `configure(builtins={})` removes them.
 - **`partial_search` and the Markdown settings don't need a folder.** Every other option
   needs one, on the first call.
 - It returns the new settings, and raises `chameleon_rs.web.TemplateError` for a missing
-  folder, or `ValueError` for an unknown `partial_search` or an invalid Markdown setting
-  (`TypeError` for one of the wrong type). A call that raises changes nothing.
+  folder, or `ValueError` for an unknown `partial_search`, an invalid Markdown setting or an
+  invalid `builtins` name (`TypeError` for a setting of the wrong type). A call that raises
+  changes nothing.
 
 ```{python}
 #| echo: false
@@ -1648,6 +1671,57 @@ Litestar's `ChameleonEngine()` without a directory use this configuration too.
 
 `chameleon_rs.flask.configure(..., app=app)` sets a configuration for one Flask or Quart app
 only. See [Flask and Quart](flask.qmd#one-configuration-per-app).
+
+### Names in every template
+
+Some names belong in every page: a cache-busting helper for static files, the site name, a
+date formatter. Instead of putting them in every view's model, give them to `configure()`
+once at startup with `builtins`. This is what Jinja's `env.globals` does.
+
+```{python}
+#| echo: false
+import pathlib
+(pathlib.Path(template_folder) / 'page.pt').write_text(
+    '<link rel="stylesheet" href="/static/css/site.css?cache_id=${cache_id(\'/static/css/site.css\')}"/>'
+)
+```
+
+A template in the folder uses it like any other name:
+
+```html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+```{python}
+import hashlib
+
+import chameleon_rs
+
+
+def build_cache_id(path: str) -> str:
+    # A real app hashes the file's contents, so browsers fetch it again only when it changes.
+    return hashlib.md5(path.encode()).hexdigest()[:6]
+
+
+chameleon_rs.configure(template_folder=template_folder, builtins={'cache_id': build_cache_id})
+
+print(chameleon_rs.render_partial('page.pt').html_text)
+```
+
+- They reach every template loaded by name from the configured folder: the framework
+  integrations' pages (`@template`, `render`, `response`), and the partials those pages call
+  with `render_partial`.
+- A model key of the same name wins over a builtin, as for any template builtin.
+- Names must be Python identifiers. `template`, `macros` and `nothing` are refused, since
+  templates rely on their own, and so are `econtext`, `rcontext` and names starting with
+  `__`. `render_partial` may be replaced.
+- The dict is copied: change it later and nothing happens. Call `configure(builtins=...)`
+  again instead. Templates compile again with the new names.
+- With `chameleon_rs.flask.configure(app=app, builtins=...)`, the names are that app's only.
+
+For templates you load yourself, the template option `extra_builtins` does the same:
+`PageTemplateLoader(folder, extra_builtins={'cache_id': build_cache_id})`.
 
 ## Template options
 
@@ -1678,7 +1752,7 @@ The common ones:
 | `implicit_i18n_attributes` | empty | Attribute names (lowercase) to mark for translation. |
 | `on_error_handler` | none | Called with the exception in a `tal:on-error` fallback. |
 | `default_expression` | `'python'` | The expression type used when there's no prefix. |
-| `extra_builtins` | empty | Extra names available in every template. |
+| `extra_builtins` | empty | Extra names available in every template, as a dict. `configure(builtins=...)` sets it for templates loaded by name. |
 | `keep_body` / `keep_source` | `False` | Keep the template's source text, or a readable dump of its compiled program. |
 
 The rest are also accepted, as in Chameleon: `default_marker`, `value_repr`, `tokenizer`,
@@ -1922,7 +1996,10 @@ plain `def` view renders with `render()`, where the framework runs it. See
 | Litestar | `request`, `csrf_input`, `url_for`, `csrf_token`, `url_for_static_asset` and your registered template callables. |
 | Pyramid | `request`, `context`, `view` and `renderer_name`. |
 
-Every template also has `render_partial` built in, and `markdown:` once it's turned on.
+Every template also has `render_partial` built in, and `markdown:` once it's turned on. For
+names every page needs, such as a cache-busting helper, pass `builtins={'cache_id': fn}` to
+`configure()` instead of returning them from every view. See
+[Names in every template](configuration.qmd#names-in-every-template).
 
 ### Decorator order
 
@@ -2117,6 +2194,31 @@ decorator-order check for that app.
 ```python
 chameleon.configure(template_folder='admin/templates', app=admin_app)
 ```
+
+## Names in every template
+
+Flask's context processors and `app.jinja_env.globals` add names to every Jinja template. For
+chameleon-rs, give them to `configure()` once with `builtins`. A cache-busting helper is the
+usual case: every page needs it, and a view that forgot to pass it would fail when its page
+renders.
+
+```python
+from infrastructure import cache_buster
+
+chameleon.configure(
+    template_folder=template_folder,
+    builtins={'cache_id': cache_buster.build_cache_id},
+)
+```
+
+```html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+Pages and the partials they render see `cache_id` without the view returning it. A model key
+of the same name wins. With `app=`, the names are that app's only. See
+[Configuration](configuration.qmd#names-in-every-template) for the rules.
 
 ## Quart
 
@@ -3322,6 +3424,7 @@ are Chameleon issues that chameleon-rs adopted.
 | `nonlocal` in a `<?python ?>` block: a counter that a nested function increments | `SyntaxError: no binding for nonlocal`, because the enclosing function's assignment is stored in the template's scope. | The name is a local of the function that binds it, as in Python. |
 | A translation or an `__html__` method that returns something other than a string, inside `tal:on-error` | The `TypeError` is raised when the output is joined, after the handler has been left, so the render fails. | The error is raised at the element, and the handler's fallback is rendered. |
 | A `tal:attributes` dictionary whose value translates to `None` | `TypeError: can only concatenate str (not "NoneType") to str`. | The attribute is written with an empty value. |
+| An exception class from an extension module that keeps fields of its own (a PyO3 class holding an HTTP status, say), raised in a template | The formatted copy of the error is made with `BaseException.__new__`, so it arrives without those fields. | The error is raised as it is, unformatted, with its fields. Exception classes defined in Python, slotted ones included, are formatted as Chameleon formats them. |
 
 ### Ahead of Chameleon 4.6.1
 
@@ -3427,13 +3530,15 @@ template = PAGES.get(slug)  # None for anything else: a 404
 Keyword arguments to `render()` become names in the template, and they win over most
 built-in names: `len`, `str` and other Python builtins in expressions, and `translate`,
 `target_language` and `nothing`. (In `<?python ?>` code blocks, builtins can't be replaced.)
-So never pass a request's parameters straight in, as in `render(**request.args)`. Build the
-data in your view, with the names the template expects.
+So never pass a request's parameters straight in, as in `render(**request.args)`: a query
+string of `?nothing=x` would make `tal:condition="nothing"` true. Build the data in your view
+from named fields, with the names the template expects.
 
 ## Errors and logs
 
 When a render fails, the error message lists the template's variables and their values, as
-in Chameleon: strings appear as they are. That text goes to your logs. None of the framework
+in Chameleon: each string appears as it is, cut at about 50 characters. That text goes to your
+logs, so keep secrets (tokens, keys, passwords) out of the render data. None of the framework
 integrations put it in an HTTP response: you get the framework's own error page, unless its
 debug mode is on. Keep debug mode off in production, and don't render with secrets that
 the template doesn't need.
@@ -3450,7 +3555,7 @@ chameleon-rs keeps the cost of a render in proportion to its input:
 - The Markdown cache has a limit in entries and in bytes.
 - A template nested too deeply to compile raises `RecursionError` instead of crashing the
   process.
-- Markdown text longer than a profile's `max_length` (a million characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character. See [Markdown](markdown.qmd#profile-options).
+- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character, about 25 MB at the default limit. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.qmd#profile-options).
 - Rendering, and freeing a compiled template, are safe on threads with small stacks. On Python 3.12 and 3.13, compiling is only as safe as CPython's own parser, which can overflow a thread stack of 256 KiB or less on an expression nested a hundred levels deep; Python 3.14 raises an error instead. Compile templates (and let `auto_reload` recompile them) on threads with the default stack size there.
 
 A large input still costs time in proportion to its size, so limit the size of what users

@@ -411,7 +411,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>It’s opt-in: Chameleon has nothing like it, so you turn it on with <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> and use it in new templates. The converter is built into chameleon-rs (comrak, in Rust), so there’s no Markdown package to install.</p>
 <section id="turn-it-on" class="level1">
 <h1>Turn it on</h1>
-<div id="0de5d857" class="cell" data-execution_count="1">
+<div id="896bfd49" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplate</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -430,7 +430,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="what-it-supports" class="level1">
 <h1>What it supports</h1>
 <p><a href="https://commonmark.org/">CommonMark</a> plus the GitHub extensions: tables, strikethrough, task lists, autolinks for bare URLs, and footnotes.</p>
-<div id="987f32c4" class="cell" data-execution_count="2">
+<div id="6cfc0c86" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>notes <span class="op">=</span> <span class="st">"""</span><span class="op">\</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="st">| Engine | Speed |</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="st">|---|---|</span></span>
@@ -461,7 +461,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>Fenced code blocks get a <code>language-…</code> class, so a client-side highlighter such as highlight.js or Prism can color them:</p>
-<div id="337f26c6" class="cell" data-execution_count="3">
+<div id="b5beb922" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page(notes<span class="op">=</span><span class="st">'```python</span><span class="ch">\n</span><span class="st">print("hi")</span><span class="ch">\n</span><span class="st">```'</span>))</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>&lt;article&gt;&lt;pre&gt;&lt;code class="language-python"&gt;print(&amp;quot;hi&amp;quot;)
@@ -479,7 +479,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li>The result is markup, like <code>structure:</code>, so it isn’t escaped again in element content.</li>
 <li>In an attribute value (<code>alt="${markdown: x}"</code>, <code>tal:attributes</code>), the result is escaped like any string. Markdown’s HTML has quoted attributes of its own (<code>&lt;a href="..."&gt;</code>), which would otherwise close the surrounding attribute and let the text add new ones, such as an event handler. Use Markdown in element content; <code>${structure: markdown: x}</code> writes it raw anyway.</li>
 </ul>
-<div id="1a2fafc4" class="cell" data-execution_count="4">
+<div id="07bdb6c7" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(PageTemplate(<span class="st">'&lt;div&gt;${markdown: missing.notes | "*Coming soon*"}&lt;/div&gt;'</span>)())</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(PageTemplate(<span class="st">'&lt;p&gt;[${markdown: notes}]&lt;/p&gt;'</span>)(notes<span class="op">=</span><span class="va">None</span>))</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -492,7 +492,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="safe-by-default" class="level1">
 <h1>Safe by default</h1>
 <p>Raw HTML in the Markdown is shown as text, not passed through. That’s the right default for text you don’t fully control, such as user comments:</p>
-<div id="eb369bca" class="cell" data-execution_count="5">
+<div id="e6af703a" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(page(notes<span class="op">=</span><span class="st">'Nice post! &lt;script&gt;alert("hi")&lt;/script&gt;'</span>))</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>&lt;article&gt;&lt;p&gt;Nice post! &amp;lt;script&amp;gt;alert(&amp;quot;hi&amp;quot;)&amp;lt;/script&amp;gt;&lt;/p&gt;
@@ -507,7 +507,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="profiles-one-prefix-per-kind-of-content" class="level1">
 <h1>Profiles: one prefix per kind of content</h1>
 <p>Different content needs different settings: your own articles may allow HTML, while comments shouldn’t even load images. Each profile is its own expression prefix:</p>
-<div id="3684d9a0" class="cell" data-execution_count="6">
+<div id="d750c267" class="cell" data-execution_count="6">
 <div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(markdown<span class="op">=</span>{</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">'markdown'</span>: {},                                     <span class="co"># the defaults</span></span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">'md-trusted'</span>: {<span class="st">'raw_html'</span>: <span class="st">'allow'</span>, <span class="st">'heading_ids'</span>: <span class="va">True</span>},</span>
@@ -583,12 +583,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>max_length</code></td>
-<td><code>1_000_000</code></td>
-<td>The longest text converted, in characters; longer text raises <code>ValueError</code>. Converting takes a few hundred bytes of memory per character of text, so a megabyte of Markdown from a request can cost hundreds of megabytes. <code>None</code> removes the limit, for trusted text only.</td>
+<td><code>100_000</code></td>
+<td>The longest text converted, in characters; longer text raises <code>ValueError</code>. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Set a larger number for trusted long text, or <code>None</code> to remove the limit (trusted text only).</td>
 </tr>
 </tbody>
 </table>
-<div id="3291d6d8" class="cell" data-execution_count="7">
+<div id="579852c6" class="cell" data-execution_count="7">
 <div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(markdown<span class="op">=</span>{<span class="st">'markdown'</span>: {<span class="st">'classes'</span>: {<span class="st">'table'</span>: <span class="st">'table is-striped'</span>, <span class="st">'blockquote'</span>: <span class="st">'note'</span>}}})</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(PageTemplate(<span class="st">'$</span><span class="sc">{markdown: s}</span><span class="st">'</span>)(s<span class="op">=</span><span class="st">'&gt; Tip</span><span class="ch">\n\n</span><span class="st">| a |</span><span class="ch">\n</span><span class="st">|---|</span><span class="ch">\n</span><span class="st">| 1 |'</span>))</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -610,6 +610,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </code></pre>
 </div>
 </div>
+<p>For text that visitors write (comments, profiles, posts), use a profile of its own with a <code>max_length</code> that fits it and <code>images=False</code>. With images on, a visitor’s <code>![](https://example.com/pixel.png)</code> makes every reader’s browser load that URL, which tells its owner who read the page and when. Limit the text’s size where it arrives, too:</p>
+<div class="sourceCode" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(markdown<span class="op">=</span>{</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">'markdown'</span>: <span class="va">True</span>,  <span class="co"># your own pages</span></span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">'md-comment'</span>: {<span class="st">'max_length'</span>: <span class="dv">5_000</span>, <span class="st">'images'</span>: <span class="va">False</span>},  <span class="co"># visitors' comments</span></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>})</span></code></pre></div>
 <p>Notes on <code>classes</code>:</p>
 <ul>
 <li>Only elements the Markdown produces get a class. Raw HTML in the text never does.</li>
@@ -626,7 +631,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>Speed and the cache</h1>
 <p>The converter is fast: a 5 KB document with tables, lists, code and footnotes converts in about 55 µs, about 26x faster than mistune with the same extensions.</p>
 <p>On top of that, chameleon-rs keeps recent conversions in a cache shared by all threads: the same text with the same profile isn’t converted twice. A cache hit costs about 0.3 µs for a 5 KB document. The cache holds 1,024 conversions by default, and at most 64 MB of text and HTML whatever the count. Texts over 64 KB are converted every time rather than cached:</p>
-<div class="sourceCode" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(markdown_cache<span class="op">=</span><span class="dv">4096</span>)   <span class="co"># entries; 0 turns the cache off</span></span></code></pre></div>
+<div class="sourceCode" id="cb17"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(markdown_cache<span class="op">=</span><span class="dv">4096</span>)   <span class="co"># entries; 0 turns the cache off</span></span></code></pre></div>
 <p>Changing the Markdown settings empties the cache.</p>
 </section>
 <section id="async-renders" class="level1">

@@ -248,8 +248,12 @@ def _find(caller: Any, template_file: str) -> tuple[Any, str]:
             identity = _file_id(os.path.join(os.path.abspath(settings.template_folder), name))
             if identity is None:
                 raise _not_found(spec)
-            # One template per file, whatever the spelling: the first one seen loads it.
             folder = os.path.abspath(settings.template_folder)
+            if own_builtins(caller, settings):
+                # A page with `builtins` of its own (a Flask app's `configure(app=...,
+                # builtins=...)`, or a loader's `extra_builtins`): its partials get them too.
+                return _sibling(caller, os.path.join(folder, name), identity), os.path.join(folder, name)
+            # One template per file, whatever the spelling: the first one seen loads it.
             first = remembered_spelling(settings.loader, identity, name, lambda f: _file_id(os.path.join(folder, f)))
             return settings.loader.load(first), os.path.join(folder, name)
         except ValueError:
@@ -263,6 +267,16 @@ def _find(caller: Any, template_file: str) -> tuple[Any, str]:
             if identity is not None:
                 return _sibling(caller, path, identity), path
     raise _not_found(spec)
+
+
+def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
+    """Whether ``caller`` was given ``extra_builtins`` other than the registered folder's own
+    ``builtins`` (``configure(builtins=...)``). Not for a page the registered loader built, nor
+    one whose ``extra_builtins`` is its class's (z3c.pt's): those partials load as before."""
+    if caller is None:
+        return False
+    names = getattr(caller, '__dict__', {}).get('extra_builtins')
+    return names is not None and names is not settings.loader.kwargs.get('extra_builtins')
 
 
 def _file_id(path: str) -> Optional[FileId]:

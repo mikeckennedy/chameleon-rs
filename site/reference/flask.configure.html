@@ -946,7 +946,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/chameleon_rs/flask.py#L194-L233" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/chameleon_rs/flask.py#L194-L244" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-Kind.FUNCTION">
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="sig-class">flask</span><span class="op">.</span><span class="sig-name">configure</span>(</span>
@@ -954,13 +954,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">auto_reload</span><span class="op">=</span><span class="cn-none">None</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">restricted_namespace</span><span class="op">=</span><span class="cn-none">None</span>,</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">app</span><span class="op">=</span><span class="cn-none">None</span>,</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">check_order</span><span class="op">=</span><span class="cn-bool">True</span></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">builtins</span><span class="op">=</span><span class="cn-none">None</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">app</span><span class="op">=</span><span class="cn-none">None</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="va">check_order</span><span class="op">=</span><span class="cn-bool">True</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
 <p><a href="configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>). Settings left out keep their current values.</p>
 <p>With <code>app</code>, the app also checks its views (Flask has no startup hook: before its first request; Quart: when it starts serving, and before its first request): a view registered by its route before <code>@template</code> wrapped it (<code>@template</code> written above <code>@app.route</code>) raises <a href="web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a>. <code>check_order=False</code> turns that off, for an app whose routes call a function raw that is also used through a <code>@template</code> wrapper not routed on this app (call <code>check_views(app, ignore=[...])</code> in a test instead). Raises <code>TypeError</code> if <code>app</code> is not a Flask or Quart application.</p>
+<p><a href="PageTemplate.builtins.html#chameleon_rs.PageTemplate.builtins" class="gdls-link gdls-code">builtins</a>: names every template can use without the view passing them (pages and partials), such as <code>{'cache_id': build_cache_id}</code>; see <a href="configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>. With <code>app</code>, for that app’s views only.</p>
 <p>Raises <code>FlaskChameleonException</code> if the folder is missing or not a directory.</p>
 </div>
 

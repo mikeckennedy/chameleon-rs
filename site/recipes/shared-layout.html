@@ -296,7 +296,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;/</span><span class="kw">main</span><span class="dt">&gt;</span></span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">&lt;</span><span class="kw">script</span><span class="ot"> metal:fill-slot</span><span class="op">=</span><span class="st">"scripts"</span><span class="ot"> src</span><span class="op">=</span><span class="st">"/static/home.js"</span><span class="dt">&gt;&lt;/</span><span class="kw">script</span><span class="dt">&gt;</span></span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;/</span><span class="kw">html</span><span class="dt">&gt;</span></span></code></pre></div>
-<div id="3ca022ad" class="cell" data-execution_count="2">
+<div id="16f074e3" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplateLoader</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> PageTemplateLoader([template_folder])</span>
@@ -324,7 +324,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>A few things to note:</p>
 <ul>
 <li>A slot the page doesn’t fill keeps the layout’s default content: <code>head</code> stays empty here.</li>
-<li>The layout sees the page’s variables (<code>user</code> here), so pass layout data such as the signed-in user in every view’s model, or add it in one place in your framework.</li>
+<li>The layout sees the page’s variables (<code>user</code> here), so pass per-request layout data such as the signed-in user in every view’s model. Names that are the same for every request, such as a cache-busting helper or the site name, go in one place: <code>chameleon_rs.configure(builtins={'cache_id': build_cache_id})</code>. See <a href="../user-guide/configuration.html#names-in-every-template">Names in every template</a>.</li>
 <li><code>tal:</code> and <code>metal:</code> elements (<code>&lt;tal:title&gt;</code>) render only their content. They’re handy for slots that shouldn’t add a tag.</li>
 <li>The layout is compiled once and cached by the loader, like any template.</li>
 </ul>

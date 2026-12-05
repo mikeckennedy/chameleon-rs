@@ -8,6 +8,12 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 ## [Unreleased]
 
+A new feature, so the next release is 0.4.61.
+
+### Added
+
+- **`configure(builtins=...)`: names every template can use, set once at startup.** `chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id})` makes `${cache_id('/static/css/site.css')}` work in every page the framework integrations render and in the partials those pages call, without each view returning it. This does what Jinja's `env.globals` and Flask's context processors do. A model key of the same name wins. The integrations' `configure()` take it too, and `chameleon_rs.flask.configure(app=app, builtins=...)` sets it for that app only. A new value replaces the old one whole (`{}` removes them), and templates compile again with it. Names must be Python identifiers, and `template`, `macros`, `nothing`, `econtext`, `rcontext` and names starting with `__` are refused before anything changes. The names reach templates as Chameleon's `extra_builtins` option. Until now, the only way to set that for templates loaded by name was to assign `PageTemplate.extra_builtins` for the whole process.
+
 ### Security
 
 - **Markdown text has a lower default length limit: 100,000 characters, down from a million.** Converting takes a few hundred bytes of memory per character, so text of a million characters (nested quotes or brackets, say) cost about 250 MB, and a few such requests at once cost gigabytes. At 100,000 characters it costs about 25 MB. Text over a profile's `max_length` raises `ValueError`, as before. For trusted text that's longer, set the profile's `max_length` to a larger number, or `None`.

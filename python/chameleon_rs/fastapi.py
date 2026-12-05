@@ -139,6 +139,7 @@ def configure(
     *,
     auto_reload: Optional[bool] = None,
     restricted_namespace: Optional[bool] = None,
+    builtins: Optional[Mapping[str, Any]] = None,
     app: Any = None,
     check_order: bool = True,
 ) -> None:
@@ -154,13 +155,16 @@ def configure(
     off, for an app whose routes call a function raw that is also used through a ``@template``
     wrapper not routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
 
+    ``builtins``: names every template can use without the view passing them (pages and
+    partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
+
     Raises ``FastAPIChameleonException`` if the folder is missing or not a directory, and
     ``TypeError`` if ``app`` is not a FastAPI or Starlette application (an ``APIRouter`` is
     checked through the app that includes it).
     """
     if app is not None:
         _fastapi.check_app(app)
-        if template_folder is None and auto_reload is None and restricted_namespace is None:
+        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
             if check_order:
                 _fastapi.watch_app(app)
             return
@@ -168,6 +172,7 @@ def configure(
         template_folder,
         auto_reload,
         restricted_namespace,
+        builtins=builtins,
         base=_settings.views['fastapi'] or _settings.partials,
         error=FastAPIChameleonException,
     )

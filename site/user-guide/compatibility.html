@@ -549,6 +549,11 @@ ul.task-list li input[type="checkbox"] {
 <td><code>TypeError: can only concatenate str (not "NoneType") to str</code>.</td>
 <td>The attribute is written with an empty value.</td>
 </tr>
+<tr class="odd">
+<td>An exception class from an extension module that keeps fields of its own (a PyO3 class holding an HTTP status, say), raised in a template</td>
+<td>The formatted copy of the error is made with <code>BaseException.__new__</code>, so it arrives without those fields.</td>
+<td>The error is raised as it is, unformatted, with its fields. Exception classes defined in Python, slotted ones included, are formatted as Chameleon formats them.</td>
+</tr>
 </tbody>
 </table>
 </section>

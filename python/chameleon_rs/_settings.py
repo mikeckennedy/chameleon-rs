@@ -12,11 +12,13 @@ whole, so a render never sees half of one (free-threading).
 
 from __future__ import annotations
 
+import keyword
 import os
 import re
 import sys
 import threading
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Any, Literal, Optional, TypedDict
 
 from chameleon_rs import _native
@@ -54,7 +56,15 @@ a mapping of profiles, prefix -> ``True`` (the defaults) or options."""
 class Settings:
     """A configuration: the template folder, its loader, and the loader's options."""
 
-    __slots__ = ('auto_reload', 'loader', 'restricted_namespace', 'strict_names', 'strict_tags', 'template_folder')
+    __slots__ = (
+        'auto_reload',
+        'builtins',
+        'loader',
+        'restricted_namespace',
+        'strict_names',
+        'strict_tags',
+        'template_folder',
+    )
 
     def __init__(
         self,
@@ -63,6 +73,7 @@ class Settings:
         restricted_namespace: bool,
         strict_tags: Optional[bool] = None,
         strict_names: Optional[bool] = None,
+        builtins: Optional[Mapping[str, Any]] = None,
     ) -> None:
         from chameleon_rs.config import STRICT_NAMES, STRICT_TAGS
         from chameleon_rs.zpt.loader import TemplateLoader
@@ -79,12 +90,21 @@ class Settings:
             kwargs['restricted_namespace'] = False
         if self.strict_tags:
             kwargs['strict_tags'] = True
+        # Names every template loaded here can use, as Chameleon's `extra_builtins`: a copy, so
+        # changing the caller's dict later changes nothing. A loader keyword only when there are
+        # some, so templates otherwise keep their class's `extra_builtins` (z3c.pt's, say).
+        names = dict(builtins or {})
+        self.builtins: Mapping[str, Any] = MappingProxyType(names)
+        if names:
+            kwargs['extra_builtins'] = names
         self.loader = TemplateLoader(template_folder, **kwargs)
 
     def __repr__(self) -> str:
         # The opt-in settings only when on, so the default repr is what it was before them.
-        extra = (', strict_tags=True' if self.strict_tags else '') + (
-            ', strict_names=True' if self.strict_names else ''
+        extra = (
+            (', strict_tags=True' if self.strict_tags else '')
+            + (', strict_names=True' if self.strict_names else '')
+            + (f', builtins={sorted(self.builtins)!r}' if self.builtins else '')
         )
         return (
             f'Settings(template_folder={self.template_folder!r}, auto_reload={self.auto_reload!r}, '
@@ -224,6 +244,31 @@ def markdown_settings(markdown: object) -> dict[str, _native.MarkdownProfile]:
     return {name: _markdown_profile(name, options) for name, options in markdown.items()}
 
 
+# Names a `builtins` entry may not take: the template's own builtins, which macros, `template.*`
+# and `nothing` rely on (`render_partial` may be replaced, as with `extra_builtins`), the
+# compiler's internals, and chameleon-rs's internal names (`__loader`, `__rs_template`).
+RESERVED_BUILTINS = frozenset({'template', 'macros', 'nothing', 'econtext', 'rcontext'})
+
+
+def builtins_setting(builtins: object) -> dict[str, Any]:
+    """``configure(builtins=...)``'s value, checked: a mapping of Python identifiers to values."""
+    if not isinstance(builtins, Mapping):
+        msg = f'builtins must be a dict of names to values, not {builtins!r}'
+        raise TypeError(msg)
+    checked = dict(builtins)
+    for name in checked:
+        if not isinstance(name, str):
+            msg = f'builtins: names must be strings, not {name!r}'
+            raise TypeError(msg)
+        if not name.isidentifier() or keyword.iskeyword(name):
+            msg = f'builtins: {name!r} is not a valid Python identifier'
+            raise ValueError(msg)
+        if name in RESERVED_BUILTINS or name.startswith('__'):
+            msg = f'builtins: {name!r} is reserved for the template engine'
+            raise ValueError(msg)
+    return checked
+
+
 def check_folder(template_folder: Optional[str | os.PathLike[str]], error: type[Exception] = TemplateError) -> None:
     """chameleon_partials' and chameleon-flask's checks, with their messages."""
     if not template_folder:
@@ -241,10 +286,15 @@ def build(
     *,
     strict_tags: Optional[bool] = None,
     strict_names: Optional[bool] = None,
+    builtins: Optional[Mapping[str, Any]] = None,
     base: Optional[Settings] = None,
     error: type[Exception] = TemplateError,
 ) -> Settings:
-    """A configuration from ``base`` with the given settings changed (``None``: unchanged)."""
+    """A configuration from ``base`` with the given settings changed (``None``: unchanged).
+    ``builtins`` replaces the base's names whole (``{}``: none)."""
+    if builtins is not None:
+        # Before the folder: an invalid name changes nothing, whatever else is wrong.
+        builtins = builtins_setting(builtins)
     folder = template_folder if template_folder is not None else (base.template_folder if base else None)
     check_folder(folder, error)
     if auto_reload is None:
@@ -255,7 +305,9 @@ def build(
         strict_tags = base.strict_tags
     if strict_names is None and base:
         strict_names = base.strict_names
-    return Settings(str(folder), bool(auto_reload), bool(restricted_namespace), strict_tags, strict_names)
+    if builtins is None and base:
+        builtins = base.builtins
+    return Settings(str(folder), bool(auto_reload), bool(restricted_namespace), strict_tags, strict_names, builtins)
 
 
 _KEEP: Any = object()
@@ -304,6 +356,7 @@ def configure(
     restricted_namespace: Optional[bool] = None,
     strict_tags: Optional[bool] = None,
     strict_names: Optional[bool] = None,
+    builtins: Optional[Mapping[str, Any]] = None,
     partial_search: Optional[str] = None,
     markdown: Optional[MarkdownSetting] = None,
     markdown_cache: Optional[int] = None,
@@ -326,6 +379,12 @@ def configure(
     spec, a NUL, surrounding whitespace) with the loader's ``ValueError('Template not found:
     ...')``, as for a missing file (default: ``CHAMELEON_STRICT_NAMES``, else off: they accept
     such names, as the original libraries do).
+    ``builtins``: names every template loaded by name can use (pages and partials), as
+    Chameleon's ``extra_builtins``: ``{'cache_id': build_cache_id}`` makes ``${cache_id(path)}``
+    work without each view passing it. A model key of the same name wins. A new value replaces
+    the old one whole (``{}`` removes them); templates compile again with it. Names must be
+    Python identifiers, and not ``template``, ``macros``, ``nothing``, ``econtext``,
+    ``rcontext`` or start with ``__``.
     ``partial_search``: ``'caller'`` (the default: partials are looked for in the template
     folder, then on the calling template's search path, then in its folder and each folder above
     it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the template folder only, a path not
@@ -338,8 +397,9 @@ def configure(
     ``cache_init``).
 
     Raises ``chameleon_rs.web.TemplateError`` for a missing folder, ``ValueError`` for an
-    unknown ``partial_search`` or an invalid Markdown setting, ``TypeError`` for a Markdown
-    setting of the wrong type (nothing changes then).
+    unknown ``partial_search``, an invalid Markdown setting or an invalid or reserved builtin
+    name, ``TypeError`` for a Markdown or ``builtins`` setting of the wrong type (nothing
+    changes then).
     """
     global search_mode, markdown_profiles, markdown_cache_size
     # Everything is checked before anything changes.
@@ -354,12 +414,15 @@ def configure(
             msg = f'markdown_cache must be a number of entries (0 or more), not {markdown_cache!r}'
             raise ValueError(msg)
     profiles = markdown_settings(markdown) if markdown is not None else None
+    if builtins is not None:
+        builtins = builtins_setting(builtins)
     folder_given = (
         template_folder is not None
         or auto_reload is not None
         or restricted_namespace is not None
         or strict_tags is not None
         or strict_names is not None
+        or builtins is not None
     )
     if folder_given:
         settings = build(
@@ -368,6 +431,7 @@ def configure(
             restricted_namespace,
             strict_tags=strict_tags,
             strict_names=strict_names,
+            builtins=builtins,
             base=first_configured(),
         )
     if profiles is not None or markdown_cache is not None:

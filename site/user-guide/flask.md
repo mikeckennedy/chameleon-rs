@@ -143,6 +143,27 @@ chameleon.configure(template_folder='admin/templates', app=admin_app)
 ```
 
 
+# Names in every template
+
+Flask's context processors and `app.jinja_env.globals` add names to every Jinja template. For chameleon-rs, give them to [configure()](../reference/configure.md#chameleon_rs.configure) once with [builtins](../reference/PageTemplate.builtins.md#chameleon_rs.PageTemplate.builtins). A cache-busting helper is the usual case: every page needs it, and a view that forgot to pass it would fail when its page renders.
+
+``` python
+from infrastructure import cache_buster
+
+chameleon.configure(
+    template_folder=template_folder,
+    builtins={'cache_id': cache_buster.build_cache_id},
+)
+```
+
+``` html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+Pages and the partials they render see `cache_id` without the view returning it. A model key of the same name wins. With `app=`, the names are that app's only. See [Configuration](configuration.md#names-in-every-template) for the rules.
+
+
 # Quart
 
 The same module works with Quart, with no extra install:
