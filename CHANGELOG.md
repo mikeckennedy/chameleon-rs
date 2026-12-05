@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `MAJOR.MINOR.BUILD`: MINOR goes up for new features and changes in behaviour, MAJOR for breaking
 changes, and BUILD counts releases, so it goes up by one each time and never resets.
 
-## [Unreleased]
+## [0.4.61] - 2026-12-05
 
-A new feature, so the next release is 0.4.61.
+Names every template can use, such as a cache-busting helper, can now be set once with `configure(builtins=...)`. An awaited render is now as fast as a synchronous one, and Markdown text has a lower default length limit.
 
 ### Added
 
