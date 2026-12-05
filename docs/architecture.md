@@ -501,7 +501,13 @@ by running the reference.
   template's `value_repr`), with the original as `__context__` and its traceback; an error that
   already carries a formatter gets these entries appended; `RecursionError` passes through
   unformatted. The messages are compared whole (addresses normalized) by the tests and the
-  render fuzz.
+  render fuzz. *(Amended 2026-12-04:)* an error whose class keeps state in a native struct
+  larger than its nearest builtin exception's (`exc.has_native_state`: an extension module's
+  class with fields, such as a PyO3 exception holding an HTTP status) is raised as it is,
+  unformatted: the copy `create_formatted_exception` makes with `BaseException.__new__` keeps
+  only `args` and `__dict__`, so it would lose that state (Chameleon makes the broken copy). A
+  class defined in Python that grows the struct with `__slots__` is copied as Chameleon copies
+  it, so the default stays Chameleon's.
 - **Recursion.** `VmError::Recursion` is gone: the frame limit raises
   `Runtime::recursion_error()` (`RecursionError`) through the same unwinding, so an
   `on-error` can catch it, as Chameleon's `except Exception` catches Python's.
@@ -1112,6 +1118,8 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   (`coro().title` is the coroutine's attribute), nor is a native partial's keyword argument
   until the partial writes it. A value is awaited once: an awaitable result is a value.
   *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async._Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
+  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaitable::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `_Once` wrapping pass (`await_once`).
+  *(Amended 2026-12-03:)* `Running` keeps the VM state as `Option<VmState>` and `drive` moves it onto its own stack frame while the VM runs, as a synchronous render keeps it. Left in the pyclass's heap box, its distance from the VM's stack variables depended on the caller's stack depth and the process's address layout, and in many layouts the VM's stores to it falsely aliased its loads from the stack: served on Linux arm64, the VM loop took up to ~28% longer under `await` than driven by `send(None)`, varying per process. `__traverse__` checks for the state anyway (PyO3 skips it while `drive` holds the borrow).
 - **Delegation (PEP 380).** `await_iter`: `type(v).__await__(v)` (a non-iterator result is
   `TypeError("__await__() returned non-iterator of type ...")`), or the iterable coroutine
   itself. `send(None)` calls the delegate's `__next__`, other values its `send`; `throw`

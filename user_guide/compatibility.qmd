@@ -124,6 +124,7 @@ are Chameleon issues that chameleon-rs adopted.
 | `nonlocal` in a `<?python ?>` block: a counter that a nested function increments | `SyntaxError: no binding for nonlocal`, because the enclosing function's assignment is stored in the template's scope. | The name is a local of the function that binds it, as in Python. |
 | A translation or an `__html__` method that returns something other than a string, inside `tal:on-error` | The `TypeError` is raised when the output is joined, after the handler has been left, so the render fails. | The error is raised at the element, and the handler's fallback is rendered. |
 | A `tal:attributes` dictionary whose value translates to `None` | `TypeError: can only concatenate str (not "NoneType") to str`. | The attribute is written with an empty value. |
+| An exception class from an extension module that keeps fields of its own (a PyO3 class holding an HTTP status, say), raised in a template | The formatted copy of the error is made with `BaseException.__new__`, so it arrives without those fields. | The error is raised as it is, unformatted, with its fields. Exception classes defined in Python, slotted ones included, are formatted as Chameleon formats them. |
 
 ### Ahead of Chameleon 4.6.1
 
