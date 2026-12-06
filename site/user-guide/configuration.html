@@ -149,7 +149,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -487,7 +487,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>partial_search</code> and the Markdown settings don’t need a folder.</strong> Every other option needs one, on the first call.</li>
 <li>It returns the new settings, and raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code>, an invalid Markdown setting or an invalid <a href="../reference/PageTemplate.builtins.html#chameleon_rs.PageTemplate.builtins" class="gdls-link gdls-code">builtins</a> name (<code>TypeError</code> for a setting of the wrong type). A call that raises changes nothing.</li>
 </ul>
-<div id="f9514cb3" class="cell" data-execution_count="2">
+<div id="b737a0ce" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> chameleon_rs.configure(template_folder<span class="op">=</span>template_folder, auto_reload<span class="op">=</span><span class="va">True</span>)</span>
@@ -506,7 +506,7 @@ True</code></pre>
 <section id="names-in-every-template" class="level2">
 <h2 class="anchored" data-anchor-id="names-in-every-template">Names in every template</h2>
 <p>Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view’s model, give them to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> once at startup with <a href="../reference/PageTemplate.builtins.html#chameleon_rs.PageTemplate.builtins" class="gdls-link gdls-code">builtins</a>. This is what Jinja’s <code>env.globals</code> does.</p>
-<div id="abcd1ff0" class="cell" data-execution_count="3">
+<div id="32681369" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display" data-execution_count="3">
 <pre><code>97</code></pre>
 </div>
@@ -514,7 +514,7 @@ True</code></pre>
 <p>A template in the folder uses it like any other name:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode html"><code class="sourceCode html"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">link</span><span class="ot"> rel</span><span class="op">=</span><span class="st">"stylesheet"</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ot">      href</span><span class="op">=</span><span class="st">"/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"</span><span class="dt">/&gt;</span></span></code></pre></div>
-<div id="7667f186" class="cell" data-execution_count="4">
+<div id="ac6c00eb" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>

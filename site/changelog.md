@@ -3,6 +3,38 @@
 This changelog is generated automatically from [GitHub Releases](https://github.com/mikeckennedy/chameleon-rs/releases).
 
 
+# v0.4.61
+
+*2026-12-06* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.4.61)
+
+Names every template can use, such as a cache-busting helper, can now be set once with `configure(builtins=...)`. An awaited render is now as fast as a synchronous one, and Markdown text has a lower default length limit.
+
+
+### Added
+
+- **`configure(builtins=...)`: names every template can use, set once at startup.** `chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id})` makes `${cache_id('/static/css/site.css')}` work in every page the framework integrations render and in the partials those pages call, without each view returning it. This does what Jinja's `env.globals` and Flask's context processors do. A model key of the same name wins. The integrations' [configure()](reference/configure.html#chameleon_rs.configure) take it too, and `chameleon_rs.flask.configure(app=app, builtins=...)` sets it for that app only. A new value replaces the old one whole (`{}` removes them), and templates compile again with it. Names must be Python identifiers, and [template](reference/flask.template.html#chameleon_rs.flask.template), `macros`, `nothing`, `econtext`, `rcontext` and names starting with `__` are refused before anything changes. The names reach templates as Chameleon's `extra_builtins` option. Until now, the only way to set that for templates loaded by name was to assign `PageTemplate.extra_builtins` for the whole process.
+
+
+### Security
+
+- **Markdown text has a lower default length limit: 100,000 characters, down from a million.** Converting takes a few hundred bytes of memory per character, so text of a million characters (nested quotes or brackets, say) cost about 250 MB, and a few such requests at once cost gigabytes. At 100,000 characters it costs about 25 MB. Text over a profile's `max_length` raises `ValueError`, as before. For trusted text that's longer, set the profile's `max_length` to a larger number, or `None`.
+- **The security guide says more about untrusted input.**
+  - Give text that visitors write its own Markdown profile, with a small `max_length` and `images=False`.
+  - Keep secrets out of render data, because a render error's message lists the data's strings and goes to your logs.
+  - Build render data from named fields, never by spreading a request's parameters: `?nothing=x` would make `tal:condition="nothing"` true.
+
+
+### Fixed
+
+- **An awaited render ([render_async](reference/robyn.render_async.html#chameleon_rs.robyn.render_async)) could run its template several microseconds slower than a synchronous render, depending on the process.** The awaitable kept the template VM's state on the heap. In many processes the VM's writes to that state and its reads from its own stack falsely aliased, depending on the caller's stack depth and the address layout the process got (ASLR). Served on Linux arm64 under 3.14, a 64 KiB page cost 4.6 to 7.2 µs more under `await` than the same render driven by `send(None)`, varying from one server process to the next. The state now sits on the stack while the VM runs, as a synchronous render keeps it, and the gap to a synchronous render is gone.
+- **An exception class that keeps state in its native struct lost it when a template raised it.** A render error is re-raised as a formatted copy (made with `BaseException.__new__`, copying only `args` and `__dict__`), so an extension module's exception class with fields of its own, such as a PyO3 class holding an HTTP status, arrived without them. Such an error is now raised as it is, unformatted. Classes defined in Python, slotted ones included, are still formatted as Chameleon formats them. Chameleon makes the broken copy.
+
+
+### Performance
+
+- **An awaited render ([render_async](reference/robyn.render_async.html#chameleon_rs.robyn.render_async)) checks its values for awaitables faster.** Every value a template produces is checked, and the check already answered from the type for `None` and the exact builtins (`str`, `int`, `bool`, `float`, `list`, `tuple`, `dict`, `bytes`). It was still a function call per value, about 1.2 µs on a served 64 KiB page. Those type compares now run inline; other types get the full check as before. A native partial whose arguments are all such builtins also skips the pass that wraps coroutine arguments.
+
+
 # v0.3.60
 
 *2026-11-28* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v0.3.60)
