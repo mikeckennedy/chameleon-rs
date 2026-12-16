@@ -28,8 +28,10 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 - **Attribute names from data.** `tal:attributes="attrs"` with a dictionary escapes the values
   but writes the keys as they are. A key such as `onclick="x" a` adds an attribute. Build
   attribute dictionaries from fixed names only.
-- **Unquoted attributes.** In `<p title=${x}>`, a space in the value starts a new attribute
-  (`a onmouseover=alert(1)`). Always quote attribute values.
+- **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a
+  space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the
+  value in double quotes, so it stays one attribute. Quote attribute values anyway: a template
+  that does is safe with either engine.
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 - **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a
   `</script>` but not a quote: `var name = "${x}";` can be broken out of. Put the data in an

@@ -80,9 +80,14 @@ pinned down a detail. Each decision's text below still describes the intent.
   weak-referenceable. `__traverse__` visits the root; the upstream doctest's `gc.collect() == 0`
   and a root cycle test pass.
 - **D6, escaping contexts:** `Text` (quote NUL), `Content` (`tal:content` passes no quote, so
-  NUL is never replaced there), `Structure`, and `Attr(Double | Single | Bare)`. An unquoted
-  attribute value that triggers escaping gets `&#0;` around every character, as Chameleon's
-  `s.replace('', '&#0;')` does. Conversion has Chameleon's two stages: each `${...}` goes
+  NUL is never replaced there), `Structure`, and `Attr(Double | Single)`. There is
+  no context for an unquoted value: an unquoted attribute that is computed or translated is
+  written in double quotes, always (2026-12-16, a deliberate departure from Chameleon). Chameleon
+  writes it unquoted, where a space starts a new attribute (an XSS hole) and
+  `s.replace('', '&#0;')` garbles any value that triggers escaping. Quoting only when a value
+  needs it was rejected as harder to get right. The parser's unquoted value ends at a `/` or a
+  quote, so what follows the last attribute up to whitespace (`href=${x}/about`) is moved inside
+  the quotes (`tal::unquoted_rest`). Conversion has Chameleon's two stages: each `${...}` goes
   through `__quote` (convert, escape if the result is a `str`); then a *lone* interpolation
   (`attr="${x}"`, or a text node that is just `${x}`) is converted again with `emit_convert`
   (no escaping) and appended, or `%s`-formatted in an attribute, while a part of a mixed

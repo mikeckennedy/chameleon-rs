@@ -764,7 +764,8 @@ fn expression_error(py: Python<'_>, e: PyErr, expression: &Tok) -> ExprCompileEr
     ExprCompileError::Invalid { message, token: Some(token) }
 }
 
-/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote.
+/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote. An empty one is
+/// what Chameleon passes for an unquoted attribute, which is written in double quotes here.
 fn char_escape_of(chars: &Bound<'_, PyAny>) -> PyResult<Option<Escape>> {
     let chars: Vec<String> = chars.try_iter()?.map(|c| c?.extract()).collect::<PyResult<_>>()?;
     if chars.is_empty() {
@@ -774,7 +775,7 @@ fn char_escape_of(chars: &Bound<'_, PyAny>) -> PyResult<Option<Escape>> {
     if other.is_empty() {
         return Ok(Some(Escape::Text));
     }
-    for (quote, escape) in [("\"", Quote::Double), ("'", Quote::Single), ("", Quote::Bare)] {
+    for (quote, escape) in [("\"", Quote::Double), ("'", Quote::Single), ("", Quote::Double)] {
         if chars.iter().any(|c| c == quote) {
             return Ok(Some(Escape::Attr(escape)));
         }

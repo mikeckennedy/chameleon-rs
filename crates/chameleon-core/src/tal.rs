@@ -208,6 +208,16 @@ pub(crate) struct RawAttr {
     pub(crate) quote: String,
     pub(crate) space: String,
     pub(crate) eq: String,
+    /// See [`unquoted_rest`].
+    pub(crate) rest: String,
+}
+
+/// What follows the tag's last attribute, an unquoted one, up to the next whitespace or the
+/// tag's close: the `/about` of `<a href=${base}/about>`. Chameleon's value ends at a `/` or
+/// a quote and it writes the rest of the tag as it is, but to a browser it is all one value.
+pub(crate) fn unquoted_rest(suffix: &str) -> &str {
+    let body = suffix.strip_suffix("/>").or_else(|| suffix.strip_suffix('>')).unwrap_or(suffix);
+    body.split(|c: char| c.is_ascii_whitespace()).next().unwrap_or_default()
 }
 
 /// One entry of `prepare_attributes`' result: `(name, text, quote, space, eq, expr)`.
@@ -221,6 +231,8 @@ pub(crate) struct Prepared {
     pub(crate) quote: String,
     pub(crate) space: String,
     pub(crate) eq: String,
+    /// See [`unquoted_rest`].
+    pub(crate) rest: String,
     /// The `tal:attributes` expression.
     pub(crate) expr: Option<Tok>,
 }
@@ -260,6 +272,7 @@ pub(crate) fn prepare_attributes(
             quote: attr.quote.clone(),
             space: attr.space.clone(),
             eq: attr.eq.clone(),
+            rest: attr.rest.clone(),
             expr: None,
         });
         set(&mut normalized, attr.name.text.to_lowercase(), len(&attributes) - 1);
@@ -275,6 +288,7 @@ pub(crate) fn prepare_attributes(
                 quote: old.quote.clone(),
                 space: old.space.clone(),
                 eq: old.eq.clone(),
+                rest: old.rest.clone(),
                 expr: Some(expr),
             };
             if let Some(i) = found {
@@ -291,6 +305,7 @@ pub(crate) fn prepare_attributes(
                 quote: "\"".to_owned(),
                 space: " ".to_owned(),
                 eq: "=".to_owned(),
+                rest: String::new(),
                 expr: Some(expr),
             });
         }
@@ -304,6 +319,7 @@ pub(crate) fn prepare_attributes(
                 quote: "\"".to_owned(),
                 space: " ".to_owned(),
                 eq: "=".to_owned(),
+                rest: String::new(),
                 expr: None,
             });
             set(&mut normalized, key, len(&attributes) - 1);
@@ -377,7 +393,14 @@ mod tests {
     }
 
     fn raw(name: &str, value: &str) -> RawAttr {
-        RawAttr { name: tok(name), value: tok(value), quote: "\"".into(), space: " ".into(), eq: "=".into() }
+        RawAttr {
+            name: tok(name),
+            value: tok(value),
+            quote: "\"".into(),
+            space: " ".into(),
+            eq: "=".into(),
+            rest: String::new(),
+        }
     }
 
     fn names(p: &[Prepared]) -> Vec<(String, Option<String>, Option<String>)> {

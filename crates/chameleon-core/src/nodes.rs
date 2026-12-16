@@ -213,8 +213,8 @@ pub enum Attr {
     /// out if the value converts to `None`, or a dictionary in `filters` has the name (the
     /// value is evaluated first). `default` is the attribute's static value: what the
     /// `default` marker converts to (`None` drops the attribute). `as_written` is set for a
-    /// valueless attribute (`checked`), whose prefix and suffix add `="` and `"`: the
-    /// `default` marker writes it alone instead.
+    /// valueless attribute (`checked`), whose prefix and suffix add `="` and `"`, and for an
+    /// unquoted one (`href=old`), which they quote: the `default` marker writes it instead.
     Dynamic {
         name: String,
         prefix: String,

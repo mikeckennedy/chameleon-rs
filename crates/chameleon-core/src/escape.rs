@@ -6,16 +6,14 @@
 
 use crate::output::Output;
 
-/// The quote character around an attribute value in the source.
+/// The quote character around an attribute value in the output. There is none for "no quote":
+/// a computed value whose attribute is unquoted in the source is written in double quotes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Quote {
     /// `"`, replaced by `&quot;`.
     Double,
     /// `'`, replaced by `&#39;` (Python's HTML 4 entity table has no `apos`).
     Single,
-    /// An unquoted value. Chameleon's quote is then `''`, and since `'' in s` is always true,
-    /// `s.replace('', '&#0;')` puts `&#0;` around every character once escaping is triggered.
-    Bare,
 }
 
 impl Quote {
@@ -24,7 +22,6 @@ impl Quote {
         match self {
             Self::Double => "\"",
             Self::Single => "'",
-            Self::Bare => "",
         }
     }
 }
@@ -139,7 +136,7 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
             return;
         }
         Escape::Text => (&TEXT_TABLE, Some(b'\0')),
-        Escape::Content | Escape::Attr(Quote::Bare) => (&PLAIN_TABLE, None),
+        Escape::Content => (&PLAIN_TABLE, None),
         Escape::Attr(Quote::Double) => (&DOUBLE_TABLE, Some(b'"')),
         Escape::Attr(Quote::Single) => (&SINGLE_TABLE, Some(b'\'')),
     };
@@ -147,12 +144,6 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
         out.push(s);
         return;
     };
-    if esc == Escape::Attr(Quote::Bare) {
-        let mut escaped = Output::with_capacity(s.len() + 16);
-        replace(s, 0, table, extra, &mut escaped);
-        interleave_nul_entity(escaped.as_bytes(), out);
-        return;
-    }
     // The replaced characters are gate characters, so none comes before the first one,
     // except a NUL in text (replaced anywhere once the gate matched).
     let from = if extra == Some(b'\0') { 0 } else { first };
@@ -212,18 +203,6 @@ fn replace(s: &[u8], from: usize, table: &[u8; 256], extra: Option<u8>, out: &mu
     }
 }
 
-/// Python's `s.replace('', '&#0;')`: the entity before every character and at the end.
-fn interleave_nul_entity(s: &[u8], out: &mut Output) {
-    for (i, &b) in s.iter().enumerate() {
-        // A UTF-8 lead byte (also true for `surrogatepass` sequences) starts a character.
-        if b & 0xC0 != 0x80 {
-            out.push(b"&#0;");
-        }
-        out.push(&s[i..=i]);
-    }
-    out.push(b"&#0;");
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,18 +246,6 @@ mod tests {
                 _ => out.extend_from_slice(b"&#0;"),
             }
         }
-        if e == Escape::Attr(Quote::Bare) {
-            // Python's `s.replace('', '&#0;')`: the entity before each character and at the end.
-            let mut interleaved = Vec::new();
-            for &b in &out {
-                if b & 0xC0 != 0x80 {
-                    interleaved.extend_from_slice(b"&#0;");
-                }
-                interleaved.push(b);
-            }
-            interleaved.extend_from_slice(b"&#0;");
-            return interleaved;
-        }
         out
     }
 
@@ -299,7 +266,6 @@ mod tests {
                 Escape::Content,
                 Escape::Attr(Quote::Double),
                 Escape::Attr(Quote::Single),
-                Escape::Attr(Quote::Bare),
                 Escape::Structure,
             ] {
                 let mut out = Output::default();
@@ -315,7 +281,5 @@ mod tests {
     fn attribute_quotes() {
         assert_eq!(esc("a&'\"b\0", Escape::Attr(Quote::Double)), "a&amp;'&quot;b\0");
         assert_eq!(esc("a&'\"b", Escape::Attr(Quote::Single)), "a&amp;&#39;\"b");
-        assert_eq!(esc("ab", Escape::Attr(Quote::Bare)), "ab");
-        assert_eq!(esc("aé&", Escape::Attr(Quote::Bare)), "&#0;a&#0;é&#0;&&#0;a&#0;m&#0;p&#0;;&#0;");
     }
 }

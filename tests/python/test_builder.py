@@ -374,6 +374,8 @@ FIXED = {
     # malthe/chameleon#429: Chameleon writes a valueless attribute given a value with no `="`.
     'attributes-valueless': ('<a hrefv>t</a>', '<a href="v">t</a>'),
     'attributes-boolean-valueless': ('<input checkedchecked/>', '<input checked="checked"/>'),
+    # A computed value is quoted (test_unquoted_attributes.py).
+    'attributes-unquoted': ('<a href=&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;>t</a>', '<a href="a&amp;b">t</a>'),
 }
 
 
@@ -419,9 +421,9 @@ def test_render_matches(source: str, variables: dict[str, Any], request: pytest.
         # Translated: `i18n:attributes`, alone or with `tal:attributes`.
         ('<img alt i18n:attributes="alt" />', '<img alt="T()" />'),
         ('<img alt tal:attributes="alt string:x" i18n:attributes="alt" />', '<img alt="T(x)" />'),
-        # Untouched valueless attributes, and a bare value (not part of the fix), as in Chameleon.
+        # Untouched valueless attributes, as in Chameleon, and a bare value.
         ('<input disabled /><p title data-x />', '<input disabled /><p title data-x />'),
-        ('<p title=bare tal:attributes="title string:x" />', '<p title=x />'),
+        ('<p title=bare tal:attributes="title string:x" />', '<p title="x" />'),
     ],
 )
 def test_valueless_attribute_given_a_value(source: str, expected: str) -> None:

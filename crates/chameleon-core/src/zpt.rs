@@ -28,7 +28,7 @@ use crate::pychars::is_space;
 use crate::source::Span;
 use crate::tal::{
     METAL_WHITELIST, Prepared, RawAttr, TAL_WHITELIST, content_kind, parse_attributes, parse_defines,
-    parse_substitution, prepare_attributes,
+    parse_substitution, prepare_attributes, unquoted_rest,
 };
 use crate::tok::Tok;
 
@@ -314,8 +314,15 @@ impl Builder<'_> {
                 quote: if a.kind == AttrKind::Quoted { a.quote.text(self.src).to_owned() } else { String::new() },
                 space: a.space.text(self.src).to_owned(),
                 eq: if a.kind == AttrKind::Valueless { String::new() } else { a.eq.text(self.src).to_owned() },
+                rest: String::new(),
             })
             .collect();
+        if let (Some(last), Some(suffix)) = (start.attrs.last(), start.suffix)
+            && last.kind == AttrKind::Unquoted
+            && let Some(attr) = attrs.last_mut()
+        {
+            unquoted_rest(suffix.text(self.src)).clone_into(&mut attr.rest);
+        }
         if self.options.enable_data_attributes {
             // `convert_data_attributes`: `data-tal-content` is `tal:content`, and so on.
             let mut kept = Vec::with_capacity(attrs.len());
@@ -481,11 +488,17 @@ impl Builder<'_> {
                 .collect();
             let prepared = prepare_attributes(&attrs, tal_attributes, &i18n_attributes, &drop);
             static_attrs = static_attributes(&prepared);
-            prepared_attrs = self.attribute_nodes(&prepared, &i18n_attributes)?;
+            let rest_written;
+            (prepared_attrs, rest_written) = self.attribute_nodes(&prepared, &i18n_attributes)?;
 
             let open =
                 format!("{}{}", self.trim(Some(start.prefix.text(self.src)), start.span)?, start.name.text(self.src));
-            let close = if forced { ">".to_owned() } else { self.trim(self.opt_text(start_close), start.span)? };
+            let close = if forced {
+                ">".to_owned()
+            } else {
+                let text = self.opt_text(start_close).map(|t| t.get(rest_written..).unwrap_or_default());
+                self.trim(text, start.span)?
+            };
             let end_tag = match (forced, end_text) {
                 (true, _) => Some(format!("</{}>", start.name.text(self.src))),
                 (false, Some((prefix, name, space, suffix))) => {
@@ -767,9 +780,11 @@ impl Builder<'_> {
         AttrsId(u32::try_from(self.tree.static_attrs.len() - 1).unwrap_or(u32::MAX))
     }
 
-    /// `_create_attributes_nodes`.
-    fn attribute_nodes(&mut self, prepared: &[Prepared], i18n: &[(Tok, Option<Tok>)]) -> Result<Vec<Attr>> {
+    /// `_create_attributes_nodes`, and how many bytes of the tag's close it wrote inside an
+    /// attribute (see [`crate::tal::unquoted_rest`]).
+    fn attribute_nodes(&mut self, prepared: &[Prepared], i18n: &[(Tok, Option<Tok>)]) -> Result<(Vec<Attr>, usize)> {
         let mut out = Vec::with_capacity(prepared.len());
+        let mut rest_written = 0;
         // Each attribute is filtered by the dictionaries that come after it.
         let dict_positions: Vec<usize> =
             prepared.iter().enumerate().filter(|(_, p)| p.name.is_none()).map(|(i, _)| i).collect();
@@ -792,12 +807,21 @@ impl Builder<'_> {
             // translation is written as an added one is, `="..."`; Chameleon keeps its empty
             // `=` and quote and writes `disableddisabled` (malthe/chameleon#429).
             let valueless = p.eq.is_empty() && (p.expr.is_some() || msgid.is_some() || implicit);
-            let (eq, quote_text) = if valueless { ("=", "\"") } else { (p.eq.as_str(), p.quote.as_str()) };
-            let quote = match quote_text {
-                "\"" => Quote::Double,
-                "'" => Quote::Single,
-                _ => Quote::Bare,
+            // An unquoted value (`<a href=${x}>`) that is computed or translated is written
+            // in double quotes. Chameleon writes it unquoted, so a space in it starts a new
+            // attribute, and `s.replace('', '&#0;')` puts `&#0;` around each of its characters.
+            let unquoted = !p.eq.is_empty()
+                && p.quote.is_empty()
+                && (p.expr.is_some()
+                    || msgid.is_some()
+                    || implicit
+                    || p.text.as_ref().is_some_and(|t| t.text.contains("${")));
+            let (eq, quote_text) = match (valueless, unquoted) {
+                (true, _) => ("=", "\""),
+                (_, true) => (p.eq.as_str(), "\""),
+                _ => (p.eq.as_str(), p.quote.as_str()),
             };
+            let quote = if quote_text == "'" { Quote::Single } else { Quote::Double };
             let boolean = name.as_deref().is_some_and(|n| self.options.is_boolean(n));
             let (value, default) = match (&p.expr, &p.text) {
                 (None, Some(text)) if text.text.contains("${") => {
@@ -846,17 +870,25 @@ impl Builder<'_> {
                 None => value,
             };
             let space = self.trim(Some(&p.space), Span::default())?;
-            let as_written = valueless.then(|| format!("{space}{name}"));
+            // What the `default` marker writes, where the prefix adds quotes the source lacks.
+            let as_written = (valueless || unquoted).then(|| {
+                let text = p.text.as_ref().map(|t| t.text.as_str()).unwrap_or_default();
+                format!("{space}{name}{}{text}{}", p.eq, p.rest)
+            });
+            let suffix = if unquoted {
+                rest_written = rest_written.max(p.rest.len());
+                format!("{}{quote_text}", p.rest.replace('"', "&quot;"))
+            } else {
+                quote_text.to_owned()
+            };
             let prefix = format!("{space}{name}{eq}{quote_text}");
             let filters = filters_after(i);
             out.push(match value {
                 AttrValue::Static(text) => Attr::Static { text: format!("{prefix}{text}{quote_text}"), name, filters },
-                value => {
-                    Attr::Dynamic { name, prefix, suffix: quote_text.to_owned(), value, default, as_written, filters }
-                }
+                value => Attr::Dynamic { name, prefix, suffix, value, default, as_written, filters },
             });
         }
-        Ok(out)
+        Ok((out, rest_written))
     }
 }
 
