@@ -594,7 +594,6 @@ fn escape_py<'py>(s: &Bound<'py, PyString>, esc: Escape) -> PyResult<Bound<'py, 
         Escape::Text => Some(("\0", "&#0;")),
         Escape::Attr(chameleon_core::Quote::Double) => Some(("\"", "&quot;")),
         Escape::Attr(chameleon_core::Quote::Single) => Some(("'", "&#39;")),
-        Escape::Attr(chameleon_core::Quote::Bare) => Some(("", "&#0;")),
         Escape::Content | Escape::Structure => None,
     };
     let replace = intern!(py, "replace");

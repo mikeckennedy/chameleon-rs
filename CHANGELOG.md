@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `MAJOR.MINOR.BUILD`: MINOR goes up for new features and changes in behaviour, MAJOR for breaking
 changes, and BUILD counts releases, so it goes up by one each time and never resets.
 
+## [Unreleased]
+
+### Security
+
+- **A value in an unquoted attribute can no longer add attributes to the tag.** With `<a href=${url}>`, a `url` of `x onmouseover=alert(1)` was written as it is, as in Chameleon, so it added an event handler. Values with any of `& < > " '` were garbled instead: `a&b` came out as `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. Such a value is now written in double quotes and escaped for them: `<a href="a&amp;b">`.
+
+### Changed
+
+- **Unquoted attributes with a computed or translated value are written in double quotes**, whatever the value: `<a href=${x}>` gives `href="ab"` where it gave `href=ab`. This covers `${...}`, `tal:attributes` over an unquoted attribute (`<a href=old tal:attributes="href x">`), boolean attributes (`checked="checked"`) and translations (`i18n:attributes`, `implicit_i18n_attributes`). Browsers read harmless values as before, but a test that compares HTML text needs updating, and so does a template that relied on one value adding several attributes (`<div class=${x}>` with `a id=b`): use a `tal:attributes` dictionary for that. Text right after the tag's last expression is kept inside the quotes: `<a href=${base}/about>` gives `href="BASE/about"`. (With another attribute after it, `/about` is dropped, as before and as in Chameleon.) If the value is `None`, that text is now dropped with the attribute. Unquoted attributes with no computed value, and those where `tal:attributes` gives `default`, are written as they are in the template.
+
 ## [0.3.60] - 2026-11-26
 
 A `metal:fill-slot` body and the arguments of `render_partial` now see the functions and imports of a `<?python ?>` block, and this release has the fixes from two more reviews.

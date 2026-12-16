@@ -124,8 +124,6 @@ CASES: list[tuple[str, str, dict[str, Any]]] = [
     # Attributes.
     ('attr-double', '<a href="${x}">t</a>', {'x': 'a&\'"b\0<>'}),
     ('attr-single', "<a href='${x}'>t</a>", {'x': 'a&\'"b<>'}),
-    ('attr-bare', '<a href=${x}>t</a>', {'x': 'a&b'}),
-    ('attr-bare-plain', '<a href=${x}>t</a>', {'x': 'ab'}),
     ('attr-none', '<a href="${x}" title="t">t</a>', {'x': None}),
     ('attr-none-multi', '<a href="x${x}y">t</a>', {'x': None}),
     ('attr-default', '<a href="${default}" b="${default}y">t</a>', {}),

@@ -2403,7 +2403,8 @@ fn execute<R: Runtime>(
                     }
                 };
                 let mark = st.out.mark();
-                // A valueless attribute (`checked`) keeps that spelling for the marker.
+                // A valueless or unquoted attribute (`checked`, `href=old`) keeps that spelling
+                // for the marker.
                 let as_written = if rt.is_default(&value) { a.as_written } else { None };
                 st.out.push(text(program, as_written.unwrap_or(a.prefix))?);
                 let written = if as_written.is_some() {
