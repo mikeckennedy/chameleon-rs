@@ -169,6 +169,21 @@ pub trait ExprCompiler {
     /// blocks of another one bound are not its locals.
     fn begin_macro(&mut self) {}
 
+    /// Called before the expressions of a slot's fill are compiled. A fill is a function of
+    /// its own too, but one inside the function around it: it sees the names bound so far, and
+    /// those its own code blocks bind end with it ([`end_fill`](Self::end_fill)). Fills nest.
+    ///
+    /// # Errors
+    ///
+    /// When the names can't be copied; compiling then ends.
+    fn begin_fill(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    /// Called after the expressions of the fill the last [`begin_fill`](Self::begin_fill)
+    /// began. Not called if one of them doesn't compile, which ends the whole compile.
+    fn end_fill(&mut self) {}
+
     /// Parses and registers a `<?python ... ?>` code block (statements, not an expression).
     fn compile_code(&mut self, source: &Tok) -> Result<ExprId, ExprCompileError<Self::Error>>;
 

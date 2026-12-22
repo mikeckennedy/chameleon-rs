@@ -21,7 +21,7 @@ use pyo3::{PyTraverseError, PyVisit, intern};
 use chameleon_core::{Done, Fill, I18n, VmError, VmState, run};
 
 use crate::errors::{internal_error, vm_error};
-use crate::expr::RenderCtx;
+use crate::expr::{Namespace, RenderCtx};
 use crate::program::Program;
 use crate::runtime::PyRuntime;
 use crate::scope::Scope;
@@ -279,9 +279,10 @@ fn render_function<'py>(
     render.scope_exposed.set(true);
     let _ = render.rcontext.set(rcontext.cast::<PyDict>()?.clone());
     if let Some(names) = names {
-        // A slot body shares its defining function's code-block namespace (the first frame's
-        // serial is 1).
-        render.namespaces.borrow_mut().push((1, names.cast_into::<PyDict>()?));
+        // A slot body starts from its defining function's code-block namespace (the first
+        // frame's serial is 1).
+        let names = names.cast_into::<PyDict>()?;
+        render.namespaces.borrow_mut().push(Namespace { serial: 1, names, inherited: true });
     }
     let compiled = Arc::clone(&program.get().core);
     let mut st = VmState::at(compiled, entry, code.unbind(), scope.clone().into_any().unbind(), i18n, slots);

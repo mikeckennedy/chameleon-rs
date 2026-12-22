@@ -393,15 +393,33 @@ FALLBACK_FILTER_ERRORS = [
     ('<div><b tal:content="| 1/z"/><p a="1" tal:on-error="string:E" tal:attributes="x"></p></div>', 'ExpressionError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x"><i tal:define="econtext 1"/></p>', 'TranslationError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x"><i metal:use-macro="1/"/></p>', 'ExpressionError'),
-    # Without another error, Chameleon's own AttributeError.
-    ('<p a="1" tal:on-error="string:E" tal:attributes="x"></p>', 'AttributeError'),
-    ('<p a="1" tal:on-error="string:E" tal:attributes="a; v 1"></p>', 'AttributeError'),
 ]
 
 
 @pytest.mark.parametrize(('source', 'kind'), FALLBACK_FILTER_ERRORS)
-def test_an_expression_error_wins_over_the_fallback_filter_error(source: str, kind: str) -> None:
+def test_an_expression_error_beside_a_fallback_with_static_attributes(source: str, kind: str) -> None:
     assert same(source)[:2] == ('raise', kind)
+
+
+@pytest.mark.parametrize(
+    ('source', 'want'),
+    [
+        ('<p a="1" tal:on-error="string:E" tal:attributes="x"></p>', '<p a="1">E</p>'),
+        ('<p a="1" tal:on-error="string:E" tal:attributes="a; v 1"></p>', '<p a="1">E</p>'),
+        # What the dictionary would have replaced, a computed one and a translated one.
+        ('<p a="1" b="2" tal:on-error="string:E" tal:attributes="b c; x">t</p>', '<p a="1">E</p>'),
+        ('<p a="1" b="${y}" c="3" tal:on-error="string:E" tal:attributes="x">t</p>', '<p a="1" c="3">E</p>'),
+        (
+            '<p title="t" a="1" i18n:attributes="title" tal:on-error="string:E" tal:attributes="x">t</p>',
+            '<p a="1">E</p>',
+        ),
+        ('<div><p a="1" tal:on-error="string:E" tal:attributes="d">${1/0}</p></div>', '<div><p a="1">E</p></div>'),
+    ],
+)
+def test_a_fallback_keeps_the_static_attributes_beside_a_dictionary(source: str, want: str) -> None:
+    # Chameleon's #449: the fallback kept filters on dictionaries it never evaluates, and the
+    # template didn't compile (`AttributeError: 'NoneType' object has no attribute '_fields'`).
+    assert same(source, c=3, d={'a': 2}) == ('ok', want)
 
 
 DEEP_SHAPES = {

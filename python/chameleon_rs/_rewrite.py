@@ -159,9 +159,9 @@ class Rewriter(ast.NodeTransformer):
         # render data named `len` or `str` can't replace them there (expressions do look
         # them up: `get('len', len)`).
         self.code_block = code_block
-        # The outermost scope is the template's: names a code block defined (a `def`, its
-        # parameters, an import) stay plain names in every expression compiled after it, as
-        # Chameleon's one visitor per template keeps them.
+        # The outermost scope is the template's: names a code block defined (a `def`, a
+        # `class`, an import) stay plain names in every expression compiled after it, up to the
+        # end of its macro or slot fill.
         self.scopes: list[set[str]] = [local_names if local_names is not None else set()]
         # Whether the code reads such a name (it then runs in the render's namespace).
         self.uses_locals = False
@@ -204,7 +204,7 @@ class Rewriter(ast.NodeTransformer):
         # Inside a generator expression written in a class body: the classes being defined,
         # which it reads once they are bound if it runs later (see `lookup`).
         self.late: frozenset[str] = frozenset()
-        # The parameters and `nonlocal` locals of each function being visited.
+        # The names of each function being visited that `nonlocal` makes its plain locals.
         self.function_locals: list[set[str]] = []
         # The names of the handlers of the `try` being visited that were plain names already
         # (see `visit_Try`).
@@ -217,9 +217,9 @@ class Rewriter(ast.NodeTransformer):
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST | list[ast.stmt]:
         return self.function(node)
 
-    # The next four bind a name through a plain string on the node, not an `ast.Name` store,
-    # which Chameleon's visitor misses: every read of it became a scope lookup, a `NameError`.
-    # Here the name works.
+    # The next four bind a name through a plain string on the node, not an `ast.Name` store.
+    # Chameleon's visitor missed those (a read became a scope lookup, a `NameError`) until its
+    # #465.
 
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST | list[ast.stmt]:
         return self.function(node)
@@ -237,10 +237,7 @@ class Rewriter(ast.NodeTransformer):
         # Decorators, defaults and annotations are evaluated where the function is defined;
         # its body is a scope of its own.
         node.decorator_list = [self.visit(decorator) for decorator in node.decorator_list]
-        # Chameleon keeps a function's parameters, and what its body defines, as plain names
-        # for the rest of the template (`def f(a)`, then `${a}`: a `NameError`). Not so for a
-        # function inside a class, which Chameleon can't run: those names end with it.
-        python = self.in_class()
+        # A function's parameters, and what its body defines, are plain names inside it only.
         scope = self.scopes[-1]
         before = set(scope)
         outermost = self.template_names is None
@@ -270,7 +267,7 @@ class Rewriter(ast.NodeTransformer):
                     # function that binds it, not a store in the scope, which `nonlocal`
                     # can't name (`SyntaxError: no binding for nonlocal`, in Chameleon too).
                     nonlocals = _nonlocals(node)
-                    self.function_locals.append(nonlocals | _parameters(node.args))
+                    self.function_locals.append(nonlocals)
                     with self.plain(self.defining), self.plain(nonlocals):
                         node.body = self.statements(node.body)
                 finally:
@@ -282,8 +279,7 @@ class Rewriter(ast.NodeTransformer):
                 # A type parameter of its own name (`async def f[f]`) ended with the function.
                 scope.add(node.name)
         finally:
-            if python:
-                scope.intersection_update(before | self.kept)
+            scope.intersection_update(before | self.kept)
             if outermost:
                 self.template_names = None
         return self.stored(node, [node.name])
@@ -414,7 +410,7 @@ class Rewriter(ast.NodeTransformer):
         has run, so one in a method never called, or in a branch not taken, changes nothing."""
         stores: list[ast.stmt] = []
         for name in names:
-            if self.code_block and name in BUILTINS and self.is_global(name):
+            if self.code_block and name in BUILTINS and self.declared and name in self.declared[-1]:
                 # A builtin: a plain name of the render's namespace, marked for the
                 # expressions after it as an assignment to one is (see `rebound`).
                 self.scopes[0].add(rebound(name))
@@ -467,8 +463,8 @@ class Rewriter(ast.NodeTransformer):
             node.body = [bind, ast.Try(body=body, handlers=[], orelse=[], finalbody=clear)]
             return node
         with self.plain(filter(None, [node.name])) as added:
-            # Not a parameter or a `nonlocal` local of a function around the handler: Python's
-            # own local, unbound after the handler, in Chameleon too.
+            # Not a `nonlocal` local of a function around the handler: Python's own local,
+            # unbound after the handler (Chameleon can't compile a `nonlocal`).
             local = any(node.name in names for names in self.function_locals)
             rebinds = node.name is not None and not added and not local and not self.in_class()
             if node.name is not None and rebinds and node.name not in self.unbound:
@@ -477,8 +473,8 @@ class Rewriter(ast.NodeTransformer):
         return node
 
     def visit_Try(self, node: ast.Try | ast.TryStar) -> ast.AST:
-        # A handler unbinds its name when it ends. One that was a plain name already (a `def`,
-        # a class or an import of it, then `except E as name`) stays a plain name, so reading
+        # A handler unbinds its name when it ends. One that was a plain name already (a `def`, a
+        # class or an import of it, or a parameter, then `except E as name`) stays a plain name, so reading
         # it after the handler ran was an `UnboundLocalError`, in Chameleon too. The scope's
         # value is bound in its place, if there is one: the name then reads as it does after
         # a handler whose name was not bound. When the handler didn't run, it is bound still.
@@ -513,7 +509,10 @@ class Rewriter(ast.NodeTransformer):
     def visit_match_case(self, node: ast.match_case) -> ast.AST:
         # A pattern's captures (`case [a, *rest]`, `case int() as n`) can't be stores in the
         # scope, so they are plain names in the guard and stored in the scope first thing in
-        # the body: assigned names, as a `for` target or a `with ... as` is.
+        # the body: assigned names, as a `for` target or a `with ... as` is. As in Chameleon,
+        # one named like a builtin is stored too (`case {"id": id}`), and a case whose guard is
+        # false stores nothing. In a class, whose code is Python's, a pattern that matches binds
+        # its captures whatever its guard then says.
         names = list(dict.fromkeys(_captures(node.pattern)))
         node.pattern = self.visit(node.pattern)
         if node.guard is not None:
@@ -522,7 +521,12 @@ class Rewriter(ast.NodeTransformer):
         stores: list[ast.stmt] = []
         scoped: list[str] = []
         for name in names:
-            target = self.visit_Name(ast.Name(id=name, ctx=ast.Store()))
+            target: ast.AST
+            if name in BUILTINS and not self.in_class() and name not in self.scopes[-1]:
+                self.writes.add(name)
+                target = ast.Subscript(value=self.econtext(), slice=ast.Constant(name), ctx=ast.Store())
+            else:
+                target = self.visit_Name(ast.Name(id=name, ctx=ast.Store()))
             if isinstance(target, ast.Subscript):
                 scoped.append(name)
                 stores.append(ast.Assign(targets=[target], value=ast.Name(id=name, ctx=ast.Load())))
@@ -531,9 +535,8 @@ class Rewriter(ast.NodeTransformer):
             setitem = ast.Attribute(value=self.econtext(), attr='__setitem__', ctx=ast.Load())
             return ast.Call(func=setitem, args=[ast.Constant(name), ast.Name(id=name, ctx=ast.Load())], keywords=[])
 
-        if node.guard is not None and scoped:
-            # A pattern that matches binds its captures whatever its guard then says, so with
-            # a guard they are stored before it is tested, and the ones the guard itself
+        if node.guard is not None and scoped and self.in_class():
+            # So with a guard they are stored before it is tested, and the ones the guard itself
             # rebinds (`case a if (a := 2)`) again after: `(store, ..., guard, store, ...)`,
             # of which the guard is the value.
             stores = []
@@ -799,7 +802,7 @@ class Rewriter(ast.NodeTransformer):
             # which a `def`, a parameter or an import makes (those stay plain names).
             if isinstance(node.ctx, ast.Store):
                 self.scopes[-1].add(rebound(name))
-                if self.is_global(name):
+                if self.declared and name in self.declared[-1]:
                     # The namespace's, for the rest of the template (see `stored`).
                     self.scopes[0].add(rebound(name))
                     self.kept.add(rebound(name))
@@ -1046,8 +1049,8 @@ def compile_code(
     newlines stripped), rewritten like expressions (an assignment stores in the scope), as
     a code object run in the render's namespace (see `namespace`).
 
-    The names the block defines (a ``def``, its parameters, an import) join ``local_names``
-    for the rest of the template; ``bound_names`` collects the ones the render function
+    The names the block defines (a ``def``, a ``class``, an import) join ``local_names`` for
+    the rest of its macro or slot fill; ``bound_names`` collects the ones the render function
     itself binds (where Chameleon's generated code reads an unset one as an unbound local).
     """
     # Chameleon's code generator parses with an empty filename (it shows in a SyntaxError).
@@ -1072,8 +1075,8 @@ def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str],
     """Names the statements bind at their own level (not inside a nested function, class,
     lambda or comprehension), and the names they declare ``global``.
 
-    For a ``class_body``, all that makes a name the class's: also a ``match`` capture, a
-    ``del``, an ``except ... as`` name, and a walrus in what a nested function, lambda or class evaluates in the body
+    For a ``class_body``, all that makes a name the class's: also a ``match`` capture, an
+    ``except ... as`` name, and a walrus in what a nested function, lambda or class evaluates in the body
     (decorators, defaults, bases). A name the body declares ``global`` is not the class's."""
     names: set[str] = set()
     global_names: set[str] = set()
@@ -1090,7 +1093,7 @@ def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str],
             names.add(node.asname or node.name.split('.')[0])
         elif class_body and isinstance(node, ast.match_case):
             names.update(_captures(node.pattern))
-        elif class_body and isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
             names.add(node.id)
         elif class_body and isinstance(node, ast.ExceptHandler) and node.name is not None:
             names.add(node.name)

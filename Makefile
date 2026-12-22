@@ -7,7 +7,7 @@ PYTEST := $(PY) -m pytest -q
 # Reference implementations, cloned into temp/ (gitignored) at pinned commits so every
 # comparison is against a known version. Bump deliberately and re-run the baselines.
 CHAMELEON_REPO := https://github.com/malthe/chameleon
-CHAMELEON_COMMIT := 71e32cc4d7598aa0fe7525062be835a2152659f7
+CHAMELEON_COMMIT := 40f8403ba45c1a0b3a652e91122f536c5e0b1eaf
 PARTIALS_REPO := https://github.com/mikeckennedy/chameleon_partials
 PARTIALS_COMMIT := a3a95fd2c1c13f75882bed0f918bcd8555877f2c
 

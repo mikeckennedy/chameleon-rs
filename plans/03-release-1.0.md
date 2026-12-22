@@ -224,3 +224,10 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   output. comrak 1.4 changes Markdown output in edge cases (changelog). Two reviews: the Rust architect
   found output changes the comparison had missed (CRLF text above all), and a security tester found no
   escapes, but a table budget that let 2.5 KB of text make 2.5 MB of HTML; fixed.
+- 2026-12-22: phase 3. Chameleon's suite passes at `40f8403`, 249 of 249. #465 needed more than the
+  "other half" above: a function's parameters and inner names still outlived it, and a fill shared the
+  page's namespace, at compile time and at run time. Two reviews (the Rust architect, and a tester who
+  rendered 212,000 generated templates on both engines) then found a fill run by a stock Chameleon macro
+  still sharing it, a builtin's name declared `global` and bound by a `def` losing its mark, and three
+  places where Chameleon had moved and we hadn't (`match` captures, `except ... as` over a parameter).
+  All fixed; older differences they found are on the compatibility page.

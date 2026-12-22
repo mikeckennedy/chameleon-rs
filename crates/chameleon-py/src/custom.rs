@@ -16,7 +16,7 @@ use pyo3::types::{PyDict, PyString};
 use pyo3::{PyTraverseError, PyVisit};
 
 use crate::convert::convert_text;
-use crate::expr::{Cx, Expr, FrameCx, RenderCtx, TextConv, eval};
+use crate::expr::{Cx, Expr, FrameCx, Namespace, RenderCtx, TextConv, eval};
 use crate::scope::Scope;
 
 /// What the custom code asked for a sub-expression.
@@ -81,8 +81,7 @@ impl Custom {
         let py = cx.scope.py();
         let rcontext = cx.rcontext();
         let serial = cx.frame.serial;
-        let namespace =
-            cx.render.namespaces.borrow().iter().rev().find(|(k, _)| *k == serial).map(|(_, ns)| ns.clone().unbind());
+        let namespace = cx.render.namespace(serial).map(|ns| ns.map(Bound::unbind));
         let sub = SubEval {
             subs: Arc::clone(&self.subs),
             scope: cx.scope.clone().unbind(),
@@ -113,7 +112,7 @@ pub(crate) struct SubEval {
     serial: u64,
     /// The frame's code-block namespace, if it has one: a sub-expression reads the names a
     /// `<?python ?>` block defined (a `def`, an import) from it, as any other expression.
-    namespace: Option<Py<PyDict>>,
+    namespace: Option<Namespace<Py<PyDict>>>,
     domain: Option<Py<PyString>>,
     context: Option<Py<PyString>>,
     target_language: Py<PyAny>,
@@ -131,7 +130,11 @@ impl SubEval {
         );
         let _ = render.rcontext.set(self.rcontext.bind(py).clone());
         if let Some(ns) = &self.namespace {
-            render.namespaces.borrow_mut().push((self.serial, ns.bind(py).clone()));
+            render.namespaces.borrow_mut().push(Namespace {
+                serial: ns.serial,
+                names: ns.names.bind(py).clone(),
+                inherited: ns.inherited,
+            });
         }
         let scope = self.scope.bind(py);
         let frame = FrameCx {
@@ -167,7 +170,7 @@ impl SubEval {
         visit.call(&self.builtins)?;
         visit.call(&self.target_language)?;
         if let Some(ns) = &self.namespace {
-            visit.call(ns)?;
+            visit.call(&ns.names)?;
         }
         if let Some(d) = &self.domain {
             visit.call(d)?;

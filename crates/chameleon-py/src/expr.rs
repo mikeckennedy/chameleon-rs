@@ -669,7 +669,7 @@ pub(crate) struct RenderCtx<'py> {
     /// frame becomes active those above it have returned and their namespaces are dropped
     /// (`PyRuntime::activate`). (Kept for the whole render, a macro with a code block called
     /// in a long `tal:repeat` made each lookup a search of one namespace per call so far.)
-    pub(crate) namespaces: RefCell<Vec<(u64, Bound<'py, PyDict>)>>,
+    pub(crate) namespaces: RefCell<Vec<Namespace<Bound<'py, PyDict>>>>,
     /// A scope object of this render was handed to user code (`econtext` as a value, a code
     /// block, a custom expression type, a dynamic fallback, a call from outside): from then
     /// on no function shares its caller's scope (`chameleon_core::Macros::may_share_scope`).
@@ -819,6 +819,31 @@ impl<'py> RenderCtx<'py> {
         self.rcontext.get_or_init(|| PyDict::new(py))
     }
 
+    /// The code-block namespace frame `serial` has or inherited, if any.
+    pub(crate) fn namespace(&self, serial: u64) -> Option<Namespace<Bound<'py, PyDict>>> {
+        self.namespaces.borrow().iter().rev().find(|ns| ns.serial == serial).cloned()
+    }
+
+    /// The namespace frame `serial` runs code in, if it has or inherited one. An inherited one
+    /// becomes the frame's own here, before its first use: a copy without the names in `bound`,
+    /// which the fill's own code blocks bind. They are locals of the fill, unset until then.
+    fn own_namespace(&self, serial: u64, bound: &Bound<'py, PySet>) -> PyResult<Option<Bound<'py, PyDict>>> {
+        let Some(ns) = self.namespace(serial) else { return Ok(None) };
+        if !ns.inherited {
+            return Ok(Some(ns.names));
+        }
+        let names = ns.names.copy()?;
+        for name in bound {
+            if names.contains(&name)? {
+                names.del_item(&name)?;
+            }
+        }
+        if let Some(ns) = self.namespaces.borrow_mut().iter_mut().rev().find(|ns| ns.serial == serial) {
+            *ns = Namespace { serial, names: names.clone(), inherited: false };
+        }
+        Ok(Some(names))
+    }
+
     /// The render-wide state without the GIL lifetime, for a render that suspends (see
     /// [`SavedRender`]).
     pub(crate) fn save(self) -> SavedRender {
@@ -830,7 +855,7 @@ impl<'py> RenderCtx<'py> {
             builtins: self.builtins.unbind(),
             rcontext: self.rcontext.into_inner().map(Bound::unbind),
             nested: self.nested.get(),
-            namespaces: self.namespaces.into_inner().into_iter().map(|(k, ns)| (k, ns.unbind())).collect(),
+            namespaces: self.namespaces.into_inner().into_iter().map(|ns| ns.map(Bound::unbind)).collect(),
             scope_exposed: self.scope_exposed.get(),
             simple_wrapper: self.simple_wrapper.get(),
             awaits: self.awaits,
@@ -862,7 +887,9 @@ impl<'py> RenderCtx<'py> {
             builtins: saved.builtins.into_bound(py),
             rcontext: saved.rcontext.map(|r| r.into_bound(py)).map_or_else(OnceCell::new, OnceCell::from),
             nested: Cell::new(saved.nested),
-            namespaces: RefCell::new(saved.namespaces.into_iter().map(|(k, ns)| (k, ns.into_bound(py))).collect()),
+            namespaces: RefCell::new(
+                saved.namespaces.into_iter().map(|ns| ns.map(|names| names.into_bound(py))).collect(),
+            ),
             scope_exposed: Cell::new(saved.scope_exposed),
             simple_wrapper: Cell::new(saved.simple_wrapper),
             awaits: saved.awaits,
@@ -873,6 +900,23 @@ impl<'py> RenderCtx<'py> {
             nonce: Cell::new(saved.nonce),
             await_types: RefCell::new(Vec::new()),
         }
+    }
+}
+
+/// A frame's namespace for code blocks (see [`RenderCtx::namespaces`]).
+#[derive(Clone)]
+pub(crate) struct Namespace<D> {
+    /// The frame's serial.
+    pub(crate) serial: u64,
+    pub(crate) names: D,
+    /// A slot body that has run no code yet: `names` is still that of the function that
+    /// defines its fill (see [`RenderCtx::own_namespace`]).
+    pub(crate) inherited: bool,
+}
+
+impl<D> Namespace<D> {
+    pub(crate) fn map<E>(self, f: impl FnOnce(D) -> E) -> Namespace<E> {
+        Namespace { serial: self.serial, names: f(self.names), inherited: self.inherited }
     }
 }
 
@@ -888,7 +932,7 @@ pub(crate) struct SavedRender {
     builtins: Py<PyDict>,
     rcontext: Option<Py<PyDict>>,
     nested: (u32, u32),
-    namespaces: Vec<(u64, Py<PyDict>)>,
+    namespaces: Vec<Namespace<Py<PyDict>>>,
     scope_exposed: bool,
     simple_wrapper: (usize, bool),
     awaits: bool,
@@ -918,8 +962,8 @@ impl SavedRender {
         if let Some(r) = &self.rcontext {
             visit.call(r)?;
         }
-        for (_, ns) in &self.namespaces {
-            visit.call(ns)?;
+        for ns in &self.namespaces {
+            visit.call(&ns.names)?;
         }
         for d in &self.deferred {
             d.traverse(visit)?;
@@ -1350,9 +1394,8 @@ static EVAL: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 fn eval_ns<'py>(code: &NsCode, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
     cx.render.scope_exposed.set(true);
     let py = cx.scope.py();
-    let key = cx.frame.serial;
-    let existing = cx.render.namespaces.borrow().iter().rev().find(|(k, _)| *k == key).map(|(_, ns)| ns.clone());
-    let ns = if let Some(ns) = existing {
+    let serial = cx.frame.serial;
+    let ns = if let Some(ns) = cx.render.own_namespace(serial, code.bound.bind(py))? {
         ns
     } else {
         let defaults = PyDict::new(py);
@@ -1371,7 +1414,7 @@ fn eval_ns<'py>(code: &NsCode, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> 
                 ns.set_item(name, value)?;
             }
         }
-        cx.render.namespaces.borrow_mut().push((key, ns.clone()));
+        cx.render.namespaces.borrow_mut().push(Namespace { serial, names: ns.clone(), inherited: false });
         ns
     };
     ns.set_item(intern!(py, "econtext"), cx.scope)?;

@@ -21,7 +21,7 @@ use chameleon_core::{
 };
 
 use crate::convert;
-use crate::expr::{Cx, FrameCx, Helpers, RenderCtx, eval, eval_emitted};
+use crate::expr::{Cx, FrameCx, Helpers, Namespace, RenderCtx, eval, eval_emitted};
 use crate::macros::{Macro, MacroInclude, SlotFill};
 use crate::program::{Program, record_error};
 use crate::repeat::RepeatDict;
@@ -235,14 +235,16 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         // The code-block namespaces of frames that returned (see `RenderCtx::namespaces`).
         {
             let mut namespaces = self.render.namespaces.borrow_mut();
-            while namespaces.last().is_some_and(|(serial, _)| *serial > frame.serial) {
+            while namespaces.last().is_some_and(|ns| ns.serial > frame.serial) {
                 namespaces.pop();
             }
-            // A slot body's is the one of the function that defined its fill.
+            // A slot body starts, on each run, from the one of the function that defines its
+            // fill.
             if let Some(names) = frame.names
-                && namespaces.last().is_none_or(|(serial, _)| *serial != frame.serial)
+                && namespaces.last().is_none_or(|ns| ns.serial != frame.serial)
             {
-                namespaces.push((frame.serial, names.bind(py).cast::<PyDict>()?.clone()));
+                let names = names.bind(py).cast::<PyDict>()?.clone();
+                namespaces.push(Namespace { serial: frame.serial, names, inherited: true });
             }
         }
         let i18n = frame.i18n;
@@ -872,10 +874,9 @@ impl<const ASYNC: bool> Macros for PyRuntime<'_, '_, ASYNC> {
     fn fill_slot(&mut self, name: &str, fill: Fill<Py<PyAny>>, extend: bool) -> PyResult<()> {
         let py = self.py;
         let key = self.slot_key(name)?;
-        // The body shares this function's code-block namespace, if it has made one.
-        let serial = self.frame.serial;
-        let names = self.render.namespaces.borrow().iter().rev().find(|(k, _)| *k == serial).map(|(_, ns)| ns.clone());
-        let fill = Fill { names: names.map(|ns| ns.into_any().unbind()), ..fill };
+        // The body sees this function's code-block namespace, if it has made one.
+        let names = self.render.namespace(self.frame.serial).map(|ns| ns.names.into_any().unbind());
+        let fill = Fill { names, ..fill };
         let fill = Py::new(py, SlotFill::new(fill))?;
         if extend && let Some(stack) = Scope::lookup(&self.scope, key.as_any())? {
             // `_slots = getname(KEY)` succeeded: `_slots.appendleft(fill)`.

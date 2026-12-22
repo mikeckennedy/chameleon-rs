@@ -659,8 +659,16 @@ impl Builder<'_> {
                     Shape::Tag { start: tag, end: end_tag, keep_tags, .. }
                         if *keep_tags && matches!(omit, Omit::No) =>
                     {
-                        let attrs =
-                            prepared_attrs.iter().filter(|a| matches!(a, Attr::Static { .. })).cloned().collect();
+                        // The static attributes, whatever `tal:attributes` holds: the fallback
+                        // evaluates none of its dictionaries, so none of them filters.
+                        let mut attrs = prepared_attrs.clone();
+                        attrs.retain_mut(|attr| match attr {
+                            Attr::Static { filters, .. } => {
+                                filters.clear();
+                                true
+                            }
+                            _ => false,
+                        });
                         let (close, end_tag) = match end_tag {
                             Some(e) => (tag.close.clone(), e.clone()),
                             None => (">".to_owned(), format!("</{}>", start.name.text(self.src))),

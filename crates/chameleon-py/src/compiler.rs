@@ -170,11 +170,13 @@ pub(crate) struct PyExprCompiler<'a, 'py> {
     /// Set while compiling an expression or code block with a `yield`.
     generator: bool,
     pub(crate) free: Vec<FreeVars>,
-    /// Names `<?python ?>` blocks defined so far (`def` names, their parameters, imports):
-    /// plain names in every later expression, which then runs in the render's namespace.
+    /// Names `<?python ?>` blocks defined so far (a `def`'s, a `class`'s, an import's): plain
+    /// names in every later expression, which then runs in the render's namespace.
     pub(crate) local_names: Option<Bound<'py, PySet>>,
     /// The ones the render function itself binds.
     bound_names: Option<Bound<'py, PySet>>,
+    /// `local_names` and `bound_names` of the function around each open slot fill.
+    around_fills: Vec<[Option<Bound<'py, PySet>>; 2]>,
     /// The scope names expressions mention (see `Program::full_scope`).
     pub(crate) mentions: Mentions,
     pub(crate) config: Config<'py>,
@@ -241,6 +243,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             free: Vec::new(),
             local_names: None,
             bound_names: None,
+            around_fills: Vec::new(),
             mentions: Mentions::default(),
             config,
             attrs_dicts: HashMap::new(),
@@ -824,12 +827,25 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     }
 
     /// The names code blocks defined end with their macro: its code runs in a namespace of
-    /// its own (see `NsCode`), where another macro's are not bound. Chameleon's one visitor
-    /// kept them for every macro compiled after, where reading one was a `NameError` and
-    /// render data of that name could not be read.
+    /// its own (see `NsCode`), where another macro's are not bound.
     fn begin_macro(&mut self) {
         self.local_names = None;
         self.bound_names = None;
+    }
+
+    /// A fill's code reads the names bound around it, and runs in a namespace of its own (see
+    /// `RenderCtx::own_namespace`, which needs to know what the fill binds itself).
+    fn begin_fill(&mut self) -> PyResult<()> {
+        let inside = self.local_names.as_ref().map(|names| PySet::new(self.py, names)).transpose()?;
+        self.around_fills.push([std::mem::replace(&mut self.local_names, inside), self.bound_names.take()]);
+        Ok(())
+    }
+
+    fn end_fill(&mut self) {
+        if let Some([local, bound]) = self.around_fills.pop() {
+            self.local_names = local;
+            self.bound_names = bound;
+        }
     }
 
     /// A code block's error token is its whole source, unstripped (`TokenRef(node.source)`).

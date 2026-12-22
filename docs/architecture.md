@@ -482,7 +482,8 @@ by running the reference.
 - **The fallback element's quirk.** Chameleon's fallback keeps only the static attributes,
   still filtered by dictionaries the fallback never evaluates, and its compiler then crashes:
   `AttributeError: 'NoneType' object has no attribute '_fields'` at compile time (not a render
-  `TypeError`, as Phase 4 guessed). Reproduced in `resolve`.
+  `TypeError`, as Phase 4 guessed). Reproduced in `resolve` until Chameleon fixed it (its #449):
+  the fallback's attributes have no filters now.
 - **D8, error tracking as built.** Chameleon assigns `__token` before each expression (only
   for sources that are `Token`s, and again for the sub-expressions `not:`, `structure:`, a
   prefixed pipe alternative and each `${}` of `string:` parse; not for `exists:`), and each
@@ -525,15 +526,20 @@ by running the reference.
 - **`<?python ?>` code blocks.** Chameleon inlines the block's statements into the render
   function, rewritten like expressions (an assignment stores in the scope), and its one
   visitor per template keeps every name a block defines (a `def`, its parameters, an import)
-  as a plain name in every expression compiled afterwards. Ours: `ExprCompiler::compile_code`
+  as a plain name in every expression compiled afterwards (since the 1.0 pin, Chameleon's #465:
+  a function's parameters and inner names end with it, and a fill's with the fill, whose frame copies
+  the namespace around it, without the names its own blocks bind, before it first runs code
+  (`RenderCtx::own_namespace`). The copy means a page function that rebinds a builtin with `global`,
+  called from a fill, isn't seen by that fill; sharing the dict instead would make page functions read
+  the fill's scope). Ours: `ExprCompiler::compile_code`
   compiles the block (`_rewrite.compile_code`) to a code object, and `Op::Exec` runs it with
   `exec` in a **per-render namespace** for its program (`Expr::Ns`, `RenderCtx::namespaces`)
   holding the render function's locals (`translate`, `decode`, `on_error_handler`) and what
   blocks define; once a template has such names, its later expressions skip the fast path and
   those that read one are evaluated with `eval` in that namespace. A `NameError` for a name the
-  render function binds is turned into Chameleon's `UnboundLocalError`. Known differences: a
-  namespace is per program and render, so two frames of the same program (a recursive partial)
-  share it; `default`/`attrs` aliases are not applied inside a block.
+  render function binds is turned into Chameleon's `UnboundLocalError`. Known difference:
+  `default`/`attrs` aliases are not applied inside a block. (A namespace was first per program and
+  render, which two frames of a recursive partial shared; it is per frame now.)
 - **Boolean attributes, the Phase 4 approximation fixed.** A boolean attribute's lone
   interpolation now goes through `Stage::Bool`: the runtime converts the value as Chameleon's
   second stage does and answers `Emitted::True` (write the name), writes a false result that is
@@ -1405,7 +1411,8 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   as an AST node; that fails (`AttributeError: 'NoneType' object has no attribute '_fields'`)
   only when the generated module is processed, after every expression compiled, so any
   expression or language error of the template wins. The resolver keeps that error
-  (`Resolver::late_error`) and raises it when the pass ends without another.
+  (`Resolver::late_error`) and raises it when the pass ends without another. (Gone since the
+  1.0 pin: Chameleon's #470 fixed the crash.)
 
 ## Integrations amendments (2026-10-22): the shared views core and FastAPI
 

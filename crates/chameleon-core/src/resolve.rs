@@ -82,7 +82,6 @@ pub(crate) fn resolve<C: ExprCompiler>(tree: &Tree, compiler: &mut C, options: &
         engine: Engine::default(),
         cached: vec![false; tree.values as usize],
         translations: Vec::new(),
-        late_error: None,
         table: Table {
             values: vec![None; tree.values as usize],
             free: vec![None; tree.values as usize],
@@ -95,9 +94,6 @@ pub(crate) fn resolve<C: ExprCompiler>(tree: &Tree, compiler: &mut C, options: &
     }
     r.compiler.begin_macro();
     r.node(&tree.body)?;
-    if let Some(e) = r.late_error {
-        return Err(e);
-    }
     Ok(r.table)
 }
 
@@ -115,9 +111,6 @@ struct Resolver<'t, C: ExprCompiler> {
     cached: Vec<bool>,
     /// `_translations`: the `i18n:name`s of each open `i18n:translate`.
     translations: Vec<Vec<String>>,
-    /// An error Chameleon raises only once the whole template is visited (while generating
-    /// code from the visited tree), so any expression error found meanwhile is raised instead.
-    late_error: Option<CompileError<C::Error>>,
     table: Table,
 }
 
@@ -260,21 +253,8 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
                     let engine = Engine { marker: true, ..Engine::default() };
                     self.with_engine(engine, |r| r.cache(dict, false))?;
                 }
-                let cached = e.start.dicts().count();
                 for attr in &e.start.attrs {
                     match attr {
-                        // An `on-error` fallback keeps only the static attributes, with the
-                        // filters that refer to the element's dictionaries, which the fallback
-                        // never caches: Chameleon's compiler then uses `None` as an AST node,
-                        // which fails when the generated code is processed, after every
-                        // expression of the template compiled (an expression error wins).
-                        Attr::Static { filters, .. } if !filters.is_empty() && cached == 0 => {
-                            if self.late_error.is_none() {
-                                let message = "'NoneType' object has no attribute '_fields'";
-                                self.late_error =
-                                    Some(CompileError::new(ErrorKind::Attribute, message, Tok::plain("")));
-                            }
-                        }
                         Attr::Static { .. } | Attr::Dict { .. } => {}
                         Attr::Dynamic { value, filters, default, .. } => {
                             // A filtered value is checked before it is written, so it is not
@@ -382,7 +362,9 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
             Node::UseMacro(m) => {
                 if let Some(slots) = self.tree.slot_lists.get(m.slots.0 as usize) {
                     for slot in slots {
+                        self.compiler.begin_fill().map_err(CompileError::Expr)?;
                         self.node(&slot.body)?;
+                        self.compiler.end_fill();
                     }
                 }
                 self.value(&m.expr, false)?;

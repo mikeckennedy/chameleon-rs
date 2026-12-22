@@ -8,6 +8,7 @@ import ast
 import functools
 import itertools
 import os
+import re
 import warnings
 from pathlib import Path
 from typing import Any, Optional
@@ -778,7 +779,8 @@ def test_render_data_cannot_replace_builtins_in_code_blocks(source: str, data: d
             return f'{type(e).__name__}: {str(e).splitlines()[0]}'
 
     assert outcome(chameleon_rs) == outcome(chameleon)
-    assert 'HIJACK' not in outcome(chameleon_rs) or '${len(' in source
+    # `max` was a parameter: its function's own, so the expression looks `max` up as usual.
+    assert 'HIJACK' not in outcome(chameleon_rs) or '${len(' in source or '${max(' in source
 
 
 class _Shape:
@@ -1374,11 +1376,10 @@ CLASS_BODIES = [
         'class C:\n    def method(self):\n        match 42:\n            case int() as a if False:\n'
         '                pass\n        return a\nres = C().method()'
     ),
-    'match 42:\n    case int() as a if a > 100:\n        pass\n    case _:\n        pass\nres = a',
     'match [1, 2]:\n    case [a, x] if a > x:\n        r = 1\n    case [a, x] if a < x:\n        r = 2\nres = (a, x, r)',
     # A capture the guard itself rebinds keeps the guard's value, matched or not.
     'class C:\n    def m(self):\n        match 1:\n            case a if (a := 2): pass\n        return a\nres = C().m()',
-    'match 1:\n    case a if (a := 2) and False: pass\n    case _: pass\nres = a',
+    'class C:\n    def m(self):\n        match 1:\n            case a if (a := 2) and False: pass\n            case _: pass\n        return a\nres = C().m()',
     'match (1, 2):\n    case (a, x) if (x := a + 10): pass\nres = (a, x)',
     'match 1:\n    case a if (lambda: 5)(): pass\nres = a',
     # A capture, or a walrus in a comprehension, is a local of its function for a `nonlocal`.
@@ -1427,7 +1428,10 @@ CLASS_BODIES = [
         '        b = a\n    return C.b\nres = f(1)'
     ),
     # A handler unbinds a parameter or a `nonlocal` local of the function it is in.
-    'def f(a):\n    try:\n        1 / 0\n    except Fault as a:\n        pass\n    return a\nres = f(42)',
+    (
+        'class C:\n    def m(self, a):\n        try:\n            1 / 0\n        except Fault as a:\n            pass\n'
+        '        return a\nres = C().m(42)'
+    ),
     (
         'def f():\n    a = 1\n    def g():\n        nonlocal a\n        try:\n            1 / 0\n'
         '        except Fault as a:\n            pass\n        return a\n    return g()\nres = f()'
@@ -1808,6 +1812,124 @@ def test_a_slot_fill_sees_what_a_code_block_defined(body: str, layout_engine: An
         return engine.PageTemplate(CODE_BLOCK + body)(layout=layout)  # type: ignore[no-any-return]
 
     assert render(chameleon_rs) == render(chameleon)
+
+
+LOOP_MACRO = '<div metal:define-macro="loop"><i tal:repeat="i range(2)"><b metal:define-slot="body"/></i></div>'
+FILL_USE = '<div metal:use-macro="template.macros.loop"><b metal:fill-slot="body">%s</b></div>'
+BOUND_NAMES = [
+    # What a fill's code block binds is the fill's own: afterwards the page's again, or the data.
+    (FILL_USE % '<?python def x(): return "fill" ?>${x()}' + '${x}', {'x': 'data'}, ['fill', 'data']),
+    (FILL_USE % '<?python class x: pass ?>${x.__name__}' + '${x}', {}, 'NameError'),
+    (FILL_USE % '<?python import os as x ?>${x.sep}' + '${x}', {'x': 'data'}, ['/', 'data']),
+    (
+        '<?python def x(): return "page" ?>' + FILL_USE % '<?python def x(): return "fill" ?>${x()}' + '${x()}',
+        {},
+        ['fill', 'page'],
+    ),
+    # Fresh on each run of the fill, and what it calls from the page still reads the page's.
+    (
+        '<?python\ndef x(): return "page"\ndef use(): return x()\n?>'
+        + FILL_USE % '${use()}<?python def x(): return "fill" ?>${x()}${use()}',
+        {},
+        ['pagefillpage'],
+    ),
+    # A fill inside a fill, and the page after both.
+    (
+        FILL_USE
+        % ('<?python def x(): return "1" ?>' + FILL_USE % '<?python def y(): return "2" ?>${x()}${y()}' + '${y}')
+        + '${x}${y}',
+        {'x': 'X', 'y': 'Y'},
+        ['12', 'Y', 'XY'],
+    ),
+    # A builtin a fill rebinds.
+    (FILL_USE % '<?python len = 5 ?>${len}' + '${len("abc")}', {}, ['5', '3']),
+    # A name the fill binds is its local throughout, unset until then: not the page's.
+    (
+        '<?python def x(): return "page" ?>'
+        + FILL_USE % '${x() | "unset"}<?python def x(): return "fill" ?>${x()}'
+        + '${x()}',
+        {},
+        ['unsetfill', 'page'],
+    ),
+    ('<?python def x(): return 1 ?>' + FILL_USE % '<?python for x in (): pass ?>${x}', {}, 'UnboundLocalError'),
+    ('<?python def x(): return 1 ?>' + FILL_USE % '<?python del x ?>', {}, 'UnboundLocalError'),
+    ('<?python import os as n ?>' + FILL_USE % '<?python n = str(n) ?>', {}, 'UnboundLocalError'),
+    (
+        '<?python def e(): return 1 ?>' + FILL_USE % '<?python\ntry: 1\nexcept ValueError as e: pass\n?>${e}',
+        {'e': 'data'},
+        ['data'],
+    ),
+    # One the page may not have bound.
+    ('<?python\nif 0:\n    def x(): return 1\n?>' + FILL_USE % '${x()}', {}, 'NameError'),
+    # A page's function reads the page's scope, whatever the fill that calls it defines.
+    (
+        '<?python def f(): return q ?>' + FILL_USE % '<u tal:define="q 5">${f()}<?python z = 1 ?>${f()}</u>' + '${f()}',
+        {'q': 1},
+        ['11', '1'],
+    ),
+    # A function's parameters and what its body binds end with it.
+    ('<?python def f(a, *b, c=1, **d): return a ?>${f(1)}${a}${b}${c}${d}', dict.fromkeys('abcd', 'D'), ['1DDDD']),
+    ('<?python def f(a): return a ?>${a}', {}, 'NameError'),
+    (
+        '<?python\ndef f():\n    import os as x\n    def y(): return x.sep\n    return y()\n?>${f()}${x}${y}',
+        {'x': 'X', 'y': 'Y'},
+        ['/XY'],
+    ),
+    ('<?python def f(f): return f ?>${f(1)}', {}, ['1']),
+    # A `match` capture is the template's, one named like a builtin too, and only of a case
+    # whose guard is true.
+    ('<?python\nmatch {"id": 7}:\n    case {"id": id}: y = id + 1\n?>${id} ${y}', {'id': 'data'}, ['7', '8']),
+    (
+        '<?python\ndef f(v):\n    match v:\n        case {"id": id}: return id\nr = f({"id": "T"})\n?>${id} ${r}',
+        {},
+        ['T'],
+    ),
+    ('<?python\nmatch 3:\n    case x if x > 5: pass\n?>${x}', {'x': 'data'}, ['data']),
+    ('<?python\nmatch 3:\n    case x if x > 5: pass\n?>${x}', {}, 'NameError'),
+    ('<?python\nmatch 1:\n    case x if (x := 2): pass\n?>${x}', {}, ['2']),
+    # `except ... as` over a parameter: afterwards the data's, if there is one.
+    (
+        '<?python\ndef f(e):\n    try: 1 / 0\n    except Exception as e: pass\n    return e\n?>${f(5)}',
+        {'e': 'data'},
+        ['data'],
+    ),
+    (
+        '<?python\ndef f(e):\n    try: 1 / 0\n    except Exception as e: pass\n    return e\n?>${f(5)}',
+        {},
+        'UnboundLocalError',
+    ),
+    # Not what it declares `global`: a builtin's name, bound for the rest of the template.
+    ('<?python\ndef f():\n    global len\n    len = 3\nf()\n?>${len}', {}, ['3']),
+    ('<?python\ndef f():\n    global len\n    def len(x): return "G"\nf()\n?>${len("ab")}', {}, ['G']),
+    ('<?python\ndef f():\n    global id\n    import os as id\nf()\n?>${id.sep}', {}, ['/']),
+    ('<?python\ndef f():\n    len = 3\n    return len\n?>${f()}${len("ab")}', {}, ['32']),
+]
+
+
+@pytest.mark.parametrize('foreign', [False, True], ids=['own-macro', 'stock-macro'])
+@pytest.mark.parametrize(('source', 'data', 'want'), BOUND_NAMES)
+def test_names_end_with_their_function_or_fill(source: str, data: dict[str, Any], want: Any, foreign: bool) -> None:
+    # Chameleon's #464 and #465: they were plain names for the rest of the template. The macro
+    # may be a stock Chameleon template's, which runs the fill through another path.
+    if foreign:
+        source = source.replace('template.macros', 'layout.macros')
+        data = {**data, 'layout': chameleon.PageTemplate(LOOP_MACRO)}
+    else:
+        source = LOOP_MACRO + source
+
+    def outcome(engine: Any) -> str:
+        try:
+            return engine.PageTemplate(source)(**data)
+        except NameError as e:
+            return type(e).__name__
+
+    got = outcome(chameleon_rs)
+    assert got == outcome(chameleon)
+    if isinstance(want, str):
+        assert got == want
+    else:
+        text = re.sub(r'<[^>]*>', ' ', got)
+        assert list(dict.fromkeys(text.split())) == want
 
 
 @pytest.mark.parametrize(

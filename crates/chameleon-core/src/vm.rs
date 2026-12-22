@@ -882,8 +882,9 @@ pub struct Fill<V> {
     /// macro): its helpers use `i18n`.
     pub helpers: Option<Box<I18n<V>>>,
     /// What the function that defines it keeps for its code blocks (their namespace), which
-    /// the body shares: Chameleon's fill is a closure of that function, so it reads the
-    /// `def`s and imports of a `<?python ?>` block there. Set by the runtime when the fill is
+    /// each run of the body starts from: Chameleon's fill is a closure of that
+    /// function, so it reads the `def`s and imports of a `<?python ?>` block there, and what
+    /// it binds itself is its own. Set by the runtime when the fill is
     /// registered ([`Macros::fill_slot`]); `None` when that function has none yet.
     pub names: Option<V>,
 }
@@ -1738,7 +1739,7 @@ enum Action<V> {
 }
 
 /// What a slot body's frame gets from its fill: its own i18n settings, its helpers' settings
-/// ([`Fill::helpers`]) and the code-block namespace it shares ([`Fill::names`]).
+/// ([`Fill::helpers`]) and the code-block namespace it starts from ([`Fill::names`]).
 type FillFrame<V> = (I18n<V>, Option<Box<I18n<V>>>, Option<V>);
 
 /// A frame to push: the call, where the caller continues, and the frame's details.
