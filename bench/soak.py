@@ -184,7 +184,9 @@ class Soak:
     def compare(self, name: str, html: str, who: int) -> None:
         if len(set(re.findall(r'Lv(\d+);', html))) != 1:
             raise Wrong(f'{name} {who}: not one version of the layout: {html}')
-        wanted = self.wanted[name].replace(str(SAMPLE + 1), str(who + 1)).replace(str(SAMPLE), str(who))
+        # In one pass: an id can contain SAMPLE itself.
+        ids = {str(SAMPLE): str(who), str(SAMPLE + 1): str(who + 1)}
+        wanted = re.sub('|'.join(ids), lambda found: ids[found[0]], self.wanted[name])
         expect(re.sub(r'([LC])v\d+;|(F)[ab];', r'\1\2', html), wanted, name)
 
     def compare_error(self, error: BaseException, who: int, *parts: str) -> None:

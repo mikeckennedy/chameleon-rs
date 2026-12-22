@@ -252,3 +252,16 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   more than is true. All fixed. Left for 1.x: `ErrorPage` can't be unpickled, `install()` followed by
   `install(integrations=False)` keeps the aliases already made, and Robyn can send a charset twice. Phase 6
   runs the fuzzers at 20,000 examples, which the compatibility page claims.
+- 2026-12-22: phase 6, all lanes but the soak, on `705e6cf` and GitHub's wheels of it. 12 of 12 cells, emulated
+  x86_64 Linux and our suite on the macOS wheels: green (no chameleon-robyn on Linux arm64: Robyn has no
+  wheel there). Speed against 0.4.61: worst row +4.1% on 3.14 (Markdown), +1.5% on 3.14t. GitHub's wheel
+  against a local build: worst +2.2%. Load: throughput within 1.0%, p99 at most +2.9%, no errors. Races on
+  3.14t and 3.15t: 23 million checked operations, none wrong. ThreadSanitizer and AddressSanitizer: no
+  reports. Fuzzers at 20,000 examples: no new differences.
+  The gate found bugs, fixed in `3b20da0` and `705e6cf`: with `auto_reload`, a render on another thread
+  could get the old version of a changed file; pyramid_chameleon's `page.pt#macro` could render the whole
+  page on the first simultaneous requests; the first partials on several threads could raise a `TypeError`
+  on free-threaded builds; four narrower races; and shadow mode compared with old source after `write()`.
+  Two reviews: a fresh reader planted seven faults that the first soak script missed, so it was rewritten,
+  and the Rust architect found more of the races. The first 8-hour soak was stopped after two minutes for
+  a false alarm: the script mangled its own expected text when a random id contained its sample id.
