@@ -19,6 +19,8 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
    The compatibility page also claims two checks no target runs: the fuzzers at 20,000 examples
    (`CHAMELEON_RS_FUZZ_EXAMPLES=20000 venv/bin/python -m pytest -q tests/python/test_*fuzz.py tests/python/test_parser.py`)
    and Zope's own suite (`plans/02-zope-integration.md`).
+   After a change to the engine also run, on the mini: `scripts/sanitize.sh thread` and `address`,
+   `bench/bench_wheels.py` and `bench/load.py` against the released version, and `bench/soak.py` overnight.
 4. **Merge to `main`**, then build that commit:
 
    ```sh
@@ -30,6 +32,8 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
 
    It refuses a commit that isn't on `main` or a version without a dated changelog entry. Every wheel is
    tested on the machine that built it: a smoke render, Chameleon's suite and the typing test.
+   For our own suite on the wheels themselves: `gh run download "$run" -n release-files -D /tmp/wheels`, then
+   `scripts/test_wheels.sh /tmp/wheels` on the mini. Steps 2 and 3 test other builds of the same code.
 5. **Rehearse on TestPyPI** (optional, once per version, since an index never takes a file name twice):
    `gh workflow run release-publish.yml --ref release`.
 6. **Publish**: tag the commit at the tip of `release`, and push that tag by name.

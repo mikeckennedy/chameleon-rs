@@ -44,7 +44,7 @@ INTEGRATION_SUITES := fastapi-chameleon chameleon-flask chameleon-robyn chameleo
 # tarball of that commit, as in a sandboxed worktree) is used as it is.
 checkout = if [ -d $(1)/.git ]; then git -C $(1) checkout -q $(2); else echo "$(1): not a git clone, used as is"; fi
 
-# Robyn ships wheels for CPython 3.10-3.14 only (no 3.15, no free-threaded build, no sdist), so
+# Robyn ships wheels for CPython 3.10-3.14 only (no 3.15, no free-threaded build, no Linux arm64, no sdist), so
 # it is not in the dev group: `make dev` installs it where a wheel exists, and the pinned
 # version's sources are unpacked into temp/robyn-typing, where ty finds them (pyproject.toml,
 # `extra-paths`). Where venv has no robyn, `test-robyn` runs the robyn tests in a 3.14 venv.
@@ -97,7 +97,7 @@ originals: reference temp/fastapi-chameleon temp/chameleon-flask temp/chameleon-
 
 integration: originals
 	test -x $(INTEGRATION_VENV)/bin/python || uv venv -q $(INTEGRATION_VENV) --python $(INTEGRATION_PYTHON)
-	uv pip install -q --python $(INTEGRATION_VENV)/bin/python fastapi httpx 'flask[async]' robyn==$(ROBYN_VERSION) 'litestar>=2.25,<3' pyramid 'setuptools<82' pytest maturin setproctitle \
+	uv pip install -q --python $(INTEGRATION_VENV)/bin/python fastapi httpx 'flask[async]' 'robyn==$(ROBYN_VERSION); platform_machine != "aarch64"' 'litestar>=2.25,<3' pyramid 'setuptools<82' pytest maturin setproctitle \
 		zope.interface zope.component 'zope.i18n>=3.5' zope.traversing zope.contentprovider \
 		zope.pagetemplate zope.testing zope.testrunner
 	VIRTUAL_ENV=$(INTEGRATION_VENV) PYO3_PYTHON=$(INTEGRATION_VENV)/bin/python CARGO_TARGET_DIR=$(CURDIR)/target/integration \
@@ -233,6 +233,12 @@ test-matrix:
 # chameleon-rs's built-in chameleon_partials, chameleon_flask, fastapi_chameleon and
 # chameleon_robyn (compat.install()'s mapping).
 BUILTIN_SUITES := fastapi-chameleon chameleon-flask chameleon-robyn chameleon_partials
+
+# Linux arm64 has no Robyn, so nothing to run chameleon-robyn's suite with.
+ifeq ($(shell uname -m),aarch64)
+INTEGRATION_SUITES := $(filter-out chameleon-robyn,$(INTEGRATION_SUITES))
+BUILTIN_SUITES := $(filter-out chameleon-robyn,$(BUILTIN_SUITES))
+endif
 
 test-integration: integration
 	set -e; for suite in $(INTEGRATION_SUITES); do \

@@ -553,7 +553,8 @@ def test_the_element_parser_api_raises_on_deep_nesting() -> None:
 
 def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
     # The stack check needs only a little left: Chameleon compiles these on 128 KiB threads on
-    # macOS. On Linux the C library takes part of a thread's stack, and both need 144 KiB.
+    # macOS, the wheels on 144 (their frames are larger than a development build's). On Linux the C
+    # library takes part of a thread's stack.
     import sys
     import threading
 
@@ -567,7 +568,7 @@ def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
         except BaseException as e:  # noqa: BLE001 - reported below
             results.append(e)
 
-    old = threading.stack_size((128 if sys.platform == 'darwin' else 192) * 1024)
+    old = threading.stack_size((144 if sys.platform == 'darwin' else 192) * 1024)
     try:
         thread = threading.Thread(target=run)
         thread.start()
