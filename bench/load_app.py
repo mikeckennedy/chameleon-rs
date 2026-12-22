@@ -73,6 +73,12 @@ async def error() -> Any:
 
 
 @app.get('/memory')
-async def memory() -> str:
+async def memory() -> dict[str, Any]:
+    import chameleon_rs
+
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    return str(peak // (1024 if sys.platform == 'darwin' else 1))
+    return {
+        'kib': peak // (1024 if sys.platform == 'darwin' else 1),
+        'pid': os.getpid(),
+        'build': chameleon_rs.__file__,
+    }

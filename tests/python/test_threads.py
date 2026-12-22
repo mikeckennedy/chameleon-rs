@@ -1,14 +1,17 @@
 """Concurrent renders of shared templates (frozen programs, per-call state; D7, D9)."""
 
+import os
 import re
 import sys
 import sysconfig
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import chameleon_rs
 import pytest
+from chameleon_rs import PageTemplateFile
 
 try:
     1 // 0  # noqa: B018 - the running Python's own message ("division by zero" on 3.14+)
@@ -226,3 +229,36 @@ def test_configure_and_clear_at_once_leave_one_or_the_other(tmp_path: Path) -> N
         assert on == chameleon_rs.partials.has_registered_extensions
         assert on == (settings.search_mode == 'registered') == bool(settings.markdown_profiles)
     chameleon_rs.clear()
+
+
+def test_a_render_beside_a_reload_waits_for_it(tmp_path: Path) -> None:
+    # The file's new time was stored before the old program was marked stale: a thread that
+    # looked in between saw nothing to do and rendered the old version (`bench/soak.py` met it
+    # once in 1,700 changes of a file, under ThreadSanitizer).
+    path = tmp_path / 'page.pt'
+    path.write_text('<p>old</p>')
+    os.utime(path, (1, 1))
+    results: list[str] = []
+    beside: list[threading.Thread] = []
+    reloader = threading.current_thread()
+
+    class Watched(PageTemplateFile):
+        def __setattr__(self, name: str, value: Any) -> None:
+            super().__setattr__(name, value)
+            if changed and threading.current_thread() is reloader and name in ('_v_last_read', '_cooked'):
+                # Another thread renders after each step of the reload.
+                beside.append(threading.Thread(target=lambda: results.append(self())))
+                beside[-1].start()
+                beside[-1].join(0.2)
+
+    changed = False
+    page = Watched(str(path), auto_reload=True)
+    assert page() == '<p>old</p>'
+    path.write_text('<p>new</p>')
+    os.utime(path, (2, 2))
+    changed = True
+    assert page() == '<p>new</p>'
+    for thread in beside:
+        thread.join(10)
+    assert len(results) == len(beside) >= 2
+    assert set(results) == {'<p>new</p>'}

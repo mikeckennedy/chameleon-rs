@@ -5,13 +5,14 @@ The release's load check: `load_app.py` on Granian under `wrk`, one build after 
 
 Each venv has the build to test, `quart`, `granian` and `bench/pgo-requirements.txt`; the one named
 `chameleon` needs `chameleon-flask` too (the page's data comes from modules that import chameleon_rs). Prints requests per second, the 50th and 99th percentile
-latency and peak memory per route, as medians over the rounds. Exit status 1: a response that isn't
-what the route should give, or `new` more than `--tolerance` percent behind `old` in throughput or p99.
+latency per route and peak memory, as medians over the rounds. Exit status 1: the wrong status under
+load, builds that answer differently (so include `chameleon`, stock Chameleon: it says what is right), or `new` more than `--tolerance` percent behind `old` in throughput or p99.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import signal
@@ -41,7 +42,10 @@ def measure(url: str, seconds: int, connections: int, status: int) -> tuple[floa
     """(requests per second, p50 ms, p99 ms)"""
     command = ['wrk', '-t2', f'-c{connections}', f'-d{seconds}s', '--latency', url]
     out = subprocess.run(command, check=True, capture_output=True, text=True).stdout
-    if 'Socket errors' in out or (status == 200) == ('Non-2xx' in out):
+    errors = re.search(r'Non-2xx or 3xx responses: (\d+)', out)
+    requests = re.search(r'(\d+) requests in', out)
+    wanted = 0 if status == 200 else int(requests[1]) if requests else -1
+    if 'Socket errors' in out or (int(errors[1]) if errors else 0) != wanted:
         raise SystemExit(f'{url}: unexpected responses\n{out}')
     rate = re.search(r'Requests/sec:\s+([\d.]+)', out)
     p50, p99 = (re.search(rf'{p}%\s+([\d.]+)(us|ms|s)\b', out) for p in (50, 99))
@@ -60,6 +64,8 @@ def main() -> int:
     parser.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
     builds = {name: Path(venv).absolute() for name, _, venv in (b.partition('=') for b in args.builds)}
+    if not {'old', 'new'} <= set(builds):
+        parser.error('the builds to compare must be named old and new')
     base = f'http://127.0.0.1:{args.port}'
     figures: dict[tuple[str, str], list[tuple[float, float, float]]] = {}
     memory: dict[str, list[int]] = {name: [] for name in builds}
@@ -76,13 +82,15 @@ def main() -> int:
                 try:
                     for _ in range(100):
                         try:
-                            get(f'{base}/memory')
+                            answered = json.loads(get(f'{base}/memory')[1])
                             break
                         except OSError:
                             time.sleep(0.1)
                     else:
                         log.seek(0)
                         raise SystemExit(f'{name} did not start:\n{log.read().decode()[-3000:]}')
+                    if not Path(answered['build']).resolve().is_relative_to(builds[name].resolve()):
+                        raise SystemExit(f'port {args.port} is served by {answered}, not by {name}')
                     for route, status in ROUTES.items():
                         got, body = get(base + route)
                         if got != status:
@@ -93,7 +101,9 @@ def main() -> int:
                         figures.setdefault((route, name), []).append(
                             measure(base + route, args.seconds, args.connections, status)
                         )
-                    memory[name].append(int(get(f'{base}/memory')[1]) // 1024)
+                        if get(base + route) != (status, body):
+                            raise SystemExit(f'{name} {route}: answers differently after the load')
+                    memory[name].append(json.loads(get(f'{base}/memory')[1])['kib'] // 1024)
                 finally:
                     if server.poll() is None:
                         os.killpg(server.pid, signal.SIGTERM)
@@ -103,18 +113,15 @@ def main() -> int:
     print(f'\n{args.rounds} rounds of {args.seconds} s, {args.connections} connections\n')
     print(f'{"route":<14}{"build":<12}{"requests/s":>11}{"p50 ms":>9}{"p99 ms":>9}')
     for route in ROUTES:
-        medians = {}
-        for name in builds:
-            rate, p50, p99 = (statistics.median(column) for column in zip(*figures[route, name], strict=True))
-            medians[name] = rate, p99
-            change = ''
-            if name == 'new' and 'old' in medians:
-                old_rate, old_p99 = medians['old']
-                by = (rate / old_rate - 1) * 100, (p99 / old_p99 - 1) * 100
-                change = f'   {by[0]:+.1f}% requests, {by[1]:+.1f}% p99'
-                if by[0] < -args.tolerance or by[1] > args.tolerance:
-                    problems.append(f'{route}:{change}')
-            print(f'{route:<14}{name:<12}{rate:>11.0f}{p50:>9.2f}{p99:>9.2f}{change}')
+        medians = {
+            name: [statistics.median(column) for column in zip(*figures[route, name], strict=True)] for name in builds
+        }
+        by = [(b / a - 1) * 100 for a, b in zip(medians['old'], medians['new'], strict=True)]
+        change = f'   {by[0]:+.1f}% requests, {by[2]:+.1f}% p99'
+        if by[0] < -args.tolerance or by[2] > args.tolerance:
+            problems.append(f'{route}:{change}')
+        for name, (rate, p50, p99) in medians.items():
+            print(f'{route:<14}{name:<12}{rate:>11.0f}{p50:>9.2f}{p99:>9.2f}{change if name == "new" else ""}')
     print('\npeak memory, MiB: ' + ', '.join(f'{name} {statistics.median(m):.0f}' for name, m in memory.items()))
     print('\n'.join(['', 'FAILED', *problems]) if problems else '\npassed')
     return 1 if problems else 0

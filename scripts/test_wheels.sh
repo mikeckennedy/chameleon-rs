@@ -31,7 +31,8 @@ one() {
     "$dir/venv/bin/python" -m pytest -q tests/python
 }
 export -f one
-cell() { local status=PASS; (one "$1") > "$work/$1.log" 2>&1 || status=FAIL; echo "$status  $1  $(tail -1 "$work/$1.log")"; [ $status = PASS ]; }
+# A bash of its own: `set -e` does nothing in a function called where its status is tested.
+cell() { local status=PASS; bash -c 'one "$1"' _ "$1" > "$work/$1.log" 2>&1 || status=FAIL; echo "$status  $1  $(tail -1 "$work/$1.log")"; [ $status = PASS ]; }
 export -f cell
 mkdir -p "$work"
 printf '%s\n' "$@" | xargs -P "${JOBS:-3}" -I{} bash -c 'cell {}'

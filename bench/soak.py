@@ -6,15 +6,20 @@ ThreadSanitizer), hours for leaks.
     venv/bin/python bench/soak.py --minutes 1                # a try
     python bench/soak.py --minutes 480 --out soak-314t       # overnight, on the wheel in that venv
 
-Threads render shared templates (pages, macros, partials, translations), compile templates never
-seen before, reload files another thread replaces, convert Markdown past the cache's size, and
-raise errors through macros and `tal:on-error`, while one thread calls `configure()` again and
-again and another runs an event loop with async renders: awaited data, `@concurrent` helpers,
-`offload=True`, and renders cancelled partway.
+Threads render pages through a shared loader (macros, slots, partials from the configured folder and
+from beside the page, translations), `extend-macro`, text templates and code blocks, compile
+templates never seen before, convert Markdown past the cache's size, and raise errors through macros,
+partials and `tal:on-error`. One thread calls `configure()` and replaces the files the others use, and
+checks that the next render shows it. Two run event loops with async renders: awaited data,
+`@concurrent` helpers that work and that fail, `offload=True`, and renders cancelled partway. Every
+render has data of its own, and the whole of what it returns is compared.
 
-It fails on a wrong result, an unexpected exception, a thread that makes no progress for
-`--stall` seconds (every thread's traceback is printed), or memory that keeps growing. `--out DIR` gets
-`status.txt` (rewritten each interval), `timeline.csv` and `summary.json`.
+It fails on a wrong result, any exception (a Rust panic, and those in background tasks, included), a
+kind of work that never ran, a thread that dies or makes no progress for `--stall` seconds (every
+thread's traceback is printed, also when a native hang holds the GIL), memory that keeps growing, and
+over an hour or more, work that slows down. `--out DIR` gets `status.txt` (rewritten each interval),
+`timeline.csv` and `summary.json`; a run that ends without the last one failed.
+Not exercised: the framework adapters (`load.py`), `compat`, and `clear()` during a render.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import ctypes
 import faulthandler
 import gc
 import json
@@ -30,7 +36,6 @@ import random
 import re
 import shutil
 import statistics
-import subprocess
 import sys
 import tempfile
 import threading
@@ -44,27 +49,62 @@ from typing import Any, Optional
 
 import chameleon_rs
 
+# Files that get replaced carry their version (`Lv7;`, `Cv7;`), and the configured folder its name (`Fa;`).
 LAYOUT = """<html metal:define-macro="page"><head><title metal:define-slot="title">none</title></head>
-<body><div metal:define-slot="content">nothing</div><p tal:repeat="n nav" class="${n}">${n.upper()}</p></body></html>"""
-PAGE = """<div metal:use-macro="load: layout.pt"><title metal:fill-slot="title">${title} - ${site}</title>
+<body>Lv0;<div metal:define-slot="content">nothing</div><p tal:repeat="n nav" class="${n}">${n.upper()} ${who}</p>Lv0;</body></html>"""
+CARD = """<a tal:define="url card['url']" href=${url} title="${card['title']}">Cv0;F?;${site} ${card['title']}</a><span tal:replace="structure card['html']"/>"""
+NEAR = """<small tal:define="mine who">${mine}</small>"""
+PAGE = """<div metal:use-macro="load: layout.pt"><title metal:fill-slot="title">${title}</title>
 <div metal:fill-slot="content"><div tal:repeat="card cards" class="${'odd' if repeat.card.odd else 'even'}"
- tal:attributes="data-id card['id']; hidden card['id'] == 3">${render_partial('shared/card.pt', card=card)}</div>
-<b tal:condition="len(cards) &gt; 5" tal:define="total sum(c['id'] for c in cards)">${total}</b>
+ tal:attributes="data-id card['id']; hidden repeat.card.index == 1">${render_partial('shared/card.pt', card=card)}</div>
+<b tal:condition="len(cards) &gt; 2" tal:define="same min(c['id'] for c in cards)">${same}</b>${render_partial('near.pt', who=who)}
 <i i18n:translate="">Hello <u i18n:name="who">${title}</u></i></div></div>"""
-CARD = """<a tal:define="url card['url']" href=${url} title="${card['title']}">${card['title']}</a><span tal:replace="structure card['html']"/>"""
-FAILING = """<div metal:use-macro="load: layout.pt"><div metal:fill-slot="content"><p tal:repeat="x items">${10 // x}</p></div></div>"""
-HANDLED = """<ul><li tal:repeat="x items"><b tal:on-error="string:bad ${type(error.value).__name__}">${10 // x}</b></li></ul>"""
-ASYNC = """<h1>${name}</h1><ul><li tal:repeat="x items">${x}</li></ul><p>${slow(1)}</p><p>${slow(2)}</p>${render_partial('shared/card.pt', card=card)}"""
+MACROS = """<x><m metal:define-macro="base"><a metal:define-slot="one">1</a>${who}</m>
+<m metal:define-macro="more" metal:extend-macro="template.macros['base']"><a metal:fill-slot="one">${who}!</a></m></x>"""
+USE = """<z metal:use-macro="library.macros['more']"/>"""
+FAILING = """<div metal:use-macro="load: layout.pt"><div metal:fill-slot="content">${render_partial('fails.pt', who=who)}</div></div>"""
+FAILS = """<p tal:define="mine who" tal:repeat="x [1, 0]">${mine // x}</p>"""
+HANDLED = """<ul><li tal:repeat="x items"><b tal:on-error="string:bad ${who} ${type(error.value).__name__}">${who // x}</b></li></ul>"""
+ASYNC = """<div metal:use-macro="load: layout.pt"><div metal:fill-slot="content"><h1>${name}</h1><ul><li tal:repeat="x items">${x}</li></ul>
+<p>${slow(who)}</p><p>${slow(who + 1)}</p><b tal:on-error="string:handled ${who}">${broken(who)}</b>${render_partial('shared/card.pt', card=card)}</div></div>"""
+ASYNC_FAILS = """<p tal:define="mine who">${slow(mine)}${broken(mine)}</p>"""
+TEXT = 'Dear ${who}, <b> & ${who}'
 BLOCK = """<?python
+seen = [who]
 def twice(n):
     return n * 2
+def first():
+    return seen[0]
 class Item:
-    size = 3
-?><p tal:repeat="i range(4)">${twice(i)}-${Item.size}</p>"""
+    size = who
+?><p tal:repeat="i range(3)">${twice(i)}-${Item.size}-${first()}</p>"""
+SITE = {'layout': LAYOUT, 'page': PAGE, 'near': NEAR, 'macros': MACROS, 'use': USE, 'failing': FAILING, 'fails': FAILS}
+SITE |= {'handled': HANDLED, 'async': ASYNC, 'async_fails': ASYNC_FAILS, 'block': BLOCK}
+SAMPLE = 1234567  # the id of the renders the others are compared with
 
 
 def card(n: int) -> dict[str, Any]:
     return {'id': n, 'url': f'/x y/{n}?a=1&b="2"', 'title': f'Card <{n}> & "more"', 'html': f'<em>{n}</em>'}
+
+
+def model(who: int) -> dict[str, Any]:
+    return {'title': f'T & <{who}>', 'cards': [card(who)] * 3, 'nav': ['home', 'about'], 'who': who}
+
+
+def translate(
+    msgid: Any,
+    domain: Any = None,
+    mapping: Any = None,
+    context: Any = None,
+    target_language: Any = None,
+    default: Any = None,
+) -> Any:
+    if not isinstance(msgid, str):
+        return msgid  # an attribute's True or False comes here too
+    text = str(msgid if default is None else default)
+    for name, value in (mapping or {}).items():
+        text = text.replace(f'${{{name}}}', value)
+    return f'[{target_language}] {text}'
 
 
 class Wrong(Exception):
@@ -73,90 +113,131 @@ class Wrong(Exception):
 
 def expect(got: object, wanted: object, what: str) -> None:
     if got != wanted:
-        raise Wrong(f'{what}: got {got!r:.400}, wanted {wanted!r:.400}')
+        raise Wrong(f'{what}: got {got!r:.1500}, wanted {wanted!r:.1500}')
+
+
+def put(path: Path, text: str) -> None:
+    new = path.with_suffix('.tmp')
+    new.write_text(text)
+    new.replace(path)
 
 
 class Soak:
-    def __init__(self, folders: list[Path]) -> None:
-        self.folders = folders
+    def __init__(self, base: Path) -> None:
+        self.site, self.folders = base / 'site', [base / 'a', base / 'b']
         self.done: Counter[str] = Counter()  # each key has one writer thread
         self.failures: list[str] = []
         self.stop = threading.Event()
         self.beats: dict[str, float] = {}
+        for folder in [self.site, *(f / 'shared' for f in self.folders)]:
+            folder.mkdir(parents=True)
+        for name, text in SITE.items():
+            put(self.site / f'{name}.pt', text)
+        put(self.site / 'text.txt', TEXT)
+        for folder in self.folders:
+            self.put_card(folder, 0)
         self.configure(0)
-        self.model: dict[str, Any] = {
-            'title': 'T & <t>',
-            'cards': [card(n) for n in range(12)],
-            'nav': ['home', 'about'],
-        }
-        loader = chameleon_rs.PageTemplateLoader(str(folders[0]))
-        self.page, self.failing = loader['page.pt'], loader['failing.pt']
-        self.page.cook_check()
-        self.wanted = self.page(site='S', **self.model)
-        for part in (
-            '<title>T &amp; &lt;t&gt; - S</title>',
-            '<em>11</em>',
-            '<b>66</b>',
-            'href="/x y/3?a=1&amp;b=&quot;2&quot;"',
-            'HOME',
-        ):
-            if part not in self.wanted:
-                raise Wrong(f'the page itself is wrong, no {part!r} in {self.wanted}')
-        self.handled = chameleon_rs.PageTemplate(HANDLED)
-        self.block = chameleon_rs.PageTemplate(BLOCK)
-        self.reloading = chameleon_rs.PageTemplateFile(str(folders[0] / 'reload.pt'), auto_reload=True)
-        self.awaiting = chameleon_rs.PageTemplateFile(str(folders[0] / 'async.pt'))
+        self.loader = chameleon_rs.PageTemplateLoader(str(self.site), auto_reload=True, translate=translate)
+        self.text = chameleon_rs.PageTextTemplateFile(str(self.site / 'text.txt'))
         self.markdown = chameleon_rs.PageTemplate('<div>${markdown: text}</div>')
+        self.wanted: dict[str, str] = {}
+        layout = '<html><head><title>{}</title></head>\n<body>L<div>{}</div>'
+        nav = f'<p class="home">HOME {SAMPLE}</p>\n       <p class="about">ABOUT {SAMPLE}</p>L</body></html>'
+        shown = (
+            f'<a href="/x y/{SAMPLE}?a=1&amp;b=&quot;2&quot;" title="Card &lt;{SAMPLE}&gt; &amp; &quot;more&quot;">'
+            f'CFS Card &lt;{SAMPLE}&gt; &amp; "more"</a><em>{SAMPLE}</em>'
+        )
+        # As stock Chameleon renders them. Written out here, not rendered: a render that is wrong every time must fail too.
+        title = f'T &amp; &lt;{SAMPLE}&gt;'
+        self.wanted['page'] = (
+            layout.format(
+                title,
+                f'<div class="even" data-id="{SAMPLE}" hidden="False">{shown}</div>\n<div class="odd" data-id="{SAMPLE}" hidden="True">{shown}</div>\n'
+                f'<div class="even" data-id="{SAMPLE}" hidden="False">{shown}</div>\n<b>{SAMPLE}</b><small>{SAMPLE}</small>\n'
+                f'<i>[l{SAMPLE}] Hello <u>{title}</u></i>',
+            )
+            + nav
+        )
+        self.wanted['async'] = (
+            layout.format(
+                'none',
+                f'<h1>&lt;{SAMPLE}&gt;</h1><ul><li>{SAMPLE}</li>\n       <li>1</li></ul>\n<p>slow {SAMPLE}</p><p>slow {SAMPLE + 1}</p>'
+                f'<b>handled {SAMPLE}</b>{shown}',
+            )
+            + nav
+        )
+
+    def put_card(self, folder: Path, version: int) -> None:
+        put(folder / 'shared' / 'card.pt', CARD.replace('Cv0;F?;', f'Cv{version};F{folder.name};'))
 
     def configure(self, n: int) -> None:
         chameleon_rs.configure(
             template_folder=str(self.folders[n % 2]),
+            auto_reload=True,
             builtins={'site': 'S'},
             markdown=True,
-            markdown_cache=64,
             strict_tags=bool(n % 3),
+            # Setting it empties the cache, so seldom: it must fill up and evict too.
+            markdown_cache=64 if n % 100 == 0 else None,
         )
+
+    def compare(self, name: str, html: str, who: int) -> None:
+        if len(set(re.findall(r'Lv(\d+);', html))) != 1:
+            raise Wrong(f'{name} {who}: not one version of the layout: {html}')
+        wanted = self.wanted[name].replace(str(SAMPLE + 1), str(who + 1)).replace(str(SAMPLE), str(who))
+        expect(re.sub(r'([LC])v\d+;|(F)[ab];', r'\1\2', html), wanted, name)
+
+    def compare_error(self, error: BaseException, who: int, *parts: str) -> None:
+        text = str(error)
+        strangers = set(re.findall(r'(?<![\w.])\d{7,}(?![\w.])', text)) - {str(who)}
+        if strangers or not all(part in text for part in parts):
+            raise Wrong(f'the report of an error with {who}, {parts}: {text}') from None
 
     # --- The work: each returns after one checked unit -----------------------------------------
 
-    def shared_page(self, n: int, rng: random.Random) -> None:
-        expect(self.page(site='S', **self.model), self.wanted, 'page')
+    def page(self, who: int, rng: random.Random) -> None:
+        self.compare('page', self.loader['page.pt'](target_language=f'l{who}', **model(who)), who)
 
-    def configured_partial(self, n: int, rng: random.Random) -> None:
-        # The folders hold the same files, and `configure()` moves between them all the time.
-        i = rng.randrange(1000)
-        html = chameleon_rs.render_partial('shared/card.pt', card=card(i)).html_text
-        if f'Card &lt;{i}&gt; &amp;' not in html or not html.endswith(f'<em>{i}</em>'):
-            raise Wrong(f'partial {i}: {html}')
+    def partial(self, who: int, rng: random.Random) -> None:
+        html = chameleon_rs.render_partial('shared/card.pt', card=card(who)).html_text
+        expect(
+            re.sub(r'Cv\d+;F[ab];', '', html),
+            f'<a href="/x y/{who}?a=1&amp;b=&quot;2&quot;" title="Card &lt;{who}&gt; &amp; &quot;more&quot;">'
+            f'S Card &lt;{who}&gt; &amp; "more"</a><em>{who}</em>',
+            'partial',
+        )
 
-    def new_template(self, n: int, rng: random.Random) -> None:
-        tag = rng.randrange(10**12)
+    def extended_macro(self, who: int, rng: random.Random) -> None:
+        html = self.loader['use.pt'](library=self.loader['macros.pt'], who=who)
+        expect(html, f'<m><a>{who}!</a>{who}</m>', 'extended macro')
+
+    def text_template(self, who: int, rng: random.Random) -> None:
+        template = self.text if who % 5 else chameleon_rs.PageTextTemplateFile(str(self.site / 'text.txt'))
+        html = template(who=who)
+        expect(html.decode() if isinstance(html, bytes) else html, f'Dear {who}, <b> & {who}', 'text template')
+
+    def new_template(self, who: int, rng: random.Random) -> None:
         source = (
-            f'<p id="{tag}" tal:define="a {tag}; f lambda v: v + a" tal:repeat="i items">${{f(i)}}:${{"{tag}"}}</p>'
+            f'<p id="{who}" tal:define="a {who}; f lambda v: v + a" tal:repeat="i items">${{f(i)}}:${{"{who}"}}</p>'
         )
         expect(
             chameleon_rs.PageTemplate(source)(items=[1, 2]),
-            f'<p id="{tag}">{tag + 1}:{tag}</p>\n<p id="{tag}">{tag + 2}:{tag}</p>',
+            f'<p id="{who}">{who + 1}:{who}</p>\n<p id="{who}">{who + 2}:{who}</p>',
             'new template',
         )
 
-    def broken_template(self, n: int, rng: random.Random) -> None:
+    def broken_template(self, who: int, rng: random.Random) -> None:
         try:
-            chameleon_rs.PageTemplate(f'<p>\n${{{rng.randrange(10**9)} +}}</p>')
+            chameleon_rs.PageTemplate(f'<p>\n${{{who} +}}</p>')
         except chameleon_rs.TemplateError as e:
             expect(e.location[0], 2, 'line of a compile error')
+            self.compare_error(e, who, f'{who} +')
         else:
             raise Wrong('a broken template compiled')
 
-    def reload(self, n: int, rng: random.Random) -> None:
-        html = self.reloading(x='&')
-        versions = set(re.findall(r'\d+', html.replace('&amp;', '')))
-        if len(versions) != 1 or html.count('&amp;') != 1:
-            raise Wrong(f'a mixture of two versions of a file: {html}')
-
-    def convert(self, n: int, rng: random.Random) -> None:
+    def convert(self, who: int, rng: random.Random) -> None:
         # Mostly a few texts, so the cache is hit, and sometimes one never seen.
-        i = rng.randrange(40) if n % 4 else rng.randrange(10**9)
+        i = who if who % 4 == 0 else who % 40
         html = self.markdown(text=f'# Title {i}\n\n- *a{i}*\n- <b>\n\n[x](javascript:{i})')
         expect(
             html.replace('\n', ''),
@@ -164,22 +245,23 @@ class Soak:
             'markdown',
         )
 
-    def error(self, n: int, rng: random.Random) -> None:
+    def error(self, who: int, rng: random.Random) -> None:
         try:
-            self.failing(items=[1, 2, 0], nav=[], secret=rng.random())
+            self.loader['failing.pt'](who=who, nav=[])
         except ZeroDivisionError as e:
-            if '10 // x' not in str(e) or 'failing.pt' not in str(e):
-                raise Wrong(f"the error doesn't say where: {e}") from None
+            self.compare_error(e, who, 'mine // x', 'fails.pt', str(who))
         else:
             raise Wrong('an error went missing')
-        expect(
-            self.handled(items=[5, 0, 2]),
-            '<ul><li><b>2</b></li>\n<li><b>bad ZeroDivisionError</b></li>\n<li><b>5</b></li></ul>',
-            'on-error',
-        )
 
-    def code_block(self, n: int, rng: random.Random) -> None:
-        expect(self.block(), '<p>0-3</p>\n<p>2-3</p>\n<p>4-3</p>\n<p>6-3</p>', 'code block')
+    def handled_error(self, who: int, rng: random.Random) -> None:
+        wanted = (
+            f'<ul><li><b>{who}</b></li>\n<li><b>bad {who} ZeroDivisionError</b></li>\n<li><b>{who // 2}</b></li></ul>'
+        )
+        expect(self.loader['handled.pt'](items=[1, 0, 2], who=who), wanted, 'on-error')
+
+    def code_block(self, who: int, rng: random.Random) -> None:
+        wanted = '\n'.join(f'<p>{n}-{who}-{who}</p>' for n in (0, 2, 4))
+        expect(self.loader['block.pt'](who=who), wanted, 'code block')
 
     # --- The threads ---------------------------------------------------------------------------
 
@@ -188,13 +270,13 @@ class Soak:
         while not self.stop.is_set():
             try:
                 work()
-            except Exception as e:  # noqa: BLE001 - whatever it is, it's the finding
+            except BaseException as e:  # noqa: BLE001 - whatever it is, it's the finding (a panic is a BaseException)
                 self.fail(name, e)
             self.beats[name] = time.monotonic()
         del self.beats[name]
 
-    def fail(self, name: str, error: BaseException) -> None:
-        text = f'{name}: ' + ''.join(traceback.format_exception(error))[-3000:]
+    def fail(self, name: str, error: Optional[BaseException], message: str = '') -> None:
+        text = f'{name}: {message}' + (''.join(traceback.format_exception(error))[-3000:] if error else '')
         self.failures.append(text)
         print(text, file=sys.stderr, flush=True)
         if len(self.failures) >= 20:
@@ -203,22 +285,21 @@ class Soak:
     def mixed(self, index: int) -> Callable[[], None]:
         rng = random.Random(index)
         jobs = [
-            self.shared_page,
-            self.configured_partial,
+            self.page,
+            self.partial,
+            self.extended_macro,
+            self.text_template,
             self.new_template,
             self.broken_template,
-            self.reload,
             self.convert,
             self.error,
+            self.handled_error,
             self.code_block,
         ]
-        n = 0
 
         def work() -> None:
-            nonlocal n
-            n += 1
             job = rng.choice(jobs)
-            job(n, rng)
+            job(rng.randrange(10**7, 10**12), rng)
             self.done[f'{index} {job.__name__}'] += 1
 
         return work
@@ -229,17 +310,24 @@ class Soak:
         def work() -> None:
             nonlocal n
             n += 1
+            folder = self.folders[n % 2]
+            self.put_card(folder, n)
+            put(self.site / 'layout.pt', LAYOUT.replace('Lv0;', f'Lv{n};'))
             self.configure(n)
-            new = self.folders[0] / 'reload.tmp'
-            new.write_text(f'<p>{n}</p><i>${{x}}</i><p tal:content="{n}"/>')
-            new.replace(self.folders[0] / 'reload.pt')
-            self.done['configure and replace a file'] += 1
+            partial = chameleon_rs.render_partial('shared/card.pt', card=card(1)).html_text
+            page = self.loader['page.pt'](**model(1))
+            for html, what in (partial, 'partial'), (page, 'page'):
+                if f'Cv{n};F{folder.name};' not in html:
+                    raise Wrong(f"{what}: configure() or a replaced card didn't show, change {n}: {html}")
+            if f'Lv{n};' not in page:
+                raise Wrong(f"a replaced layout didn't show, change {n}: {page}")
+            self.done['configure and replace files'] += 1
             time.sleep(0.02)
 
         return work
 
-    def event_loop(self) -> Callable[[], None]:
-        rng = random.Random(99)
+    def event_loop(self, index: int) -> Callable[[], None]:
+        rng = random.Random(99 + index)
 
         async def value(v: Any) -> Any:
             await asyncio.sleep(rng.random() * 0.003)
@@ -250,110 +338,198 @@ class Soak:
             await asyncio.sleep(rng.random() * 0.003)
             return f'slow {v}'
 
-        async def one(i: int) -> None:
-            html = await self.awaiting.render_async(
-                name=value(f'<{i}>'), items=value(range(3)), slow=slow, card=card(i)
-            )
-            if f'<h1>&lt;{i}&gt;</h1><ul><li>0</li>' not in html or 'slow 1</p><p>slow 2' not in html:
-                raise Wrong(f'async {i}: {html}')
+        @chameleon_rs.concurrent
+        async def broken(v: int) -> str:
+            await asyncio.sleep(rng.random() * 0.003)
+            raise LookupError(f'broken {v}')
 
-        async def cancelled(i: int) -> None:
-            task = asyncio.ensure_future(one(i))
-            await asyncio.sleep(rng.random() * 0.004)
-            task.cancel()
+        async def one(who: int) -> None:
+            html = await self.loader['async.pt'].render_async(
+                name=value(f'<{who}>'),
+                items=value([who, 1]),
+                nav=value(['home', 'about']),
+                slow=slow,
+                broken=broken,
+                card=card(who),
+                who=who,
+            )
+            self.compare('async', html, who)
+
+        async def failing(who: int) -> None:
+            try:
+                await self.loader['async_fails.pt'].render_async(slow=slow, broken=broken, who=who)
+            except LookupError as e:
+                self.compare_error(e, who, f'broken {who}', 'async_fails.pt')
+            else:
+                raise Wrong('an error in an async render went missing')
+
+        async def cancelled(who: int) -> None:
+            task = asyncio.ensure_future(one(who))
+            await asyncio.sleep(rng.random() * 0.006)
+            asked = task.cancel()
             try:
                 await task
             except asyncio.CancelledError:
-                self.done['async, cancelled'] += 1
+                self.done[f'{index} async, cancelled'] += 1
+            else:
+                if asked:
+                    raise Wrong('a render ignored its cancellation')
 
-        async def offloaded() -> None:
-            expect(await self.page.render_async(offload=True, site='S', **self.model), self.wanted, 'offloaded page')
+        async def offloaded(who: int) -> None:
+            template = self.loader['page.pt']
+            html = await template.render_async(offload=True, encoding=None, target_language=f'l{who}', **model(who))
+            self.compare('page', html, who)
 
         async def round_of_work() -> None:
-            work = [one(rng.randrange(10**6)) for _ in range(12)] + [cancelled(i) for i in range(6)]
-            for result in await asyncio.gather(*work, offloaded(), offloaded(), return_exceptions=True):
+            kinds = [one] * 10 + [failing] * 2 + [cancelled] * 6 + [offloaded] * 2
+            work = [kind(rng.randrange(10**7, 10**12)) for kind in kinds]
+            for result in await asyncio.gather(*work, return_exceptions=True):
                 if isinstance(result, BaseException):
                     self.fail('event loop', result)
-            self.done['async'] += len(work) + 2
+            left = asyncio.all_tasks() - {asyncio.current_task()}
+            if left:
+                # A cancelled helper needs a turn of the loop to finish.
+                await asyncio.wait(left, timeout=5)
+            left = asyncio.all_tasks() - {asyncio.current_task()}
+            if left:
+                raise Wrong(f'tasks left behind by the renders: {left}')
+            self.done[f'{index} async'] += len(work)
 
         loop = asyncio.new_event_loop()
-        return lambda: loop.run_until_complete(round_of_work())
+        loop.set_exception_handler(
+            lambda _, context: self.fail('event loop', context.get('exception'), context['message'] + ' ')
+        )
+
+        def work() -> None:
+            loop.run_until_complete(round_of_work())
+            if self.stop.is_set():
+                loop.close()
+
+        return work
 
 
-def resident() -> float:
-    """This process's memory now, in MiB."""
-    try:
-        return int(Path('/proc/self/statm').read_text().split()[1]) * os.sysconf('SC_PAGE_SIZE') / 2**20
-    except OSError:
-        done = subprocess.run(['ps', '-o', 'rss=', '-p', str(os.getpid())], capture_output=True, text=True, check=True)
-        return int(done.stdout) / 1024
+class Usage(ctypes.Structure):
+    """macOS's `rusage_info_v0`."""
+
+    _fields_ = [('uuid', ctypes.c_uint8 * 16)] + [
+        (name, ctypes.c_uint64)
+        for name in (
+            'user',
+            'system',
+            'idle',
+            'interrupts',
+            'pageins',
+            'wired',
+            'resident',
+            'footprint',
+            'start',
+            'exit',
+        )
+    ]
 
 
-def growth(rows: list[dict[str, float]], key: str) -> tuple[float, float]:
-    """How much ``key`` grew over the second half of the run, and per hour by a fitted line (the
-    first half fills caches and the allocator's free lists)."""
+def memory() -> float:
+    """This process's memory now, in MiB: on macOS its footprint, which counts compressed pages too."""
+    if sys.platform == 'darwin':
+        usage = Usage()
+        if ctypes.CDLL(None).proc_pid_rusage(os.getpid(), 0, ctypes.byref(usage)) != 0:
+            raise OSError('proc_pid_rusage')
+        return usage.footprint / 2**20
+    return int(Path('/proc/self/statm').read_text().split()[1]) * os.sysconf('SC_PAGE_SIZE') / 2**20
+
+
+def middle(rows: list[dict[str, float]], key: str) -> float:
+    return statistics.median(row[key] for row in rows)
+
+
+def judge(rows: list[dict[str, float]], grow: float) -> tuple[dict[str, float], list[str]]:
+    """What the samples say about memory and speed, and what is wrong with it. The start doesn't
+    count (it fills caches and the allocator's free lists): half an hour, or a quarter of a shorter run."""
+    if len(rows) < 24:
+        return {}, [f'only {len(rows)} samples: too few to judge the memory']
+    warm = [row for row in rows if row['hours'] >= min(0.5, rows[-1]['hours'] / 4)]
     late = rows[len(rows) // 2 :]
-    if len(late) < 6:
-        return 0.0, 0.0
-    third = max(1, len(late) // 3)
-    grew = statistics.median(r[key] for r in late[-third:]) - statistics.median(r[key] for r in late[:third])
-    slope = statistics.linear_regression([r['hours'] for r in late], [r[key] for r in late]).slope
-    return grew, slope
+    third, tenth = len(late) // 3, max(3, len(warm) // 10)
+    facts = {
+        'late_growth_mib': middle(late[-third:], 'memory') - middle(late[:third], 'memory'),
+        'growth_since_warm_mib': middle(warm[-tenth:], 'memory') - middle(warm[:tenth], 'memory'),
+        'peak_over_warm_mib': max(row['memory'] for row in warm) - middle(warm[:tenth], 'memory'),
+        'late_slope_mib_per_hour': statistics.linear_regression(
+            [row['hours'] for row in late], [row['memory'] for row in late]
+        ).slope,
+        'late_blocks_growth': middle(late[-third:], 'blocks') - middle(late[:third], 'blocks'),
+        'speed_kept': middle(warm[-tenth:], 'rate') / max(1e-9, middle(warm[:tenth], 'rate')),
+    }
+    problems = []
+    if facts['late_growth_mib'] > grow:
+        problems.append(f'memory grew by {facts["late_growth_mib"]:.1f} MiB in the second half (limit {grow:g})')
+    for key in ('growth_since_warm_mib', 'peak_over_warm_mib'):
+        if facts[key] > 5 * grow:
+            problems.append(f'{key}: {facts[key]:.1f} (limit {5 * grow:g})')
+    if rows[-1]['hours'] >= 1 and facts['speed_kept'] < 0.7:
+        problems.append(f'the work slowed down to {facts["speed_kept"]:.0%} of its rate')
+    return {key: round(value, 2) for key, value in facts.items()}, problems
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument('--minutes', type=float, default=1)
     parser.add_argument(
-        '--threads', type=int, default=4, help='the mixed ones; two more change settings and run asyncio'
+        '--threads', type=int, default=4, help='the mixed ones; three more change things and run asyncio'
     )
     parser.add_argument('--interval', type=float, help='seconds between memory samples (default: 60, or 100 a run)')
     parser.add_argument('--stall', type=float, default=60)
-    parser.add_argument('--grow', type=float, default=8, help='MiB the second half of the run may add')
+    parser.add_argument(
+        '--grow',
+        type=float,
+        help='MiB the second half may add; 5 times it since the start (default: 8, or 32 in a run under half an hour, which is still settling)',
+    )
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
-    faulthandler.enable()
-    # A cancelled render leaves the coroutines it hadn't come to: that's what cancelling does.
+    grow = args.grow or (8.0 if args.minutes >= 30 else 32.0)
+    # A cancelled or failed render leaves the coroutines it hadn't come to: that's what stopping does.
     warnings.filterwarnings('ignore', message='.*was never awaited')
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
+        (args.out / 'summary.json').unlink(missing_ok=True)
+    faulthandler.enable()
     interval = args.interval or min(60.0, args.minutes * 60 / 100)
 
     base = Path(tempfile.mkdtemp(prefix='chameleon-soak-'))
-    folders = [base / 'a', base / 'b']
-    for folder in folders:
-        (folder / 'shared').mkdir(parents=True)
-        files = {'layout': LAYOUT, 'page': PAGE, 'shared/card': CARD, 'failing': FAILING, 'async': ASYNC}
-        for name, text in {**files, 'reload': '<p>0</p><i>${x}</i><p tal:content="0"/>'}.items():
-            (folder / f'{name}.pt').write_text(text)
     gil = getattr(sys, '_is_gil_enabled', lambda: True)()
     about = f'Python {sys.version.split()[0]}{"" if gil else ", free-threaded"}, chameleon-rs {chameleon_rs.__version__} at {Path(chameleon_rs.__file__).parent}'
     print(f'{about}\n{args.threads} mixed threads, {args.minutes:g} minutes, pid {os.getpid()}', flush=True)
 
-    soak = Soak(folders)
+    soak = Soak(base)
+    sys.unraisablehook = lambda u: soak.fail('unraisable', u.exc_value, f'{u.err_msg} {u.object!r} ')
+    threading.excepthook = lambda a: soak.fail('thread', a.exc_value)
+    works = {f'mixed {i}': soak.mixed(i) for i in range(args.threads)}
+    works |= {'changes': soak.changes(), 'event loop 0': soak.event_loop(0), 'event loop 1': soak.event_loop(1)}
     threads = [
-        threading.Thread(target=soak.run, args=(f'mixed {i}', soak.mixed(i)), daemon=True) for i in range(args.threads)
+        threading.Thread(target=soak.run, args=(name, work), name=name, daemon=True) for name, work in works.items()
     ]
-    threads.append(threading.Thread(target=soak.run, args=('changes', soak.changes()), daemon=True))
-    threads.append(threading.Thread(target=soak.run, args=('event loop', soak.event_loop()), daemon=True))
     start = time.monotonic()
     for t in threads:
         t.start()
 
     rows: list[dict[str, float]] = []
-    problem: Optional[str] = None
-    while not soak.stop.wait(min(interval, max(0.0, start + args.minutes * 60 - time.monotonic()))):
+    problems: list[str] = []
+    stuck = False
+    while True:
+        # From a C thread: this loop can't run either while a native call that hangs holds the GIL.
+        faulthandler.dump_traceback_later(interval + 2 * args.stall, exit=True)
+        if soak.stop.wait(min(interval, max(0.0, start + args.minutes * 60 - time.monotonic()))):
+            break
         now = time.monotonic()
         gc.collect()
-        done = sum(soak.done.copy().values())
+        done, last = sum(soak.done.copy().values()), rows[-1] if rows else {'done': 0, 'hours': 0.0}
         rows.append(
             {
                 'hours': (now - start) / 3600,
-                'rss': resident(),
+                'memory': memory(),
                 'blocks': sys.getallocatedblocks(),
                 'threads': threading.active_count(),
-                'rate': (done - (rows[-1]['done'] if rows else 0))
-                / max(1e-9, now - start - (rows[-1]['hours'] * 3600 if rows else 0)),
+                'rate': (done - last['done']) / max(1e-9, now - start - last['hours'] * 3600),
                 'done': done,
                 'failures': len(soak.failures),
             }
@@ -365,40 +541,44 @@ def main() -> int:
                 writer = csv.DictWriter(f, rows[-1])
                 writer.writeheader()
                 writer.writerows(rows)
-        stuck = [name for name, beat in soak.beats.copy().items() if now - beat > args.stall]
-        if stuck:
-            problem = f'no progress for {args.stall:g} s: {", ".join(stuck)}'
+        late = [name for name, beat in soak.beats.copy().items() if now - beat > args.stall]
+        dead = [t.name for t in threads if not t.is_alive()]
+        if late or dead:
+            stuck = bool(late)
+            problems.append(f'no progress for {args.stall:g} s: {late}; dead: {dead}')
             faulthandler.dump_traceback(all_threads=True)
             break
         if now - start >= args.minutes * 60:
             break
+    faulthandler.dump_traceback_later((len(threads) + 2) * args.stall, exit=True)
     soak.stop.set()
     for t in threads:
         t.join(args.stall)
-        if t.is_alive() and problem is None:
-            problem = f'a thread did not stop: {t.name}'
+        if t.is_alive() and not stuck:
+            stuck = True
+            problems.append(f'a thread did not stop: {t.name}')
             faulthandler.dump_traceback(all_threads=True)
     chameleon_rs.clear()
+    gc.collect()
+    faulthandler.cancel_dump_traceback_later()
     shutil.rmtree(base, ignore_errors=True)
 
     work: Counter[str] = Counter()
     for name, count in soak.done.items():
         work[re.sub(r'^\d+ ', '', name)] += count
-    grew, slope = growth(rows, 'rss')
-    blocks, _ = growth(rows, 'blocks')
-    problems = [problem] if problem else []
+    kinds = 10 + 3
+    if len(work) != kinds:
+        problems.append(f'{len(work)} kinds of work ran, not {kinds}')
     if soak.failures:
         problems.append(f'{len(soak.failures)} wrong results or errors')
-    if grew > args.grow:
-        problems.append(f'memory grew by {grew:.1f} MiB over the second half (limit {args.grow:g})')
+    facts, wrong = judge(rows, grow)
+    problems += wrong
     summary = {
         'about': about,
         'minutes': round((time.monotonic() - start) / 60, 1),
         'work': dict(sorted(work.items())),
-        'rss_mib': [round(rows[0]['rss'], 1), round(rows[-1]['rss'], 1)] if rows else [],
-        'rss_grew_mib': round(grew, 2),
-        'rss_slope_mib_per_hour': round(slope, 2),
-        'python_blocks_grew': round(blocks),
+        'memory_mib': [round(rows[0]['memory'], 1), round(rows[-1]['memory'], 1)] if rows else [],
+        **facts,
         'problems': problems,
         'failures': soak.failures,
     }
@@ -407,7 +587,7 @@ def main() -> int:
     print(json.dumps({k: v for k, v in summary.items() if k != 'failures'}, indent=1))
     print('FAILED' if problems else 'passed', flush=True)
     # A stuck thread would keep a normal exit waiting.
-    if problem:
+    if stuck:
         os._exit(1)
     return 1 if problems else 0
 

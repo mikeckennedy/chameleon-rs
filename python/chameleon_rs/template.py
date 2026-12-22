@@ -454,8 +454,10 @@ class BaseTemplateFile(BaseTemplate):
                     # reloaded the file must not set it back to the older one.
                     mtime = self.mtime()
                     if mtime != self._v_last_read:
-                        self._v_last_read = mtime
+                        # In this order: a thread that sees the new time must see that the
+                        # template isn't compiled, and wait for the lock.
                         self._cooked = False
+                        self._v_last_read = mtime
                         return self._cook_locked()
 
         if self._cooked is False:

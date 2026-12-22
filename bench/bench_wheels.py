@@ -10,13 +10,15 @@ the wheels, not this checkout; `bench_ab.py` compares commits instead.
 The builds take turns, each round in a new process: where a process's memory lands (ASLR) moves a
 fast render by several percent, so one process of each compares two addresses, not two builds. A
 scenario's figure is the median over the rounds of each process's best repeat. The verdict (exit
-status 1) is a scenario slower than the tolerance, by the median of the rounds' ratios.
+status 1) is a scenario slower than the tolerance, by the median of the rounds' ratios, or one whose
+output differs between the builds.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import statistics
@@ -32,7 +34,8 @@ REPEATS = 5
 SECONDS = 0.06  # one repeat
 
 
-def scenarios() -> dict[str, Callable[[], Any]]:
+def scenarios() -> tuple[dict[str, Callable[[], Any]], dict[str, Callable[[], Any]]]:
+    """What to time, and what to compare the output of where that isn't the timed run's."""
     import chameleon_rs
     from bench_macros import CARDS, TRANSLATED
     from bench_markdown_text import DOCUMENT
@@ -55,9 +58,8 @@ def scenarios() -> dict[str, Callable[[], Any]]:
     page = chameleon_rs.PageTemplateFile(str(TEMPLATES / 'app' / 'episodes_partials.pt'))
     loop = asyncio.new_event_loop()
 
-    async def pages(count: int) -> None:
-        for _ in range(count):
-            await page.render_async(**model)
+    async def pages(count: int) -> str:
+        return ''.join([await page.render_async(**model) for _ in range(count)])
 
     async def soon(value: Any) -> Any:
         await asyncio.sleep(0)
@@ -65,13 +67,13 @@ def scenarios() -> dict[str, Callable[[], Any]]:
 
     awaiting = chameleon_rs.PageTemplate('<ul><li tal:repeat="x items">${x}</li></ul><p>${name}</p>')
 
-    async def waits(count: int) -> None:
-        for _ in range(count):
-            await awaiting.render_async(items=soon(range(20)), name=soon('n'))
+    async def waits(count: int) -> str:
+        return ''.join([await awaiting.render_async(items=soon(range(20)), name=soon('n')) for _ in range(count)])
 
     source = (TEMPLATES / 'app' / 'episodes_inline.pt').read_text().replace('load: _layout.pt', 'layout')
+    layout = chameleon_rs.PageTemplateFile(str(TEMPLATES / 'app' / '_layout.pt'))
     long = 'Plain text & some <markup> to escape. ' * 2000
-    return {
+    runs = {
         'listing': string(LISTING, videos=videos),
         'macro calls': string(CARDS, videos=videos),
         'translations': string(TRANSLATED, videos=videos),
@@ -89,17 +91,20 @@ def scenarios() -> dict[str, Callable[[], Any]]:
         'async page': lambda: loop.run_until_complete(pages(4)),
         'async, awaited data': lambda: loop.run_until_complete(waits(20)),
     }
+    return runs, {'compile': lambda: chameleon_rs.PageTemplate(source)(layout=layout, **model)}
 
 
 def worker(only: str) -> None:
     results = {}
-    for name, run in scenarios().items():
+    runs, checks = scenarios()
+    for name, run in runs.items():
         if only in name:
-            run()
+            output = str(checks.get(name, run)())
+            digest = hashlib.sha256(output.encode()).hexdigest()
             timer = timeit.Timer(run)
             once = max(min(timer.repeat(3, 1)), 1e-7)
             number = max(1, round(SECONDS / once))
-            results[name] = min(timer.repeat(REPEATS, number)) / number
+            results[name] = min(timer.repeat(REPEATS, number)) / number, digest, len(output)
     print(json.dumps(results))
 
 
@@ -124,34 +129,43 @@ def main() -> int:
             f'{name}: {subprocess.run([exe, "-c", about], check=True, capture_output=True, text=True, env=env).stdout.strip()}'
         )
     print(f'load before: {os.getloadavg()[0]:.1f}', flush=True)
-    times: dict[str, list[dict[str, float]]] = {'old': [], 'new': []}
+    times: dict[str, list[dict[str, tuple[float, str, int]]]] = {'old': [], 'new': []}
     for n in range(args.rounds):
         # The one that goes first alternates too.
         for name in ('old', 'new') if n % 2 == 0 else ('new', 'old'):
             command = [builds[name], __file__, '--worker', args.only]
-            done = subprocess.run(command, check=True, capture_output=True, text=True, env=env)
+            done = subprocess.run(command, check=False, capture_output=True, text=True, env=env)
+            if done.returncode:
+                raise SystemExit(f'{name} failed:\n{done.stderr}')
             times[name].append(json.loads(done.stdout))
     print(f'load after: {os.getloadavg()[0]:.1f}')
     print(
         f'\n{args.rounds} rounds, microseconds per run\n{"":24}{"old":>10}{"new":>10}{"change":>9}   middle half of the rounds'
     )
-    slower = []
+    slower, different = [], []
+    if not times['old'][0]:
+        parser.error(f'no scenario has {args.only!r} in its name')
     for name in times['old'][0]:
-        old, new = ([row[name] * 1e6 for row in times[k]] for k in ('old', 'new'))
+        old, new = ([row[name][0] * 1e6 for row in times[k]] for k in ('old', 'new'))
         ratios = [(b / a - 1) * 100 for a, b in zip(old, new, strict=True)]
         change = statistics.median(ratios)
         low, _, high = statistics.quantiles(ratios, n=4) if len(ratios) > 1 else (change, change, change)
         flag = ''
+        if len({tuple(row[name][1:]) for rows in times.values() for row in rows}) > 1 or not times['old'][0][name][2]:
+            different.append(name)
+            flag = '  DIFFERENT OUTPUT'
         if change > args.tolerance:
             slower.append(name)
-            flag = '  SLOWER'
+            flag += '  SLOWER'
         print(
             f'{name:<24}{statistics.median(old):>10.2f}{statistics.median(new):>10.2f}{change:>+8.1f}%   {low:+.1f}% to {high:+.1f}%{flag}'
         )
     print(
         f'\n{len(slower)} scenarios more than {args.tolerance:g}% slower' + (f': {", ".join(slower)}' if slower else '')
     )
-    return 1 if slower else 0
+    if different:
+        print(f'output differs or is empty: {", ".join(different)}')
+    return 1 if slower or different else 0
 
 
 if __name__ == '__main__':
