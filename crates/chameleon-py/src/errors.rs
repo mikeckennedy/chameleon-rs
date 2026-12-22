@@ -8,7 +8,9 @@ use pyo3::exceptions::{
 use pyo3::intern;
 use pyo3::prelude::*;
 
-use chameleon_core::{CompileError, ErrorKind, Source, VmError};
+use chameleon_core::{CompileError, ErrorKind, ExprCompileError, Source, VmError};
+
+use crate::compiler::CompileResult;
 
 fn exc_class<'py>(py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyAny>> {
     py.import(intern!(py, "chameleon_rs.exc"))?.getattr(name)
@@ -43,6 +45,43 @@ pub(crate) fn render_room() -> PyResult<()> {
 pub(crate) fn eval_room(depth: u32) -> PyResult<()> {
     chameleon_core::stack::eval_room(depth)
         .map_err(|_| PyRecursionError::new_err("maximum recursion depth exceeded while rendering the template"))
+}
+
+/// Stack that CPython 3.12 and 3.13 may take to parse, rewrite, compile and free any
+/// expression: their own fixed depth limits stop them within about 2.2 MiB (measured, macOS arm64).
+const PYTHON_STACK: usize = 4 * 1024 * 1024;
+
+/// The same for a short one: a floor, and what a byte of source may add, about four times the
+/// most measured (nested parentheses, 1 KiB a byte).
+const PYTHON_STACK_FLOOR: usize = 64 * 1024;
+const PYTHON_STACK_PER_BYTE: usize = 4 * 1024;
+
+/// Runs `f`, which has CPython parse and compile `source_len` bytes of Python and drops the
+/// trees, on a larger stack if this thread may not have room.
+///
+/// Before 3.14 CPython's parser, its compiler and (on 3.13) the freeing of nested objects
+/// recurse in C to a fixed depth, whatever stack is left: `ast.parse` of a long expression
+/// alone kills the process on a thread with a small stack. From 3.14 on CPython checks the
+/// bounds of the thread's own stack, so its code must stay there, and raises.
+///
+/// An error leaves the larger stack without its traceback: the frames (all ours or `ast`'s)
+/// hold the tree, which must not be freed back here.
+pub(crate) fn with_python_stack<T>(
+    py: Python<'_>,
+    source_len: usize,
+    f: impl FnOnce() -> CompileResult<T>,
+) -> CompileResult<T> {
+    let need = source_len.saturating_mul(PYTHON_STACK_PER_BYTE).saturating_add(PYTHON_STACK_FLOOR);
+    if py.version_info() >= (3, 14) || !chameleon_core::stack::lacks(need.min(PYTHON_STACK)) {
+        return f();
+    }
+    chameleon_core::stack::elsewhere(|| {
+        let result = f();
+        if let Err(ExprCompileError::Other(e)) = &result {
+            e.set_traceback(py, None);
+        }
+        result
+    })
 }
 
 pub(crate) fn compile_error(py: Python<'_>, err: CompileError<PyErr>, src: &str, filename: &str) -> PyErr {

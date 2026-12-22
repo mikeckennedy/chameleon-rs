@@ -53,11 +53,14 @@ checkout = if [ -d $(1)/.git ]; then git -C $(1) checkout -q $(2); else echo "$(
 ROBYN_VERSION := 0.88.0
 ROBYN_VENV := $(CURDIR)/temp/venv-robyn
 
-.PHONY: dev reference build build-release build-profiling build-pgo wheels wheels-windows sdist release-local check-wheels test test-rust test-python \
-	test-upstream test-upstream-rust test-robyn integration test-integration lint fmt bench docs docs-serve
+# What `make dev` installs; the test matrix leaves the docs tools out.
+DEV_GROUPS ?= --group dev --group docs
+
+.PHONY: dev reference originals build build-release build-profiling build-pgo wheels wheels-windows sdist release-local check-wheels test test-rust test-python \
+	test-upstream test-upstream-rust test-robyn integration test-integration test-matrix lint fmt bench docs docs-serve
 
 dev: reference temp/litestar-chameleon
-	uv pip install --python $(PY) --group dev --group docs -e temp/chameleon -e temp/chameleon_partials
+	uv pip install --python $(PY) $(DEV_GROUPS) -e temp/chameleon -e temp/chameleon_partials
 	@# litestar-chameleon (test_litestar compares with it; `test-python` fails without it) depends
 	@# on stock Chameleon, which venv has (editable, above). From the pinned clone, with
 	@# --no-deps; not in the dev group: `maturin develop` installs that group into the
@@ -83,13 +86,16 @@ temp/chameleon:
 temp/chameleon_partials:
 	git clone -q $(PARTIALS_REPO) $@
 
-integration: reference temp/fastapi-chameleon temp/chameleon-flask temp/chameleon-robyn temp/litestar-chameleon temp/pyramid_chameleon temp/z3c.pt
+# The original packages, which our own tests compare with too (they skip where these are missing).
+originals: reference temp/fastapi-chameleon temp/chameleon-flask temp/chameleon-robyn temp/litestar-chameleon temp/pyramid_chameleon temp/z3c.pt
 	$(call checkout,temp/fastapi-chameleon,$(FASTAPI_COMMIT))
 	$(call checkout,temp/chameleon-flask,$(FLASK_COMMIT))
 	$(call checkout,temp/chameleon-robyn,$(ROBYN_COMMIT))
 	$(call checkout,temp/litestar-chameleon,$(LITESTAR_CHAMELEON_COMMIT))
 	$(call checkout,temp/pyramid_chameleon,$(PYRAMID_CHAMELEON_COMMIT))
 	$(call checkout,temp/z3c.pt,$(Z3C_PT_COMMIT))
+
+integration: originals
 	test -x $(INTEGRATION_VENV)/bin/python || uv venv -q $(INTEGRATION_VENV) --python $(INTEGRATION_PYTHON)
 	uv pip install -q --python $(INTEGRATION_VENV)/bin/python fastapi httpx 'flask[async]' robyn==$(ROBYN_VERSION) 'litestar>=2.25,<3' pyramid 'setuptools<82' pytest maturin setproctitle \
 		zope.interface zope.component 'zope.i18n>=3.5' zope.traversing zope.contentprovider \
@@ -215,6 +221,12 @@ test-robyn: reference
 		else echo "test-robyn: extension in $(ROBYN_VENV) is up to date"; fi; \
 		$(ROBYN_VENV)/bin/python -m pytest -q $(ROBYN_TESTS); \
 	fi
+
+# Our suite and Chameleon's on all six Pythons, on macOS and in Linux containers, from a clean
+# clone of REF: what `make test` can't cover. On the Mac mini; see the script for its settings.
+REF ?= HEAD
+test-matrix:
+	scripts/test_matrix.sh $(REF)
 
 # Each suite runs from its own checkout (its own rootdir and conftest), unmodified: first the
 # original packages on the compat alias, then (BUILTIN_SUITES) the same suites against

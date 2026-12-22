@@ -577,10 +577,14 @@ def test_bare_names_and_paths_compile_as_python_does() -> None:
 
 def _peak_rss(code: str) -> tuple[str, int]:
     """Runs ``code`` in a fresh interpreter: what it prints, and its peak resident memory."""
+    # Not `ru_maxrss` on Linux: a child starts with its parent's there, so it measured pytest.
     script = textwrap.dedent(code) + textwrap.dedent("""
         import resource, sys
-        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        print(peak if sys.platform == 'darwin' else peak * 1024)
+        if sys.platform == 'linux':
+            with open('/proc/self/status') as status:
+                print(next(int(line.split()[1]) * 1024 for line in status if line.startswith('VmHWM:')))
+        else:
+            print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     """)
     done = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, timeout=120, check=True)
     *out, peak = done.stdout.split()
@@ -862,10 +866,11 @@ def test_more_files_than_the_name_caches_hold_compile_once_per_file(tmp_path: Pa
 
 def test_a_deep_expression_tree_is_freed_and_collected_on_a_small_stack() -> None:
     # An expression tree as deep as the compile allows was dropped, and traversed by the
-    # collector, recursively on whatever thread did it: a 64 KiB thread died (SIGBUS).
+    # collector, recursively on whatever thread did it: a 64 KiB thread died (SIGBUS). (Some
+    # systems have no thread that small: 128 KiB is the least on Linux aarch64.)
     for mode in ('drop', 'collect'):
         result = run_python(f"""
-            import gc, threading
+            import gc, os, threading
             from chameleon_rs._native import Program
             depth = 1
             while True:
@@ -883,7 +888,7 @@ def test_a_deep_expression_tree_is_freed_and_collected_on_a_small_stack() -> Non
                 except RecursionError:
                     high = mid
             holder = [Program('<p>${{%s}}</p>' % ('string:${{' * low + 'x' + '}}' * low))]
-            threading.stack_size(64 * 1024)
+            threading.stack_size(max(64 * 1024, os.sysconf('SC_THREAD_STACK_MIN')))
             def work():
                 holder.clear() if {mode!r} == 'drop' else gc.collect()
             thread = threading.Thread(target=work)

@@ -210,3 +210,13 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
 
 - 2026-12-22: drafted.
 - 2026-12-22: Michael's answers folded in, and the work started on `feature/1.0`.
+- 2026-12-22: phase 1. Causes: Debian's MIME table; CPython 3.12/3.13's unchecked C recursion in the
+  parser, the compiler and (3.13) freeing trees; a claim about 128 KiB threads that is only true on
+  macOS (Chameleon needs 144 KiB on Linux too); and Linux's `ru_maxrss`, which a child process inherits
+  from pytest. The first two were bugs in the package, the others in the tests.
+  The matrix found one more on its first run: constants were never folded on 3.12 and 3.13.
+  Two reviews: the Rust architect crashed the first version of the stack fix three more ways (a chained
+  error holding the tree, `yields` recursing, a warnings hook that switches greenlets: the first two
+  fixed, the third documented), and a second reviewer found ways the matrix could pass without testing.
+  12 of 12 cells passed, `linux-3.15t` on a second run: its first stopped in the matrix's own setup
+  (manylinux's Pythons have no libpython for `cargo test` to link).

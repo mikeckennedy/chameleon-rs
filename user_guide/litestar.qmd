@@ -100,8 +100,10 @@ Chameleon.
 
 Litestar picks a `Template` response's media type from the template name's suffix, and
 Python's `mimetypes` doesn't know `.pt`: with `litestar.response.Template`, a `.pt` page is
-served as `text/plain`, and the browser shows its source. `chameleon_rs.litestar.Template` is
-a subclass that serves a name Litestar can't guess as `text/html`:
+served as `text/plain`, and the browser shows its source. On a system with a MIME table of its
+own it can be worse: Debian's and Ubuntu's says `.pt` is `application/vnd.snesdev-page-table`,
+which a browser downloads. `chameleon_rs.litestar.Template` is a subclass that serves template
+names (`.pt`, `.cpt`, `.zpt`), and names Litestar can't guess, as `text/html` everywhere:
 
 ```{python}
 from litestar.response import Template as LitestarTemplate
@@ -121,7 +123,7 @@ with TestClient(app) as client:
     print('stock:', client.get('/stock').headers['content-type'])
 ```
 
-Names Litestar can guess keep their type (`.html`, `.xml`, `.txt`), and a `media_type` you give,
+Other names Litestar can guess keep their type (`.html`, `.xml`, `.txt`, and `feed.xml.pt` is XML), and a `media_type` you give,
 on the `Template` or on the route (`@get(..., media_type=...)`), wins. Litestar's
 `HTMXTemplate` and other `Template` subclasses need `media_type='text/html'` for `.pt` names.
 (Registering the type globally, `mimetypes.add_type('text/html', '.pt')` at startup, also

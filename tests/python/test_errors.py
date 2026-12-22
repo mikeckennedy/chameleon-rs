@@ -449,6 +449,64 @@ def test_deep_nesting_is_a_recursion_error_not_a_crash(shape: str, stack: int) -
     assert done.stdout.strip().endswith("'RecursionError']"), done.stdout
 
 
+DEEP_SOURCES = {
+    'parentheses': '${' + '(' * 190 + '1' + ')' * 190 + '}',
+    'lists': '${' + '[' * 95 + ']' * 95 + '}',
+    'negation': '${' + '-' * 5900 + '1}',
+    'lambda': '${(' + 'lambda:' * 1000 + '1)}',
+    'conditional': '${' + '1 if 1 else ' * 5900 + '1}',
+    'code block': '<?python x = ' + '-' * 5900 + '1 ?>',
+    'code block sum': '<?python x = ' + '+'.join(['y'] * 5900) + ' ?>',
+    'fallback': '${[' + '+'.join(['x'] * 900) + ' for _ in "a"]}',
+    'constants': '${' + '+'.join(['1'] * 900) + '}',
+    # Compiled twice: the tree is refused, and then its source.
+    'refused tree': '${(z := ' + '+'.join(['y'] * 480) + ')}',
+}
+
+
+def compile_on_a_small_stack(source: str, kib: int, recursion_limit: int) -> str:
+    """'ok' or the error's name, from a process of its own: an overflow kills it."""
+    import subprocess
+    import sys
+
+    code = (
+        'import sys, threading, chameleon_rs\n'
+        'sys.setrecursionlimit(int(sys.argv[3]))\n'
+        'def run():\n'
+        '    try:\n'
+        '        chameleon_rs.PageTemplate(sys.argv[1])\n'
+        '        print("ok")\n'
+        '    except (RecursionError, MemoryError, SyntaxError, chameleon_rs.exc.TemplateError) as e:\n'
+        '        print(type(e).__name__)\n'
+        'threading.stack_size(int(sys.argv[2]) * 1024)\n'
+        'thread = threading.Thread(target=run)\n'
+        'thread.start()\n'
+        'thread.join()\n'
+    )
+    done = subprocess.run(
+        [sys.executable, '-c', code, source, str(kib), str(recursion_limit)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0 and done.stdout, (done.returncode, done.stderr[-2000:])
+    return done.stdout.strip()
+
+
+# 4,224 KiB: just over the most stack the compile asks for.
+@pytest.mark.parametrize('recursion_limit', [1000, 20_000])
+@pytest.mark.parametrize('kib', [192, 256, 512, 2048, 4224])
+@pytest.mark.parametrize('source', DEEP_SOURCES.values(), ids=DEEP_SOURCES)
+def test_deep_python_does_not_overflow_a_small_stack(source: str, kib: int, recursion_limit: int) -> None:
+    # Before 3.14, CPython's parser and compiler recurse to a fixed depth whatever stack is left:
+    # `ast.parse` of these killed the process on a small thread (Chameleon's too).
+    compile_on_a_small_stack(source, kib, recursion_limit)
+
+
+def test_a_few_parentheses_compile_on_a_small_stack() -> None:
+    assert compile_on_a_small_stack('${' + '(' * 40 + '1' + ')' * 40 + '}', 192, 1000) == 'ok'
+
+
 @pytest.mark.parametrize('shape', DEEP_SHAPES)
 def test_nesting_chameleon_compiles_compiles_here_too(shape: str) -> None:
     # Chameleon's own limit at the default recursion limit is 121-321 levels by shape.
@@ -476,7 +534,9 @@ def test_the_element_parser_api_raises_on_deep_nesting() -> None:
 
 
 def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
-    # The stack check needs only a little left: Chameleon compiles these on 128 KiB threads.
+    # The stack check needs only a little left: Chameleon compiles these on 128 KiB threads on
+    # macOS. On Linux the C library takes part of a thread's stack, and both need 144 KiB.
+    import sys
     import threading
 
     source = '<div tal:repeat="i items"><p tal:content="i" class="${i}">x</p></div>' * 20
@@ -489,7 +549,7 @@ def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
         except BaseException as e:  # noqa: BLE001 - reported below
             results.append(e)
 
-    old = threading.stack_size(128 * 1024)
+    old = threading.stack_size((128 if sys.platform == 'darwin' else 192) * 1024)
     try:
         thread = threading.Thread(target=run)
         thread.start()

@@ -212,6 +212,14 @@ VALUES: list[tuple[str, dict[str, Any]]] = [
     ('x \\\n + 1', {'x': 1}),
     ('x +\n 1', {'x': 1}),
     ('await x', {'x': 1}),
+    # Constants the compiler folds are one object when they are equal (3.12 and 3.13 have an
+    # instruction of their own for returning one).
+    ('(1, 2) is (1, 2)', {}),
+    ('(1.5 + 1.5) is (1.5 + 1.5)', {}),
+    ('(1.5 + 1.5) is 3.0', {}),
+    ('-1.5 is -1.5', {}),
+    ('("a" + "b") is "ab"', {}),
+    ('(300 + x) is 300', {'x': 0}),
     # Phase 10: method calls with constant arguments go through `PyObject_VectorcallMethod`.
     ('x.upper()', {'x': 'ab'}),
     ('x.split(",", 1)', {'x': 'a,b,c'}),

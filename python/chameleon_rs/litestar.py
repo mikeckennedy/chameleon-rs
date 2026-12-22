@@ -316,19 +316,25 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
         self.template_callables = {**self.template_callables, key: template_callable}
 
 
-def _guessed_type(template_name: str) -> Optional[str]:
-    """The media type Litestar's ``Template`` guesses from the name's suffixes, if any."""
+# What page templates are called. They say how a page is written, not what it is, and a system's MIME
+# table can know them as something else: on Debian and Ubuntu ``.pt`` is
+# ``application/vnd.snesdev-page-table``, which a browser downloads.
+TEMPLATE_SUFFIXES = frozenset({'.pt', '.cpt', '.zpt'})
+
+
+def page_type(template_name: str) -> str:
+    """The media type Litestar's ``Template`` guesses from the name's suffixes, leaving out the
+    template ones; ``text/html`` if they say nothing."""
     for suffix in PurePath(template_name).suffixes:
-        guessed = guess_type(f'name{suffix}')[0]
-        if guessed:
+        if suffix.lower() not in TEMPLATE_SUFFIXES and (guessed := guess_type(f'name{suffix}')[0]):
             return guessed
-    return None
+    return MediaType.HTML
 
 
 class Template(_LitestarTemplate):
-    """Litestar's ``Template`` response, served as ``text/html`` when Litestar cannot guess the
-    media type from the template's name (``.pt``, which Litestar serves as ``text/plain``). An
-    explicit ``media_type`` (here or on the route handler) wins, and names Litestar can guess
+    """Litestar's ``Template`` response, served as ``text/html`` when the template's name doesn't
+    say otherwise (``.pt``, which Litestar serves as ``text/plain``, or as whatever the system's
+    MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and names Litestar can guess
     (``.html``, ``.xml``, ``.txt``) keep their type."""
 
     __slots__ = ()
@@ -347,8 +353,8 @@ class Template(_LitestarTemplate):
         status_code: Optional[int] = None,
         type_encoders: Optional[TypeEncodersMap] = None,
     ) -> ASGIResponse:
-        if not (self.media_type or media_type) and self.template_name and _guessed_type(self.template_name) is None:
-            media_type = MediaType.HTML
+        if not (self.media_type or media_type) and self.template_name:
+            media_type = page_type(self.template_name)
         return super().to_asgi_response(
             app,
             request,

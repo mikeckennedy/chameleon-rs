@@ -23,7 +23,7 @@ use chameleon_core::{
 };
 
 use crate::custom::{Custom, Sub, SubKind};
-use crate::errors::unsupported_error;
+use crate::errors::{unsupported_error, with_python_stack};
 use crate::expr::{Expr, Fallback, NsCode, TextConv};
 use crate::markdown::MarkdownProfile;
 
@@ -455,6 +455,10 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
     /// `PythonExpr.translate`, then lowering. `only` is true for a whole emitted expression
     /// (where a native `render_partial` frame is possible).
     fn python(&mut self, expression: &Tok, cx: ExprContext<'_>, only: bool) -> CompileResult<Expr> {
+        with_python_stack(self.py, expression.text.len(), || self.python_expr(expression, cx, only))
+    }
+
+    fn python_expr(&mut self, expression: &Tok, cx: ExprContext<'_>, only: bool) -> CompileResult<Expr> {
         // `expression.strip()` is the token a syntax error reports.
         let stripped = strip_tok(expression);
         let string = continuation_to_spaces(&stripped.text);
@@ -831,7 +835,8 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     /// A code block's error token is its whole source, unstripped (`TokenRef(node.source)`).
     fn compile_code(&mut self, source: &Tok) -> Result<ExprId, ExprCompileError<PyErr>> {
         self.generator = false;
-        let expr = self.code_block(source).map_err(ExprCompileError::Other)?;
+        let expr =
+            with_python_stack(self.py, source.text.len(), || self.code_block(source).map_err(ExprCompileError::Other))?;
         let token = self.token_id(source);
         self.register(expr, token)
     }

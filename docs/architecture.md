@@ -607,6 +607,17 @@ reference (the differential tests and the fuzzer compare whole outputs and messa
   default limit and with a raised one; `MAX_FRAMES` (100,000) remains a memory guard. The
   message is CPython's (`maximum recursion depth exceeded`); for this, `PageTemplate.__call__`
   is a method of its own again (Chameleon's adds a frame).
+- **CPython 3.12 and 3.13 compile on a stack of their own when the thread's is small**
+  (`errors::with_python_stack`, `stack::elsewhere`). Their parser and compiler recurse in C to a
+  fixed depth (about 2 MiB at most) without looking at the stack, and 3.13 frees nested objects
+  the same way. So the whole step runs there: parse, rewrite, `compile` and dropping the tree
+  (moving only the parse still crashed 3.13, in the drop). The lowering inside it keeps the
+  depth the thread's own stack allows, because the result is evaluated and dropped on that
+  one. 3.14 checks the bounds of the thread's own stack, so its code must never be moved.
+  Known limits: a greenlet switch inside the step would crash the process, and `ast.parse` can
+  call the user's `warnings.showwarning` (for `'\d'`), so a hook that switches is not safe there
+  (3.12 and 3.13, a long expression, little stack left). A custom expression type's own parsing
+  gets no larger stack: it is user code, which may switch.
 - **i18n settings are render-function locals** (`__i18n_domain`, `__i18n_context`,
   `target_language`): `i18n:domain`/`context`/`target` back them up and restore them as unwind
   entries (an error caught by `on-error` keeps the inner values, there being no `finally`),
@@ -1600,8 +1611,10 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
 - **Media type.** Litestar's `Template.to_asgi_response` guesses from the name's suffixes with
   `mimetypes` and falls back to `text/plain`; `.pt` is unknown. The engine cannot fix that (the
   response chooses), so `chameleon_rs.litestar.Template` subclasses the response and passes
-  `media_type=text/html` to `super().to_asgi_response` only when neither the response nor the
-  route gave one and no suffix guesses. Rejected: `mimetypes.add_type` at import (a global side
+  a `media_type` to `super().to_asgi_response` only when neither the response nor the route gave
+  one: what `page_type` guesses, else `text/html`. *(1.0:)* It guesses as Litestar does but skips
+  the template suffixes (`.pt`, `.cpt`, `.zpt`), because Debian's MIME table calls `.pt`
+  `application/vnd.snesdev-page-table`. Rejected: `mimetypes.add_type` at import (a global side
   effect on every library; documented as an opt-in alternative) and setting `media_type` in
   `__init__` (it would override a route-level `media_type`).
 - **Sync only, natively.** Litestar's template protocol and `Template` response are synchronous

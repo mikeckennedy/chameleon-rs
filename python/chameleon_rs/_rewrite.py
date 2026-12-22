@@ -15,6 +15,7 @@ import dis
 import sys
 import sysconfig
 import textwrap
+import types
 import warnings
 from collections.abc import Callable, Generator, Iterable, Iterator
 from typing import Any, Optional, cast
@@ -893,7 +894,9 @@ def fold(cache: dict[Any, Any], node: ast.expr) -> tuple[bool, Any]:
         warnings.simplefilter('ignore')
         code = compile(ast.Expression(body=node), '<fold>', 'eval')
     ops = [i for i in dis.get_instructions(code) if i.opname not in _NO_OPS]
-    if len(ops) == 2 and ops[0].opname in ('LOAD_CONST', 'LOAD_SMALL_INT') and ops[1].opname == 'RETURN_VALUE':
+    names = [op.opname for op in ops]
+    # 3.12 and 3.13 have one instruction for it.
+    if names in (['LOAD_CONST', 'RETURN_VALUE'], ['LOAD_SMALL_INT', 'RETURN_VALUE'], ['RETURN_CONST']):
         return True, constant(cache, ops[0].argval)
     return False, None
 
@@ -923,6 +926,17 @@ def aliases_for(default_is_marker: bool | str, attrs: Optional[dict[str, str]]) 
     return aliases
 
 
+def code_of(tree: ast.Module | ast.Expression, filename: str, mode: str) -> types.CodeType:
+    """``tree`` compiled, or its source where the compiler refuses the tree itself (a constant of
+    ours that ``ast.parse`` never makes, or a target it only accepts from the parser)."""
+    # The second attempt is outside the handler: an error in it would keep the first one as its
+    # context, whose frames hold the tree, and a deep tree must not outlive this call (see
+    # `with_python_stack` in errors.rs).
+    with contextlib.suppress(TypeError, ValueError):
+        return compile(tree, filename, mode)
+    return compile(ast.unparse(tree), filename, mode)
+
+
 def function(
     name: str,
     params: Iterable[str],
@@ -950,10 +964,7 @@ def function(
     definition = ast.FunctionDef(name=name, args=arguments, body=bindings + body, decorator_list=[], type_params=[])
     module = ast.Module(body=[definition], type_ignores=[])
     ast.fix_missing_locations(module)
-    try:
-        code = compile(module, '<template expression>', 'exec')
-    except (TypeError, ValueError):
-        code = compile(ast.unparse(module), '<template expression>', 'exec')
+    code = code_of(module, '<template expression>', 'exec')
     # Like the namespace Chameleon execs its generated module in: `__builtins__` is the dict.
     namespace: dict[str, Any] = {'__builtins__': builtins.__dict__, **MODULE_GLOBALS, **env}
     exec(code, namespace)  # noqa: S102 - code built from the template's own expressions
@@ -992,10 +1003,7 @@ def compile_expression(
     body = rewriter.visit(tree.body)
     if rewriter.uses_locals:
         expression = ast.fix_missing_locations(ast.Expression(body=body))
-        try:
-            code = compile(expression, '<template expression>', 'eval')
-        except (TypeError, ValueError):
-            code = compile(ast.unparse(expression), '<template expression>', 'eval')
+        code = code_of(expression, '<template expression>', 'eval')
         return code, sorted(rewriter.reads), sorted(rewriter.writes), True, True
     func = function(
         '__rs_expression',
@@ -1012,13 +1020,19 @@ def yields(node: ast.AST) -> bool:
     from``) outside nested functions, lambdas and classes (in a comprehension, only the first
     iterable is evaluated by the enclosing function). Chameleon inlines expressions and code
     blocks into a render function, which then renders nothing at all."""
-    if isinstance(node, (ast.Yield, ast.YieldFrom)):
-        return True
-    if isinstance(node, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        return False
-    if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-        return yields(node.generators[0].iter)
-    return any(yields(child) for child in ast.iter_child_nodes(node))
+    # A loop, not recursion: a tree can be nested thousands deep.
+    pending = [node]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.Yield, ast.YieldFrom)):
+            return True
+        if isinstance(node, (ast.Lambda, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(node, (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
+            pending.append(node.generators[0].iter)
+        else:
+            pending.extend(ast.iter_child_nodes(node))
+    return False
 
 
 def compile_code(
@@ -1051,10 +1065,7 @@ def compile_code(
     body = rewriter.statements(tree.body)
     bound_names.update(_bindings(body)[0])
     module = ast.fix_missing_locations(ast.Module(body=body, type_ignores=[]))
-    try:
-        return compile(module, '<template code>', 'exec')
-    except (TypeError, ValueError):
-        return compile(ast.unparse(module), '<template code>', 'exec')
+    return code_of(module, '<template code>', 'exec')
 
 
 def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str], set[str]]:

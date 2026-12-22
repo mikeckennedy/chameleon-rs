@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import inspect
+import mimetypes
 import os
 import sys
 import threading
@@ -19,7 +20,7 @@ import time
 import types
 from collections.abc import Callable, Coroutine
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, assert_type
+from typing import TYPE_CHECKING, Any, Optional, assert_type
 
 import pytest
 
@@ -521,7 +522,16 @@ def test_partials_render_inside_engine_templates(folder: Path) -> None:
 # --- The media type: Template serves .pt as text/html ---------------------------------------
 
 
-def test_template_media_type(folder: Path) -> None:
+@pytest.mark.parametrize('system_type', [None, 'application/vnd.snesdev-page-table'])
+def test_template_media_type(folder: Path, monkeypatch: pytest.MonkeyPatch, system_type: Optional[str]) -> None:
+    # Debian's and Ubuntu's MIME table knows `.pt` as a Super Nintendo file, which a browser
+    # downloads: a page is HTML whatever the system says.
+    mimetypes.init()
+    if system_type:
+        monkeypatch.setitem(mimetypes.types_map, '.pt', system_type)
+    else:
+        monkeypatch.delitem(mimetypes.types_map, '.pt', raising=False)
+
     @get('/ours')
     async def ours_pt() -> ours.Template:
         return ours.Template('home/index.pt', context={'a': 1})
@@ -558,15 +568,25 @@ def test_template_media_type(folder: Path) -> None:
         types_ = {url: client.get(url).headers['content-type'] for url in ('/ours', '/stock', '/text', '/xml')}
         types_ |= {url: client.get(url).headers['content-type'] for url in ('/explicit', '/route', '/string')}
         assert client.get('/ours').text == '<h1>Hello 1 -!</h1>'
+    xml_type = mimetypes.guess_type('feed.xml')[0] or ''  # `text/xml` where the system has no table
     assert types_ == {
         '/ours': 'text/html; charset=utf-8',
-        '/stock': 'text/plain; charset=utf-8',  # Litestar's guess: the reason for ours.Template
+        '/stock': system_type or 'text/plain; charset=utf-8',  # Litestar's guess: the reason for ours.Template
         '/text': 'text/plain; charset=utf-8',
-        '/xml': 'application/xml',
+        '/xml': xml_type if xml_type.startswith('application/') else f'{xml_type}; charset=utf-8',
         '/explicit': 'text/plain; charset=utf-8',
         '/route': 'application/xhtml+xml',
         '/string': 'text/html; charset=utf-8',
     }
+
+
+def test_the_media_type_of_a_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    mimetypes.init()
+    monkeypatch.setitem(mimetypes.types_map, '.pt', 'application/vnd.snesdev-page-table')
+    xml = mimetypes.guess_type('feed.xml')[0]
+    names = ('a.pt', 'a/b.PT', 'a.cpt', 'a.zpt', 'a', 'a.v2.pt', 'a.html', 'a.txt', 'feed.xml.pt', 'a.pt.xml')
+    html = 'text/html'
+    assert [ours.page_type(name) for name in names] == [html] * 7 + ['text/plain', xml, xml]
 
 
 # --- The decorator API -----------------------------------------------------------------------

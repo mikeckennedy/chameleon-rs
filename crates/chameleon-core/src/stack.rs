@@ -20,9 +20,21 @@ pub const BUDGET: usize = 1024 * 1024;
 /// Stack a guarded step needs left: room for the frames until the next guarded step.
 pub const RESERVE: usize = 32 * 1024;
 
+/// The guarded recursion running on a thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Recursion {
+    /// The stack address at the outermost guarded call.
+    base: usize,
+    /// How many guarded calls are active; `0`: none.
+    depth: usize,
+    /// Stack it may use below `base`: [`BUDGET`], or what [`elsewhere`] left of it.
+    budget: usize,
+}
+
+const IDLE: Recursion = Recursion { base: 0, depth: 0, budget: BUDGET };
+
 thread_local! {
-    /// The stack address at the outermost guarded call (`0`: none active), and the depth.
-    static BASE: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    static RECURSION: Cell<Recursion> = const { Cell::new(IDLE) };
 }
 
 /// The recursion went past [`BUDGET`], or left less than [`RESERVE`] of the stack.
@@ -43,19 +55,19 @@ pub fn enter() -> Result<Guard, TooDeep> {
         return Err(TooDeep);
     }
     let here = address();
-    BASE.with(|cell| {
-        let (base, depth) = cell.get();
-        if depth == 0 {
-            cell.set((here, 1));
+    RECURSION.with(|cell| {
+        let current = cell.get();
+        if current.depth == 0 {
+            cell.set(Recursion { base: here, depth: 1, budget: BUDGET });
             return Ok(Guard(()));
         }
         // The stack grows down (x86_64, aarch64). A base deeper than this frame (a lower
         // address), left by a compile suspended on another greenlet of this thread, counts as
         // nothing used, never a false error: the remaining-stack check above still holds.
-        if base.saturating_sub(here) > BUDGET {
+        if current.base.saturating_sub(here) > current.budget {
             return Err(TooDeep);
         }
-        cell.set((base, depth + 1));
+        cell.set(Recursion { depth: current.depth + 1, ..current });
         Ok(Guard(()))
     })
 }
@@ -75,11 +87,47 @@ pub fn room() -> Result<(), TooDeep> {
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        BASE.with(|cell| {
-            let (base, depth) = cell.get();
-            cell.set(if depth <= 1 { (0, 0) } else { (base, depth - 1) });
+        RECURSION.with(|cell| {
+            let current = cell.get();
+            cell.set(if current.depth <= 1 { IDLE } else { Recursion { depth: current.depth - 1, ..current } });
         });
     }
+}
+
+/// The stack [`elsewhere`] runs on (on Unix, pages are only committed when touched).
+const OTHER_STACK: usize = 8 * BUDGET;
+
+/// Whether less than `need` bytes of this thread's stack are left (or the platform doesn't tell).
+#[must_use]
+pub fn lacks(need: usize) -> bool {
+    stacker::remaining_stack().is_none_or(|left| left < need)
+}
+
+/// Runs `f` on a large stack of its own, for code that recurses with no check of the stack:
+/// CPython's parser and compiler before 3.14. The guarded recursion inside `f` may go only as
+/// deep as it could have here, because its result is walked, evaluated and dropped here.
+///
+/// `f` must not switch greenlets: greenlet saves and restores the thread's own stack only. What
+/// `f` runs of the user's (a warnings hook, a finalizer) could, so use this only where the
+/// stack is short.
+pub fn elsewhere<T>(f: impl FnOnce() -> T) -> T {
+    /// Puts the thread's recursion back, on a panic too.
+    struct Restore(Recursion);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            RECURSION.set(self.0);
+        }
+    }
+
+    let outer = RECURSION.get();
+    let used = if outer.depth == 0 { 0 } else { outer.base.saturating_sub(address()) };
+    let left = stacker::remaining_stack().map_or(BUDGET, |left| left.saturating_sub(RESERVE));
+    let budget = outer.budget.saturating_sub(used).min(left);
+    let _restore = Restore(outer);
+    stacker::grow(OTHER_STACK, || {
+        RECURSION.set(Recursion { base: address(), depth: 1, budget });
+        f()
+    })
 }
 
 /// Stack a render needs left when it starts (see [`render_room`]): its own frames (the VM, a
@@ -157,7 +205,7 @@ mod tests {
     #[test]
     fn shallow_recursion_passes_and_resets() {
         assert_eq!(recurse(100), Ok(100));
-        assert_eq!(BASE.with(Cell::get), (0, 0));
+        assert_eq!(RECURSION.get(), IDLE);
     }
 
     #[test]
@@ -165,17 +213,44 @@ mod tests {
         // Less stack than the budget: the stack left is what stops it.
         let deep = std::thread::Builder::new()
             .stack_size(192 * 1024)
-            .spawn(|| (recurse(1_000_000), BASE.with(Cell::get)))
+            .spawn(|| (recurse(1_000_000), RECURSION.get()))
             .expect("spawn");
-        assert_eq!(deep.join().expect("join"), (Err(TooDeep), (0, 0)));
+        assert_eq!(deep.join().expect("join"), (Err(TooDeep), IDLE));
     }
 
     #[test]
     fn deep_recursion_is_too_deep_and_resets() {
         let deep = std::thread::Builder::new()
             .stack_size(4 * BUDGET)
-            .spawn(|| (recurse(1_000_000), BASE.with(Cell::get)))
+            .spawn(|| (recurse(1_000_000), RECURSION.get()))
             .expect("spawn");
-        assert_eq!(deep.join().expect("join"), (Err(TooDeep), (0, 0)));
+        assert_eq!(deep.join().expect("join"), (Err(TooDeep), IDLE));
+    }
+
+    #[test]
+    fn elsewhere_has_room_but_allows_no_deeper_recursion() {
+        let depth = |n: usize| (0..n).rev().step_by(8).find(|&n| recurse(n).is_ok()).unwrap_or(0);
+        let run = std::thread::Builder::new()
+            .stack_size(256 * 1024)
+            .spawn(move || {
+                let _outer = enter();
+                let before = RECURSION.get();
+                let here = depth(2000);
+                let (there, left) = elsewhere(|| (depth(2000), stacker::remaining_stack()));
+                (here, there, left, before == RECURSION.get())
+            })
+            .expect("spawn");
+        let (here, there, left, restored) = run.join().expect("join");
+        assert!(left.is_none_or(|left| left > 4 * BUDGET), "{left:?}");
+        assert!(here > 0 && here.abs_diff(there) <= here / 10 + 8, "{here} {there}");
+        assert!(restored);
+    }
+
+    #[test]
+    fn elsewhere_restores_the_recursion_after_a_panic() {
+        let _outer = enter();
+        let before = RECURSION.get();
+        assert!(std::panic::catch_unwind(|| elsewhere(|| panic!("expected"))).is_err());
+        assert_eq!(RECURSION.get(), before);
     }
 }
