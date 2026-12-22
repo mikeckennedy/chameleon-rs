@@ -15,7 +15,7 @@ publish = false
 chameleon-core = { path = "crates/chameleon-core" }
 thiserror = "2"
 memchr = "2"
-fancy-regex = "0.19"
+fancy-regex = "0.22"
 regex = "1"
 pyo3 = "0.30"
 # The `markdown:` expression (Phase 11b). No syntect, no clap: highlighting is client-side.

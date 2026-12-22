@@ -2,4 +2,4 @@
 # --require-hashes into a tools venv. Keep it in step with pyproject.toml's build-system.
 # Regenerate:
 #   uv pip compile --universal --python-version 3.12 --generate-hashes scripts/release-requirements.in -o scripts/release-requirements.txt
-maturin==1.15.0
+maturin==1.17.0

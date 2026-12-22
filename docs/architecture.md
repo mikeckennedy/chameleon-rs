@@ -204,7 +204,7 @@ and the places where the port pins down or changes a Phase 2 detail.
   `tokenizer` (a Chameleon option) whose tokens are not slices of the body needs a different
   entry point; a template containing lone surrogates cannot become a Rust `str` at all
   (Chameleon accepts it), which Phase 7 must decide.
-- **`cargo-fuzz` skipped:** it needs a nightly toolchain and the project pins stable 1.99;
+- **`cargo-fuzz` skipped:** it needs a nightly toolchain and the project pins stable;
   proptest covers the no-panic and coverage invariants, Hypothesis the differential ones.
 
 ## Phase 4 amendments (2026-10-20)
@@ -2077,7 +2077,7 @@ exactly. See the Phase 9 amendments.)*
 
 ## D12. Toolchain and conventions
 
-- Rust 1.99.0 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
+- Rust 1.100.1 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
   checked in CI. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
   cargo, clippy, rust-analyzer and maturin link the same libpython.
 - PyO3 0.30 without the deprecated `extension-module` feature (maturin 1.15 sets
