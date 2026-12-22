@@ -112,7 +112,7 @@ chameleon-rs keeps the cost of a render in proportion to its input:
 - The Markdown cache has a limit in entries and in bytes.
 - A template nested too deeply to compile raises `RecursionError` instead of crashing the
   process.
-- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character, about 25 MB at the default limit. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.qmd#profile-options).
+- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character: usually up to 25 MB at the default limit, and up to about 130 MB for text made to be expensive. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.qmd#profile-options).
 - Compiling, rendering and freeing a template are safe on threads with small stacks. (On Python 3.12 and 3.13, CPython's own parser can overflow a small stack, so there a long expression is compiled on a larger stack of its own. A custom expression type that parses Python itself doesn't get one: use it on threads with the default stack size there.)
 
 A large input still costs time in proportion to its size, so limit the size of what users

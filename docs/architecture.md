@@ -1255,7 +1255,7 @@ changes while it isn't configured.
 
 - **Where the code lives.** `chameleon-core/src/markdown.rs`, behind the `markdown` cargo
   feature (on in `chameleon-py`, so in the wheel): `Settings` (the options) and `Profile`
-  (settings plus the comrak `Options` built from them, once). comrak 0.57, default features
+  (settings plus the comrak `Options` built from them, once). comrak 1.4, default features
   off (no syntect, no clap). `chameleon-py/src/markdown.rs`: the frozen pyclass
   `MarkdownProfile` (name, id, `Profile`), the conversion a render runs, and the cache.
 - **Compiled in, not looked up.** `configure(markdown=...)` validates the settings and builds
@@ -1288,14 +1288,23 @@ changes while it isn't configured.
   example, four option combinations. `heading_ids` sets `header_id_prefix` and `header_id_prefix_in_href` (the anchor
   link points at the prefixed id).
 - **A table cell budget.** comrak gives every row of a table as many cells as its header, and
-  its own limit (`MAX_AUTOCOMPLETED_CELLS`, 500,000) is per table: four sparse 700-column
-  tables in 22 KB made two million cells, about 500 MB (a 2026-10-23 review). Before parsing,
+  its own limit (500,000) was per table: four sparse 700-column tables in 22 KB made two million
+  cells, about 500 MB (a 2026-10-23 review). Since comrak 1.2 the limit is for the whole text, still
+  over 100 MB. Before parsing,
   `table_cells` bounds the cells comrak could create, per run of lines between blank ones
   (a table ends at a blank line): the most `-` runs at the end of any line there (a
   delimiter row has one per cell, after whatever container markers start its line) times
-  the run's lines. Past 100,000 cells, or one per byte of text if that is more, the text
-  converts with tables off. Proptests check the bound is never below comrak's count. A limit
+  the run's lines. Past 20 cells per character of text (at least 5,000, at most
+  100,000, or one per character if that is more) the text converts with tables off. The first
+  version allowed 100,000 cells or one per byte: 2,500 characters could still make 2.5 million of
+  HTML, and emoji raised the limit fourfold (the 1.0 security review). Proptests check the bound is never below comrak's count. A limit
   on the output would come too late: the cells are allocated while parsing.
+- **comrak 1.4 (1.0).** Up from 0.57 because 1.2 and 1.3 fixed quadratic input in the extensions
+  we turn on (autolinks separated by `<`: 110 ms for 100 KB, now 3 ms), and comrak's own cell
+  rendering is linear now, so ours (`table_cell`) is gone. 63,000 texts (the spec, its test
+  inputs, documents, random fragments) were converted with both: 8,900 differ, all edge cases;
+  the changelog lists the kinds we found. That comparison had no CRLF text; a review found that
+  difference (code blocks keep `\n` only) and a few rarer ones.
 - **The cache.** A process-wide map behind a `std::sync::Mutex` (locked with
   `lock_py_attached`, recovered if poisoned: no update stops halfway), key (profile id,
   `FxHash` of the UTF-8), entry (text, `Markup`, size, last use). A hit compares the text, so a

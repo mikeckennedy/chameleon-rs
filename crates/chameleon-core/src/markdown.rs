@@ -3,11 +3,11 @@
 //! it; [`Profile::to_html`] converts one value at render time and reads nothing else.
 
 use std::cell::Cell;
-use std::fmt::{self, Write as _};
+use std::fmt;
 use std::rc::Rc;
 
-use comrak::html::{ChildRendering, Context, format_document_with_formatter, format_node_default, render_sourcepos};
-use comrak::nodes::{AstNode, NodeValue, TableAlignment};
+use comrak::html::{ChildRendering, Context, format_document_with_formatter, format_node_default};
+use comrak::nodes::{AstNode, NodeValue};
 use comrak::options::Plugins;
 use comrak::{Arena, Options, parse_document};
 
@@ -110,7 +110,7 @@ impl Element {
             NodeValue::Table(_) => Self::Table,
             NodeValue::Link(_) => Self::A,
             NodeValue::Image(_) => Self::Img,
-            NodeValue::ThematicBreak => Self::Hr,
+            NodeValue::ThematicBreak(_) => Self::Hr,
             _ => return None,
         })
     }
@@ -174,11 +174,16 @@ pub struct Profile {
     class_attrs: Vec<(Element, String)>,
 }
 
-/// The table cells one conversion may create: this many, or one per byte of text if that is
-/// more. comrak gives every row of a table as many cells as its header, so a short text can
-/// ask for millions (four sparse 700-column tables in 22 KB take about 500 MB); its own limit
-/// is per table.
-const TABLE_CELLS_MIN: usize = 100_000;
+/// The table cells one conversion may create: 20 per character of text, from 5,000 up to
+/// 100,000, or one per character if that is more (a table with all its cells written has at most
+/// that many). comrak gives every row of a table as many cells as its header, so a short text can
+/// ask for many: four sparse 700-column tables in 22 KB stop only at its own limit of 500,000,
+/// over 100 MB, and 2,500 characters could ask for 100,000. Characters, not bytes: `max_length`
+/// counts them, and padding with emoji would raise a limit in bytes fourfold.
+fn cell_budget(text: &str) -> usize {
+    let length = text.chars().count();
+    (20 * length).clamp(5_000, 100_000).max(length)
+}
 
 /// At least the number of table cells comrak would create for `text`: per run of lines between
 /// blank ones (a table ends at a blank line), the widest delimiter row there times the run's
@@ -252,13 +257,13 @@ impl Profile {
         &self.settings
     }
 
-    /// The HTML for `text`. Text whose tables would take more than [`TABLE_CELLS_MIN`] cells
-    /// (or one per byte) converts with tables off: their rows show as paragraph text, as rows
-    /// past comrak's own per-table limit do.
+    /// The HTML for `text`. Text whose tables would take more cells than its
+    /// [`cell_budget`] converts with tables off: their rows show as paragraph text, as rows
+    /// past comrak's own limit do.
     #[must_use]
     pub fn to_html(&self, text: &str) -> String {
         let options = match &self.no_tables {
-            Some(no_tables) if table_cells(text) > TABLE_CELLS_MIN.max(text.len()) => no_tables,
+            Some(no_tables) if table_cells(text) > cell_budget(text) => no_tables,
             _ => &self.options,
         };
         let arena = Arena::new();
@@ -266,7 +271,7 @@ impl Profile {
         let pending = Rc::new(Cell::new(None));
         let mut out =
             ClassWriter { out: String::with_capacity(text.len() + text.len() / 4 + 16), pending: Rc::clone(&pending) };
-        let state = State { profile: self, pending, column: 0 };
+        let state = State { profile: self, pending };
         let plugins = Plugins::default();
         // Writing to a `String` cannot fail, and the formatter only fails when the writer does.
         let _ = format_document_with_formatter(root, options, &mut out, &plugins, formatter, state);
@@ -279,8 +284,6 @@ struct State<'p> {
     profile: &'p Profile,
     /// The class attribute for the opening tag being written (shared with [`ClassWriter`]).
     pending: Rc<Cell<Option<Pending<'p>>>>,
-    /// The next table cell's column in the row being written ([`table_cell`]).
-    column: usize,
 }
 
 /// A class attribute waiting for its element's opening tag.
@@ -294,9 +297,9 @@ struct Pending<'p> {
     attr: &'p str,
 }
 
-/// comrak's default rendering, with four changes: `images: false` writes an image's alt text
-/// instead, `inline` drops a lone paragraph's tags, `classes` adds a class attribute to
-/// the opening tag of the elements it names, and table cells render in [`table_cell`].
+/// comrak's default rendering, with three changes: `images: false` writes an image's alt text
+/// instead, `inline` drops a lone paragraph's tags, and `classes` adds a class attribute to
+/// the opening tag of the elements it names.
 ///
 /// A class is armed when its node starts and only ever lands in that node's own opening tag:
 /// the writer checks the tag ([`ClassWriter`]), and whatever is left unused is dropped when
@@ -317,11 +320,6 @@ fn formatter<'a>(
     if profile.settings.inline && matches!(value, NodeValue::Paragraph) && is_lone_paragraph(node) {
         return Ok(ChildRendering::HTML);
     }
-    match value {
-        NodeValue::TableRow(_) if entering => context.user.column = 0,
-        NodeValue::TableCell => return table_cell(context, node, entering),
-        _ => {}
-    }
     if profile.class_attrs.is_empty() {
         return format_node_default(context, node, entering);
     }
@@ -337,39 +335,6 @@ fn formatter<'a>(
         context.user.pending.set(None);
     }
     rendering
-}
-
-/// A table cell, written as comrak's `render_table_cell` writes it. comrak finds the cell's
-/// column by walking the row from its first cell, for every cell: quadratic in the columns,
-/// so a 64 KB table of 16,000 columns took 10 s (a denial of service a security review found).
-/// Here the column is counted as the row's cells render, in order.
-fn table_cell<'a>(
-    context: &mut Context<'_, '_, State<'_>>,
-    node: &'a AstNode<'a>,
-    entering: bool,
-) -> Result<ChildRendering, fmt::Error> {
-    let row = node.parent();
-    let header = row.is_some_and(|row| matches!(row.data().value, NodeValue::TableRow(true)));
-    if !entering {
-        context.write_str(if header { "</th>" } else { "</td>" })?;
-        return Ok(ChildRendering::HTML);
-    }
-    let column = context.user.column;
-    context.user.column += 1;
-    let alignment = row.and_then(comrak::arena_tree::Node::parent).and_then(|table| match &table.data().value {
-        NodeValue::Table(table) => table.alignments.get(column).copied(),
-        _ => None,
-    });
-    context.cr()?;
-    context.write_str(if header { "<th" } else { "<td" })?;
-    render_sourcepos(context, node)?;
-    context.write_str(match alignment {
-        Some(TableAlignment::Left) => " align=\"left\">",
-        Some(TableAlignment::Right) => " align=\"right\">",
-        Some(TableAlignment::Center) => " align=\"center\">",
-        Some(TableAlignment::None) | None => ">",
-    })?;
-    Ok(ChildRendering::HTML)
 }
 
 /// The document's only child is this paragraph.
@@ -503,33 +468,8 @@ mod tests {
     }
 
     #[test]
-    fn table_cells_render_as_comrak_does() {
-        let tables = [
-            "| a | b |\n|---|---|\n| 1 | 2 |",
-            "| l | c | r | n |\n|:--|:-:|--:|---|\n| 1 | 2 | 3 | 4 |\n| *x* | `y` | <b> | z |",
-            "| a | b | c |\n|:-:|---|--:|\n| short |\n| 1 | 2 | 3 | 4 | 5 |",
-            "| h |\n|---|",
-            "> | q | t |\n> |---|:-:|\n> | 1 | 2 |\n\n- | in | list |\n  |----|-----:|\n  | 1 | 2 |",
-        ];
-        for settings in
-            [Settings::default(), Settings { classes: vec![(Element::Table, "t".into())], ..Settings::default() }]
-        {
-            let profile = Profile::new(settings);
-            for table in tables {
-                let expected = comrak::markdown_to_html(table, &profile.options);
-                let expected = if profile.class_attrs.is_empty() {
-                    expected
-                } else {
-                    expected.replace("<table>", "<table class=\"t\">")
-                };
-                assert_eq!(profile.to_html(table), expected, "{table}");
-            }
-        }
-    }
-
-    #[test]
     fn wide_tables_render_in_linear_time() {
-        // A security review's DoS: 16,000 columns took 10 s in comrak's own cell rendering.
+        // A security review's DoS: 16,000 columns took 10 s in comrak 0.57's cell rendering.
         let columns = 40_000;
         // Full rows: one-cell rows would make comrak fill in 320,000 cells, which `table_cells`
         // refuses for this length of text.
@@ -545,6 +485,32 @@ mod tests {
         assert!(start.elapsed() < std::time::Duration::from_secs(10), "{:?}", start.elapsed());
     }
 
+    #[test]
+    fn slow_input_converts_in_linear_time() {
+        // Shapes that were quadratic in some comrak release, for the extensions we turn on, and two
+        // like them. 260,000 characters of the second took 0.8 s in comrak 0.57 (optimized).
+        let n = 260_000;
+        let nested_lists: Vec<_> = (0..20).map(|i| format!("{}{}a\n", " ".repeat(200 * i), "- ".repeat(100))).collect();
+        let shapes = [
+            "*www.".repeat(n / 5),
+            "http://a.com<".repeat(n / 13),
+            "http://a_".repeat(n / 9),
+            "*www.a.b_*/".repeat(n / 11),
+            "a&#64;b.c ".repeat(4 * n / 10),
+            "~a ~~b ".repeat(n / 7),
+            format!("a|b\n-|-\n{}|x\n", "*e*\\|".repeat(n / 5)),
+            format!("{}a|b\n-|-\n", "x\\|y\n".repeat(n / 5)),
+            "*x ".repeat(n / 6) + &".**".repeat(n / 6),
+            nested_lists.concat() + &"\n".repeat(120_000),
+        ];
+        for text in shapes {
+            let start = std::time::Instant::now();
+            assert!(html(Settings::default(), &text).starts_with('<'));
+            let shape: String = text.chars().take(20).collect();
+            assert!(start.elapsed() < std::time::Duration::from_secs(5), "{shape:?}: {:?}", start.elapsed());
+        }
+    }
+
     /// The cells comrak creates for `text`.
     fn comrak_cells(text: &str, options: &Options<'_>) -> usize {
         let arena = Arena::new();
@@ -555,15 +521,23 @@ mod tests {
     #[test]
     fn sparse_tables_past_the_budget_convert_without_tables() {
         // A security review's memory DoS: four sparse tables of 700 columns and 700 one-cell rows,
-        // 22 KB of text, made comrak create two million cells (about 500 MB). Each table is
-        // under comrak's own per-table limit.
+        // 22 KB of text, made comrak 0.57 create two million cells (about 500 MB). comrak's limit is
+        // for the whole text since 1.2, but still five times ours.
         let one = format!("|{}\n|{}\n{}", "a|".repeat(700), "-|".repeat(700), "|x|\n".repeat(700));
         let text = [one.as_str(); 4].join("\n\n");
         let profile = Profile::new(Settings::default());
-        assert!(comrak_cells(&text, &profile.options) > 1_900_000);
-        assert!(table_cells(&text) > TABLE_CELLS_MIN.max(text.len()));
+        assert!(comrak_cells(&text, &profile.options) > 400_000);
+        assert!(table_cells(&text) > cell_budget(&text));
         let out = profile.to_html(&text);
         assert!(!out.contains("<table") && out.len() < 4 * text.len(), "{}", out.len());
+        // A short text gets fewer cells (this one made 2.5 million characters of HTML), and emoji
+        // count as one character each.
+        let short = format!("{}a\n{}:-:\n{}", "a|".repeat(315), ":-:|".repeat(315), "x\n".repeat(314));
+        let emoji =
+            format!("{}\n\n{}a\n{}-\n{}", "😀".repeat(95_000), "a|".repeat(619), "-|".repeat(619), "x\n".repeat(612));
+        for text in [short, emoji] {
+            assert!(!profile.to_html(&text).contains("<table"));
+        }
         // One such table is within the budget, and still a table.
         let small = format!("|{}\n|{}\n{}", "a|".repeat(100), "-|".repeat(100), "|x|\n".repeat(100));
         assert!(profile.to_html(&small).contains("<table>"));

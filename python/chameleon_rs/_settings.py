@@ -153,7 +153,7 @@ _MARKDOWN_OPTIONS = frozenset({'raw_html', 'images', 'inline', 'heading_ids', 'c
 # A profile's default `max_length`, in characters: above a comment or a long page of
 # documentation. Converting costs a few hundred bytes a character (`'>' * 1_000_000` peaks near
 # 250 MB), so a million let a handful of posted texts at once cost gigabytes; 100,000 costs
-# about 25 MB. Trusted long text sets a larger limit, or None.
+# about 25 MB (130 MB at worst: thousands of references to one footnote). Trusted long text sets a larger limit, or None.
 MARKDOWN_MAX_LENGTH = 100_000
 _EXTENSIONS = ('table', 'strikethrough', 'tasklist', 'autolink', 'footnotes')
 

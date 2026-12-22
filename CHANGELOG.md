@@ -12,8 +12,26 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 - **A value in an unquoted attribute can no longer add attributes to the tag.** With `<a href=${url}>`, a `url` of `x onmouseover=alert(1)` was written as it is, as in Chameleon, so it added an event handler. Values with any of `& < > " '` were garbled instead: `a&b` came out as `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. Such a value is now written in double quotes and escaped for them: `<a href="a&amp;b">`.
 
+- **Some Markdown made the converter very slow.** The time grew with the square of the length for text such as `http://a.b<` repeated, about 110 ms at the default limit of 100,000 characters and now 3 ms. The converter (comrak) moves from 0.57 to 1.4, which fixes several such cases.
+
+- **A short Markdown text could make a very large table.** A table's rows all get as many cells as its header, and the limit on cells was the same 100,000 for any length, so 2,500 characters could make 2.5 million characters of HTML and take 33 MB. It also grew with the text's bytes, not characters, so text padded with emoji could take 180 MB. The limit is now 20 cells per character (at least 5,000, at most 100,000 or one per character); above it the text converts with tables off, as before.
+
 ### Changed
 
+- **Markdown output changes in edge cases**, with the newer converter:
+  - Text with Windows line endings, which browsers send from a `<textarea>`: code blocks and raw HTML blocks now have `\n` where they had `\r\n`, and a line break in inline code is one space (it was `\r` and a space).
+  - After a strikethrough whose tildes don't match (`~~a~ *b*`), the rest of the paragraph is formatted; it was left as literal text.
+  - In a short text, a reference link with a long address works every time it is used. Before, only the first few uses became links.
+  - A `www.` or `http://` address followed by `_` is now a link, and one whose `@` is written as `&#64;` no longer is.
+  - A link inside another link's text no longer makes nested `<a>` tags: the outer one stays text.
+  - Footnotes: when a label is defined twice, the first definition is used, and a definition referred to only from itself, or from one that is left out, is left out too. An indented paragraph belongs to the footnote above it even when the line between them has spaces (it was a code block). `[^*b*]` with no such footnote is formatted as text.
+  - A task list item needs a plain `[x]` followed by a space, as on GitHub: `- [x]*done*` is text.
+  - `\\|` in a table row is a backslash and then a cell border.
+  - A code block that is never closed ends with a newline, as closed ones do.
+  - ` ```math ` blocks no longer have a `data-math-style` attribute; they keep `class="language-math"`.
+  - Lists nested more than about 50 deep are read as text.
+  - With `heading_ids`, a heading of only punctuation gets the id `-1`, not an empty one (the next ones `-2`, `-3`), and a heading whose id would be a footnote's (`fn-1`) gets another number.
+  - `1.` as the last thing in a text is an empty list item, and a link definition no longer takes a title from the next line when more text follows it there.
 - **Unquoted attributes with a computed or translated value are written in double quotes**, whatever the value: `<a href=${x}>` gives `href="ab"` where it gave `href=ab`. This covers `${...}`, `tal:attributes` over an unquoted attribute (`<a href=old tal:attributes="href x">`), boolean attributes (`checked="checked"`) and translations (`i18n:attributes`, `implicit_i18n_attributes`). Browsers read harmless values as before, but a test that compares HTML text needs updating, and so does a template that relied on one value adding several attributes (`<div class=${x}>` with `a id=b`): use a `tal:attributes` dictionary for that. Text right after the tag's last expression is kept inside the quotes: `<a href=${base}/about>` gives `href="BASE/about"`. (With another attribute after it, `/about` is dropped, as before and as in Chameleon.) If the value is `None`, that text is now dropped with the attribute. Unquoted attributes with no computed value, and those where `tal:attributes` gives `default`, are written as they are in the template.
 
 ### Fixed

@@ -220,3 +220,7 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   fixed, the third documented), and a second reviewer found ways the matrix could pass without testing.
   12 of 12 cells passed, `linux-3.15t` on a second run: its first stopped in the matrix's own setup
   (manylinux's Pythons have no libpython for `cargo test` to link).
+- 2026-12-22: phase 2. Rust 1.100.1, 47 crate updates, fancy-regex 0.22, maturin 1.17: no change in
+  output. comrak 1.4 changes Markdown output in edge cases (changelog). Two reviews: the Rust architect
+  found output changes the comparison had missed (CRLF text above all), and a security tester found no
+  escapes, but a table budget that let 2.5 KB of text make 2.5 MB of HTML; fixed.
