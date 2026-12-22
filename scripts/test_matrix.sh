@@ -16,7 +16,7 @@
 #
 # Each cell is a clone of REF (uncommitted changes aren't tested), a new venv, `make dev`, then
 # the Python suite and Chameleon's suite on both engines; one cell per platform also runs the
-# Rust tests. A cell checks that it has exactly REF's files before it builds. The run fails
+# Rust tests, and the 3.14 cells the integration suites. A cell checks that it has exactly REF's files before it builds. The run fails
 # unless every cell ran and passed. Logs: $WORK/logs/<cell>.log.
 set -euo pipefail
 
@@ -79,6 +79,7 @@ if [ "${3:-}" = rust ]; then
     fi
 fi
 make test-python test-upstream test-upstream-rust
+if [ "$4" = 3.14 ]; then make test-integration; fi
 EOF
 
 image() { case $1 in linux-x86_64) echo quay.io/pypa/manylinux_2_28_x86_64 ;; *) echo "quay.io/pypa/manylinux_2_28_$(uname -m | sed s/arm64/aarch64/)" ;; esac; }

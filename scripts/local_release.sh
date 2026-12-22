@@ -43,7 +43,7 @@ logs=target/release-logs
 rm -rf "$logs"
 mkdir -p "$logs" dist
 
-# maturin from the hash-pinned requirements, as the release workflow installs it.
+# maturin from the hash-pinned requirements, as the release build installs it.
 tools=target/release-tools
 uv venv -q --allow-existing --python 3.13 "$tools"
 uv pip install -q --python "$tools" --require-hashes -r scripts/release-requirements.txt
@@ -60,7 +60,7 @@ build_one() {
         if [ "$kind" = x86_64 ]; then platform=linux/amd64; fi
         docker run --rm --platform "$platform" -v "$clone:/build" -w /build \
             "quay.io/pypa/manylinux_2_28_$kind" \
-            scripts/linux_wheel.sh "$python" "$kind-unknown-linux-gnu" manylinux_2_28 true > "$log" 2>&1
+            scripts/linux_wheel.sh "$python" "$kind-unknown-linux-gnu" manylinux_2_28 > "$log" 2>&1
     fi
     local status=$?
     if [ $status -eq 0 ]; then echo "local_release: done   $kind $python"; else echo "local_release: FAILED $kind $python ($log)"; fi

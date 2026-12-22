@@ -1,6 +1,6 @@
 # Developer commands for chameleon-rs. Everything runs against ./venv (Python 3.15).
 PY := venv/bin/python
-# maturin develop finds the venv through VIRTUAL_ENV; CI never activates it.
+# maturin develop finds the venv through VIRTUAL_ENV; nothing here activates it.
 MATURIN := VIRTUAL_ENV=$(CURDIR)/venv venv/bin/maturin
 PYTEST := $(PY) -m pytest -q
 
@@ -57,7 +57,7 @@ ROBYN_VENV := $(CURDIR)/temp/venv-robyn
 DEV_GROUPS ?= --group dev --group docs
 
 .PHONY: dev reference originals build build-release build-profiling build-pgo wheels wheels-windows sdist release-local check-wheels test test-rust test-python \
-	test-upstream test-upstream-rust test-robyn integration test-integration test-matrix lint fmt bench docs docs-serve
+	test-upstream test-upstream-rust test-robyn integration test-integration test-matrix msrv release-check lint fmt bench docs docs-check docs-serve
 
 dev: reference temp/litestar-chameleon
 	uv pip install --python $(PY) $(DEV_GROUPS) -e temp/chameleon -e temp/chameleon_partials
@@ -153,7 +153,7 @@ build-pgo:
 
 # Release artifacts (Phase 12b) into dist/: a profile-guided wheel per interpreter
 # (scripts/pgo_wheel.py, the steps of build-pgo with a training venv per interpreter, found by
-# uv), and the sdist. The release workflow (.github/workflows/release.yml) runs the same script.
+# uv), and the sdist. The release build (.github/workflows/release-build.yml) runs the same script.
 WHEEL_PYTHONS ?= 3.12 3.13 3.14 3.14t 3.15 3.15t
 
 wheels: reference
@@ -161,7 +161,7 @@ wheels: reference
 
 # win_amd64 wheels into dist/, on a Windows machine (GNU make there: winget install
 # ezwinports.make), as 0.2.57's were built: the same script, with the hash-pinned maturin of
-# the release workflow in a tools venv. Only `uv` is run by name, so it works from cmd,
+# the release build in a tools venv. Only `uv` is run by name, so it works from cmd,
 # PowerShell or sh. Build from a clone at a neutral path (C:\build\chameleon-rs): maturin
 # writes the checkout's path into each wheel's SBOM. Then check and upload from there:
 #   uv run --no-project --python 3.13 scripts/check_wheel.py --all dist
@@ -169,12 +169,12 @@ wheels: reference
 wheels-windows:
 	uv venv -q --allow-existing --python 3.13 target/release-tools
 	uv pip install -q --python target/release-tools --require-hashes -r scripts/release-requirements.txt
-	uv run --no-project --python 3.13 scripts/pgo_wheel.py $(foreach p,$(WHEEL_PYTHONS),--python $(p)) --maturin target/release-tools/Scripts/maturin.exe --fallback-plain --out dist
+	uv run --no-project --python 3.13 scripts/pgo_wheel.py $(foreach p,$(WHEEL_PYTHONS),--python $(p)) --maturin target/release-tools/Scripts/maturin.exe --out dist
 
 sdist:
 	$(MATURIN) sdist --out dist
 
-# A local release (no CI): dist/ emptied, then macOS and manylinux wheels and the sdist built
+# A local release (not GitHub's): dist/ emptied, then macOS and manylinux wheels and the sdist built
 # from a clone of HEAD at /tmp/chameleon-rs (scripts/local_release.sh), ready for `uv publish`.
 release-local:
 	scripts/local_release.sh
@@ -260,6 +260,22 @@ test-integration: integration
 			-p chameleon_compat_plugin -p no:cacheprovider tests; \
 	done
 
+# The oldest Rust we support (`rust-version` in Cargo.toml) still compiles everything.
+MSRV := $(shell sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+
+msrv:
+	rustup toolchain install $(MSRV) --profile minimal
+	CARGO_TARGET_DIR=$(CURDIR)/target/msrv cargo +$(MSRV) check --locked --workspace --all-features
+
+# Everything to run before a release (docs/releasing.md), since no GitHub workflow runs tests on
+# a push or a pull request: `make lint test`, the integration suites, the oldest Rust, the docs
+# with their examples, then both suites on a profile-guided build. `make test-matrix`, on the
+# mini, covers the other Pythons and Linux. Leaves the profile-guided build in venv.
+release-check: lint test test-integration msrv docs-check
+	$(MAKE) build-pgo
+	$(PYTEST)
+	CHAMELEON_ENGINE=rust $(PYTEST) tests/upstream
+
 lint: temp/robyn-typing
 	cargo fmt --all -- --check
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
@@ -282,11 +298,16 @@ bench: build-release
 	$(PY) bench/bench_compile.py
 	$(PY) bench/bench_skeleton.py
 
-# The docs site (docs/docs-site-plan.md): Great Docs imports chameleon_rs, so build first.
+# The docs site (docs/docs-site-plan.md), with the latest Great Docs. Its examples import
+# chameleon_rs, so build first.
 # Needs Quarto on PATH. The site is mirrored into site/ (committed), served at
 # https://mkennedy.codes/docs/chameleon-rs/.
 docs: build
 	$(PY) scripts/build_docs.py
+
+# Builds the site and runs its examples, without touching site/.
+docs-check: build
+	$(PY) scripts/build_docs.py --check
 
 docs-serve:
 	$(PY) scripts/serve_docs.py

@@ -983,8 +983,8 @@ back to that Python whenever its preconditions do not hold. Measurements: plan.m
 - **Startup.** `chameleon_rs.__version__` is resolved on first access (module
   `__getattr__`); `importlib.metadata` is imported only when used.
 - **PGO** (D12): `make build-pgo` (instrumented build, `bench/pgo_train.py`, `llvm-profdata`
-  from rustup's `llvm-tools`, optimised build); about 10% faster on every benchmark; a CI
-  job builds and tests it; the build fails if LLVM reports the profile out of date (a stale
+  from rustup's `llvm-tools`, optimised build); about 10% faster on every benchmark;
+  `make release-check` builds and tests it; the build fails if LLVM reports the profile out of date (a stale
   profile silently loses the gain), and its `RUSTFLAGS` replace any configured rustflags. Release wheels (Phase 12) should be built this way. No
   `chameleon-capi` crate was needed: no measured gap required `unsafe`.
 
@@ -2094,7 +2094,7 @@ exactly. See the Phase 9 amendments.)*
 ## D12. Toolchain and conventions
 
 - Rust 1.100.1 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
-  checked in CI. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
+  checked by `make msrv`. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
   cargo, clippy, rust-analyzer and maturin link the same libpython.
 - PyO3 0.30 without the deprecated `extension-module` feature (maturin 1.15 sets
   `PYO3_BUILD_EXTENSION_MODULE`). Python 3.12+, per-version wheels (not abi3).

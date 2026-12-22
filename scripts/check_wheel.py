@@ -1,4 +1,4 @@
-"""Install a built wheel (or sdist) into a fresh venv and test it (`make check-wheels`, release workflow).
+"""Install a built wheel (or sdist) into a fresh venv and test it (`make check-wheels`, release-build.yml).
 
 For each artifact: a scan for private material (the corpus's folder names and
 ``$CHAMELEON_RS_CORPUS``, and outside GitHub Actions the home folder and checkout path, in every
@@ -161,13 +161,15 @@ def check(artifact: Path, python: str, smoke: bool, suites: bool) -> None:
         # test_typing imports the framework integrations, hence their frameworks (after the
         # smoke test: the package itself must not need them). Their compiled dependencies as
         # wheels only (pydantic-core needs Rust to build, msgspec a C toolchain): on an
-        # interpreter they have no wheel for yet, the test is skipped rather than failing the
-        # release. (PyYAML has no 3.15 wheel; it builds without a compiler.) Robyn's tests skip
+        # interpreter they have no wheel for yet, the test is skipped on a developer's machine
+        # (a release build fails: every wheel gets the test). (PyYAML has no 3.15 wheel; it builds without a compiler.) Robyn's tests skip
         # without it.
         binary = ['--only-binary', 'pydantic-core', '--only-binary', 'msgspec']
         frameworks = [py, '-m', 'pip', 'install', '-q', *binary, 'flask', 'fastapi', 'litestar']
         print('+', ' '.join(frameworks), flush=True)
         if subprocess.run(frameworks, check=False, env=env()).returncode:
+            if os.environ.get('GITHUB_ACTIONS') == 'true':
+                sys.exit('check_wheel: the frameworks for test_typing did not install')
             print('check_wheel: SKIPPED test_typing: no wheel of a framework dependency here', flush=True)
             return
         run([*common, 'tests/python/test_typing.py'], env=env(), cwd=ROOT)

@@ -40,6 +40,8 @@ venv/
 
 # Great Docs' build directory; the deployable site is mirrored into site/ (committed).
 /great-docs/
+/.great-docs-cache/
+/_freeze/
 uv.lock
 .DS_Store
 

@@ -10,7 +10,7 @@ compatibility package under that name before collection starts.
 
 The Rust ratchet (expected_failures_rust.txt) is strict: a listed test that starts passing
 fails the run, so the list always matches reality. The environmental failures are not strict,
-because they depend on the machine: they fail on the maintainer's Mac and pass on CI runners.
+because they depend on the machine: they pass on some and fail on others (README.md).
 """
 
 import os

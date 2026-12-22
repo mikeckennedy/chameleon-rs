@@ -231,3 +231,12 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   still sharing it, a builtin's name declared `global` and bound by a `def` losing its mark, and three
   places where Chameleon had moved and we hadn't (`match` captures, `except ... as` over a parameter).
   All fixed; older differences they found are on the compatibility page.
+- 2026-12-22: phase 4. The workflows, `release_files.py` and `release_find_build.sh` are ported,
+  `ci.yml` and `release.yml` are gone, and `make release-check` runs what `ci.yml` did (`docs/releasing.md`
+  has the steps). A temporary branch ran the whole build on GitHub: 25 files, all profile-guided and tested,
+  Windows included. Two reviews (the Rust architect on the build, a supply-chain reviewer on publishing)
+  found no way to publish a wrong build, but packages from PyPI that ran beside a wheel before it was saved
+  (now after), a partial upload that "Re-run all jobs" made impossible to finish (the index's checksums are
+  now compared with the build's), builds that didn't insist on `Cargo.lock`, and wrong recovery advice.
+  This differs from diskcache-oxide in those places. Still open: the publishers on pypi.org and
+  test.pypi.org, which only Michael can add, and the TestPyPI rehearsal, which needs the merge to `main`.

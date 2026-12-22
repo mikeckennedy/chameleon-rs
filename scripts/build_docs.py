@@ -10,15 +10,17 @@ subpath; ``docs/`` holds the design documents). This script runs the build, mirr
 ``_site/`` into ``site/`` (full replace), then applies two small post-processing fixes (see
 ``_postprocess`` below).
 
-Run it with the project's virtualenv interpreter, after ``make build`` (Great Docs imports
-chameleon_rs), e.g.::
+Run it with the project's virtualenv interpreter, after ``make build`` (the examples in the
+pages import chameleon_rs), e.g.::
 
-    venv/bin/python scripts/build_docs.py
+    venv/bin/python scripts/build_docs.py            # --check: build only, leave site/ alone
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -179,16 +181,22 @@ def _postprocess(dest: Path) -> None:
 
 
 def main() -> int:
-    # Prefer the great-docs installed alongside the running interpreter (the project venv),
-    # falling back to whatever is on PATH.
-    great_docs = Path(sys.executable).with_name('great-docs')
-    cmd = [str(great_docs) if great_docs.exists() else 'great-docs', 'build']
-    if subprocess.run(cmd, cwd=PKG_DIR, check=False).returncode != 0:
+    parser = argparse.ArgumentParser(description='Builds the documentation site into site/.')
+    parser.add_argument('--check', action='store_true', help='only build it; leave site/ as it is')
+    check_only = parser.parse_args().check
+    # The latest release, from its own environment. It reads the package's source without
+    # importing it (`dynamic: false`); the pages' examples run on this interpreter.
+    env = {**os.environ, 'QUARTO_PYTHON': sys.executable}
+    if subprocess.run(['uvx', 'great-docs@latest', 'build'], cwd=PKG_DIR, env=env, check=False).returncode != 0:
         return 1
 
     if not SITE.is_dir():
         print(f'build output missing: {SITE}', file=sys.stderr)
         return 1
+
+    if check_only:
+        print(f'Built {SITE}; site/ left as it is')
+        return 0
 
     if DEST.exists():
         shutil.rmtree(DEST)

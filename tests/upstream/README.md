@@ -14,11 +14,10 @@ make test-upstream-rust   # chameleon_rs, aliased in as `chameleon`
 
 ## Baseline
 
-On Python 3.15.0 (macOS arm64), the reference Chameleon passes **249 of 255** tests. The six
-failures below are environmental (found in Phase 7: on the maintainer's Mac they came from
-`CHAMELEON_EAGER=1` in the shell, which `conftest.py` now clears, and they pass there too) (they fail for stock Chameleon on the maintainer's Mac but pass on
-CI runners, so they are non-strict xfails) and are excluded from
-the compatibility score:
+On Python 3.15.0 (macOS arm64), the reference Chameleon passes **249 of 255** tests. The other six
+depend on the machine: they failed on the maintainer's Mac while `CHAMELEON_EAGER=1` was set in the
+shell, which `conftest.py` now clears, and pass there since. They are non-strict xfails, excluded
+from the compatibility score:
 
 | Test | Why it fails on the reference engine |
 |---|---|

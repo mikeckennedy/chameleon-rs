@@ -1,4 +1,4 @@
-# The build tool of the release workflow (.github/workflows/release.yml), installed with
+# The build tool of the release build (.github/workflows/release-build.yml), installed with
 # --require-hashes into a tools venv. Keep it in step with pyproject.toml's build-system.
 # Regenerate:
 #   uv pip compile --universal --python-version 3.12 --generate-hashes scripts/release-requirements.in -o scripts/release-requirements.txt

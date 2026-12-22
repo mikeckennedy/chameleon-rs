@@ -1,4 +1,4 @@
-"""Build profile-guided release wheels (`make wheels`, and the release workflow).
+"""Build profile-guided release wheels (`make wheels`, and .github/workflows/release-build.yml).
 
 The same steps as `make build-pgo`, for a wheel and for any interpreter. Per interpreter: an
 instrumented release wheel is built and installed into a training venv (never into the source
@@ -10,7 +10,7 @@ profile of other code.
 
     python scripts/pgo_wheel.py --python 3.12 --python 3.14t --out dist
     python scripts/pgo_wheel.py --python /opt/python/cp314-cp314t/bin/python \\
-        --target x86_64-unknown-linux-musl --fallback-plain -- --compatibility musllinux_1_2
+        --target x86_64-unknown-linux-gnu -- --compatibility manylinux_2_28
 
 ``--python`` takes a path, a command on PATH, or a version that ``uv python find`` resolves.
 Arguments after ``--`` go to the final ``maturin build``. ``--target`` is passed to both
@@ -18,14 +18,15 @@ builds: the instrumented build and the final one must agree on it, since cargo h
 explicit target into every symbol name, and a profile under other names matches nothing.
 
 Two guards fail the build: rustc reporting a profile that no longer matches the code, and more
-than ``MAX_MISSING`` functions of chameleon_core/chameleon_py without profile data
-(``-pgo-warn-missing-function``; a correct build reports about 10, the inlining leftovers of the
-training build, and one whose profile was made for another target about 700).
+than ``MAX_MISSING`` functions of our two crates without profile data
+(``-pgo-warn-missing-function``; a correct build reports about 20 on macOS, the inlining
+leftovers of the training build, and none on Linux and Windows; one whose profile was made for
+another target reports hundreds).
 
-``--no-pgo`` builds a plain release wheel. ``--fallback-plain`` builds one when the profile
-cannot be made (no llvm-tools or profiler runtime for the target, a training dependency without
-a wheel), with a warning; the guards still fail. Each wheel's kind is reported, and appended to
-``$GITHUB_STEP_SUMMARY`` in GitHub Actions.
+When the profile cannot be made (no llvm-tools or profiler runtime for the target, a training
+dependency without a wheel) the build fails too: a slower wheel is never made by accident.
+``--no-pgo`` builds a plain release wheel on purpose. Each wheel's kind is reported, and
+appended to ``$GITHUB_STEP_SUMMARY`` in GitHub Actions.
 
 Needs: rustup, maturin (next to this interpreter, on PATH, or ``--maturin``), and network
 access for the training dependencies, installed from ``bench/pgo-requirements.txt`` with
@@ -48,7 +49,8 @@ PGO_ROOT = ROOT / 'target' / 'pgo' / 'wheels'
 REQUIREMENTS = ROOT / 'bench' / 'pgo-requirements.txt'
 STALE = re.compile(r'profile data may be out of date|control flow change detected|hash mismatch')
 MISSING = re.compile(r'no profile data available for function')
-OURS = ('chameleon_core', 'chameleon_py')
+# As symbols name them: chameleon-py's library is `_native`.
+OURS = ('chameleon_core', '_native')
 MAX_MISSING = 100
 # Dependencies' panic locations name their source files under ~/.cargo and ~/.rustup: keep the
 # builder's home folder (and user name) out of the wheel. Not part of the crate hash, so it
@@ -59,7 +61,7 @@ SCRUB = ('RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'CARGO_TARGET_DIR', 'VIRTUAL_EN
 
 
 class ProfileUnavailable(Exception):
-    """The profile could not be made on this platform (the fallback's trigger)."""
+    """The profile could not be made on this platform (the build fails)."""
 
 
 def run(cmd: list[str], env: Optional[dict[str, str]] = None, capture: bool = False, cwd: Path = ROOT) -> str:
@@ -189,7 +191,17 @@ def profile(python: str, maturin: str, target: Optional[str]) -> Path:
     )
     try:
         run(
-            [maturin, 'build', '--release', '-i', python, '-o', str(work / 'instrumented'), *target_args(target)],
+            [
+                maturin,
+                'build',
+                '--release',
+                '--locked',
+                '-i',
+                python,
+                '-o',
+                str(work / 'instrumented'),
+                *target_args(target),
+            ],
             env=env,
         )
     except subprocess.CalledProcessError as e:
@@ -217,7 +229,7 @@ def build(
     env = clean_env(
         CARGO_ENCODED_RUSTFLAGS=rustflags(*flags), CARGO_TARGET_DIR=str(work / ('use' if merged else 'plain'))
     )
-    cmd = [maturin, 'build', '--release', '-i', python, '-o', str(out), *target_args(target), *extra]
+    cmd = [maturin, 'build', '--release', '--locked', '-i', python, '-o', str(out), *target_args(target), *extra]
     log = run(cmd, env=env, capture=True)
     if not merged:
         return
@@ -229,7 +241,7 @@ def build(
     print(f'pgo_wheel: {len(missing)} functions of our crates without profile data', flush=True)
     if len(missing) > MAX_MISSING:
         sys.exit(
-            f'pgo_wheel: {len(missing)} functions of chameleon_core/chameleon_py have no profile data '
+            f'pgo_wheel: {len(missing)} functions of our crates have no profile data '
             f'(more than {MAX_MISSING}): the profile does not fit this build (another --target?)'
         )
 
@@ -249,9 +261,7 @@ def main() -> None:
     parser.add_argument('--out', type=Path, default=ROOT / 'dist', help='wheel output folder')
     parser.add_argument('--maturin', default=default_maturin())
     parser.add_argument('--target', help='Rust target triple, passed to both builds')
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--no-pgo', action='store_true', help='a plain release wheel')
-    mode.add_argument('--fallback-plain', action='store_true', help='a plain wheel when no profile can be made')
+    parser.add_argument('--no-pgo', action='store_true', help='a plain release wheel')
     parser.add_argument('maturin_args', nargs='*', help='extra `maturin build` arguments, after --')
     args = parser.parse_args()
     if args.target:
@@ -265,10 +275,7 @@ def main() -> None:
                 merged = profile(python, args.maturin, args.target)
                 kind = 'profile-guided'
             except ProfileUnavailable as e:
-                if not args.fallback_plain:
-                    sys.exit(f'pgo_wheel: no profile for {python}: {e}')
-                print(f'::warning::pgo_wheel: no profile for {python}, building a plain wheel: {e}', flush=True)
-                kind = f'plain (PGO unavailable: {e})'
+                sys.exit(f'pgo_wheel: no profile for {python}: {e}')
         build(python, args.maturin, args.target, merged, args.out.resolve(), args.maturin_args)
         report(python, kind)
 
