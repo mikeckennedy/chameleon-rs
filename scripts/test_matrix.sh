@@ -111,7 +111,14 @@ cell() {
     else
         local abi
         abi=$(echo "$python" | sed -E 's/^3\.([0-9]+)(t?)$/cp3\1-cp3\1\2/')
-        docker run --rm --platform "$(platform "$p")" -v "cr-matrix-$p-cargo:/root/.cargo" -v "cr-matrix-$p-rustup:/root/.rustup" \
+        # Rosetta kills a process that asks for more memory than there are addresses (a Roman numeral
+        # for 10**20, in Chameleon too), where Linux makes it a `MemoryError`.
+        local skip=()
+        if [ "$p" = linux-x86_64 ] && [ "$(uname -m)" = arm64 ]; then
+            local test='tests/python/test_repeat.py::test_repeat_items_made_by_hand'
+            skip=(-e "PYTEST_ADDOPTS=--deselect $test[big-list] --deselect $test[big-tuple] --deselect $test[big-generator] --deselect $test[big-empty]")
+        fi
+        docker run --rm ${skip[@]+"${skip[@]}"} --platform "$(platform "$p")" -v "cr-matrix-$p-cargo:/root/.cargo" -v "cr-matrix-$p-rustup:/root/.rustup" \
             -v "$seed:/seed:ro" -v "$work/cell.sh:/cell.sh:ro" "$(image "$p")" bash -c "
                 export PATH=/root/.cargo/bin:\$PATH
                 git config --global --add safe.directory '*'

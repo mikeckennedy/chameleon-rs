@@ -82,6 +82,9 @@ from chameleon_rs.utils import (
 
 log = logging.getLogger('chameleon.template')
 
+# Seconds a render waits for what another thread's `cook` override does after `BaseTemplate.cook`.
+COOK_WAIT = 5.0
+
 BOOLEAN_HTML_ATTRIBUTES = [
     # From http://www.w3.org/TR/xhtml1/#guidelines (C.10)
     'compact',
@@ -164,10 +167,12 @@ _pkg_digest: Any = None
 def get_pkg_digest() -> Any:
     global _pkg_digest
     if _pkg_digest is None:
-        _pkg_digest = hashlib.sha1(__name__.encode('utf-8'))
+        digest = hashlib.sha1(__name__.encode('utf-8'))
         for name, version in get_package_versions():
-            _pkg_digest.update(name.encode('utf-8'))
-            _pkg_digest.update(version.encode('utf-8'))
+            digest.update(name.encode('utf-8'))
+            digest.update(version.encode('utf-8'))
+        # Once it is complete: another thread uses whatever it finds here.
+        _pkg_digest = digest
     return _pkg_digest.copy()
 
 
@@ -412,6 +417,10 @@ class BaseTemplateFile(BaseTemplate):
 
     _v_last_read: Optional[float] = None
 
+    # Set while `cook` runs: an override may have more to do after `BaseTemplate.cook` has set
+    # `_cooked` (pyramid_chameleon's then sets `_render`, for `page#macro.pt`).
+    _cooking = False
+
     def __init__(
         self,
         filename: str | os.PathLike[str],
@@ -442,7 +451,8 @@ class BaseTemplateFile(BaseTemplate):
     def cook_check(self) -> bool:
         """Compiles the template if it is not compiled yet, or (with ``auto_reload``) if its
         file changed since it was read; returns whether it compiled. Thread-safe: one thread
-        compiles while the others wait, and a render never sees a half-updated template.
+        compiles while the others wait, and a render never sees a half-updated template (except
+        when what a ``cook`` override does after its base's takes over ``COOK_WAIT`` seconds).
 
         The lock is per template: a ``cook`` override that compiles another template (for
         example by looking up its macros) can deadlock with a thread doing the reverse."""
@@ -464,6 +474,11 @@ class BaseTemplateFile(BaseTemplate):
             with self._lock:
                 return self._cook_locked()
 
+        if self._cooking and self._lock.acquire(timeout=COOK_WAIT):
+            # Another thread's `cook` override is still at work (or this one's: the lock lets it
+            # through). Not for ever: two overrides may be waiting for each other's macros here.
+            self._lock.release()
+
         return False
 
     def _cook_locked(self) -> bool:
@@ -471,7 +486,11 @@ class BaseTemplateFile(BaseTemplate):
             return False
         body = self.read()
         log.debug('cooking %r (%d bytes)...', self.filename, len(body))
-        self.cook(body)
+        self._cooking = True
+        try:
+            self.cook(body)
+        finally:
+            self._cooking = False
         return True
 
     def mtime(self) -> float:
@@ -512,9 +531,11 @@ class BaseTemplateFile(BaseTemplate):
         return self.__dict__.get('filename')
 
     def _set_filename(self, filename: Any) -> None:
-        self.__dict__['filename'] = filename
-        self._v_last_read = None
-        self._cooked = False
+        # Not during a compile, which would then mark the old file's program as this one's.
+        with self._lock:
+            self.__dict__['filename'] = filename
+            self._v_last_read = None
+            self._cooked = False
 
     filename = property(_get_filename, _set_filename)  # type: ignore[assignment]
 
@@ -536,17 +557,25 @@ class Macros:
         name = name.replace('-', '_')
         template = self.template
         template.cook_check()
-        program, builtins = template._compiled
-        removed = template._removed_macros
-        if removed and name in removed and name not in program.macro_names:
-            # Defined by an earlier compilation only: Chameleon still renders it.
-            program, builtins = removed[name]
-        cached = self._cache.get(name)
-        if cached is not None and cached[0] is program:
-            return cached[1]
-        macro = Macro(program, name, builtins)
-        self._cache[name] = (program, macro)
-        return macro
+        while True:
+            compiled = template._compiled
+            program, builtins = compiled
+            removed = template._removed_macros
+            if removed and name in removed and name not in program.macro_names:
+                # Defined by an earlier compilation only: Chameleon still renders it.
+                program, builtins = removed[name]
+            cached = self._cache.get(name)
+            if cached is not None and cached[0] is program:
+                return cached[1]
+            try:
+                macro = Macro(program, name, builtins)
+            except KeyError:
+                if template._compiled is compiled:
+                    raise
+                # Compiled again between the two reads above, and the macro is back.
+                continue
+            self._cache[name] = (program, macro)
+            return macro
 
     @property
     def names(self) -> list[str]:
@@ -752,16 +781,22 @@ class PageTemplate(BaseTemplate):
         program, builtins = self._compiled
         Macro(program, None, builtins).include(*args, **kwargs)
 
-    def _render_defaults(self, encoding: Optional[str], translate: Optional[Callable[..., Any]]) -> dict[str, Any]:
+    def _render_defaults(
+        self, encoding: Optional[str], translate: Optional[Callable[..., Any]], settings: tuple[Any, Any, Any]
+    ) -> dict[str, Any]:
+        # `settings`: the template's (translate, encoding, on_error_handler) as the caller read
+        # them for its cache's key. Read again here, they could be another thread's new ones,
+        # which the cache would then keep under the old key.
+        own_translate, own_encoding, on_error_handler = settings
         if translate is None:
-            translate = self.translate
+            translate = own_translate
 
             # This should not be necessary, but Chameleon includes it for backward
             # compatibility.
             if translate is None:
                 translate = type(self).translate
 
-        encoding = encoding if encoding is not None else self.encoding
+        encoding = encoding if encoding is not None else own_encoding
         decode: Callable[[bytes], str]
         if encoding is not None:
             txl = translate
@@ -787,7 +822,7 @@ class PageTemplate(BaseTemplate):
         return {
             '__translate': translate,
             '__decode': decode,
-            '__on_error_handler': self.on_error_handler,
+            '__on_error_handler': on_error_handler,
             'target_language': None,
         }
 
@@ -834,12 +869,13 @@ class PageTemplate(BaseTemplate):
     def _encoded_defaults(self, encoding: Optional[str], translate: Optional[Callable[..., Any]]) -> dict[str, Any]:
         """The defaults for an `encoding` or `translate` argument, kept while the arguments and
         the settings they depend on are the same (chameleon_partials passes `encoding`)."""
-        key = (encoding, translate, self.translate, self.encoding, self.on_error_handler)
+        settings = (self.translate, self.encoding, self.on_error_handler)
+        key = (encoding, translate, *settings)
         cached = self._encoded
         # By identity: equal but distinct translators (one per language) are different.
         if cached is not None and len(cached[0]) == len(key) and all(map(is_, cached[0], key)):
             return cached[1]
-        defaults = self._render_defaults(encoding, translate)
+        defaults = self._render_defaults(encoding, translate, settings)
         self._encoded = (key, defaults)
         return defaults
 

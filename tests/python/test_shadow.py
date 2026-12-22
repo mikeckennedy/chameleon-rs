@@ -57,6 +57,15 @@ def test_identical_renders_report_nothing(reports: list[Any]) -> None:
     assert reports == []
 
 
+def test_a_template_written_again_is_compared_with_its_new_source(reports: list[Any]) -> None:
+    shadow.install(report=reports.append, serve='rust')
+    t = chameleon.PageTemplate('<p>1</p>')
+    assert t() == '<p>1</p>'
+    t.write('<p>2</p>')
+    assert t() == '<p>2</p>'
+    assert reports == []
+
+
 @pytest.mark.parametrize('serve', ['chameleon', 'rust'])
 def test_a_difference_is_reported_and_the_served_engine_wins(reports: list[Any], serve: str) -> None:
     shadow.install(report=reports.append, serve=serve)

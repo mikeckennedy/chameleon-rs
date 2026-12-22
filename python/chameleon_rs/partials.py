@@ -529,7 +529,9 @@ def _prepare(template: Any) -> Optional[tuple[Any, Any, Any]]:
         # `sys.modules` on every call, a dict every thread shares (a lock on free-threaded Python).
         from chameleon_rs.template import PageTemplate, PageTextTemplateFile
 
-        _PageTemplate, _PageTextTemplateFile = PageTemplate, PageTextTemplateFile
+        # The one tested above last: another thread that sees it uses both.
+        _PageTextTemplateFile = PageTextTemplateFile
+        _PageTemplate = PageTemplate
     PageTemplate, PageTextTemplateFile = _PageTemplate, _PageTextTemplateFile
     if not isinstance(template, PageTemplate) or isinstance(template, PageTextTemplateFile):
         return None

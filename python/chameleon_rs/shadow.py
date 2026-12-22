@@ -130,11 +130,13 @@ class _Installed:
             cls.render = self.wrap(cls)  # ty: ignore[unresolved-attribute]
         base = sys.modules['chameleon.template'].BaseTemplate
         self.cook = base.__dict__['cook']
-        bodies, cook = self.bodies, self.cook
+        bodies, twins, cook = self.bodies, self.twins, self.cook
 
         def remember_body(template: Any, body: str) -> None:
             cook(template, body)
             bodies[template] = body
+            if not isinstance(template, stock.PageTemplateFile):
+                twins.pop(template, None)  # `write()`: the twin has the old source
 
         remember_body.__wrapped__ = cook  # ty: ignore[unresolved-attribute]
         base.cook = remember_body

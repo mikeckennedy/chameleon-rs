@@ -274,7 +274,7 @@ impl Program {
 ///     key = (self.translate, self.encoding, self.on_error_handler)
 ///     state = self._defaults_state
 ///     if state is None or not all(a is b for a, b in zip(key, state[0])):  # identity
-///         state = self._defaults_state = (key, self._render_defaults(None, None))
+///         state = self._defaults_state = (key, self._render_defaults(None, None, key))
 ///     defaults = state[1]
 /// else:
 ///     defaults = self._encoded_defaults(encoding, translate)
@@ -369,7 +369,7 @@ fn page<'py>(
         if let Some(defaults) = cached {
             defaults
         } else {
-            let defaults = template.call_method1(intern!(py, "_render_defaults"), (py.None(), py.None()))?;
+            let defaults = template.call_method1(intern!(py, "_render_defaults"), (py.None(), py.None(), &key))?;
             template.setattr(intern!(py, "_defaults_state"), (key, &defaults))?;
             defaults
         }
