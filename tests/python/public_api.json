@@ -1,0 +1,7793 @@
+{
+ "chameleon_rs": {
+  "MarkdownExtensions": {
+   "attributes": {
+    "autolink": null,
+    "footnotes": null,
+    "strikethrough": null,
+    "table": null,
+    "tasklist": null
+   }
+  },
+  "MarkdownOptions": {
+   "attributes": {
+    "classes": null,
+    "extensions": null,
+    "heading_ids": null,
+    "images": null,
+    "inline": null,
+    "max_length": null,
+    "raw_html": null
+   }
+  },
+  "MarkdownSetting": {},
+  "PageTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplateLoader": {
+   "attributes": {
+    "default_extension": "None",
+    "default_format": "'xml'",
+    "formats": null
+   },
+   "call": [
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "default_extension",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "formats",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "format",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "bind": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "cls",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "load": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "format",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ]
+   }
+  },
+  "PageTextTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTextTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "TemplateError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "__version__": {},
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "concurrent": {
+   "call": [
+    [
+     "fn",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "strict_tags",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "strict_names",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "partial_search",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "markdown",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "markdown_cache",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "configure()": {
+   "attributes": {
+    "auto_reload": null,
+    "builtins": null,
+    "loader": null,
+    "restricted_namespace": null,
+    "strict_names": null,
+    "strict_tags": null,
+    "template_folder": null
+   }
+  },
+  "core_version": {
+   "call": [],
+   "coroutine": false
+  },
+  "render_partial": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.codegen": {
+  "template": {
+   "call": [
+    [
+     "source",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "mode",
+     "POSITIONAL_OR_KEYWORD",
+     "'exec'"
+    ],
+    [
+     "is_func",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "func_args",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ],
+    [
+     "func_defaults",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ],
+    [
+     "kw",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.compat": {
+  "install": {
+   "call": [
+    [
+     "integrations",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "installed": {
+   "call": [],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.config": {
+  "AUTO_RELOAD": {},
+  "CACHE_DIRECTORY": {},
+  "DEBUG_MODE": {},
+  "EAGER_PARSING": {},
+  "SOURCE_EXPRESSION_MARKER_LENGTH": {},
+  "TRUE": {}
+ },
+ "chameleon_rs.exc": {
+  "CompilationError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ExceptionFormatter": {
+   "attributes": {},
+   "call": [
+    [
+     "errors",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "econtext",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "rcontext",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "value_repr",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ExpressionError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "LanguageError",
+    "CompilationError",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "LanguageError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "CompilationError",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ParseError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "RenderError": {
+   "attributes": {},
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TemplateError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TranslationError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "compute_source_marker": {
+   "call": [
+    [
+     "line",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "column",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "size",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "ellipsify": {
+   "call": [
+    [
+     "string",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "limit",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "iter_source_marker_lines": {
+   "call": [
+    [
+     "source",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "line",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "column",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.fastapi": {
+  "FastAPIChameleonException": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "FastAPIChameleonGenericException": {
+   "attributes": {},
+   "bases": [
+    "ErrorPage",
+    "FastAPIChameleonException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "FastAPIChameleonNotFoundException": {
+   "attributes": {},
+   "bases": [
+    "NotFound",
+    "ErrorPage",
+    "FastAPIChameleonException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "check_views": {
+   "call": [
+    [
+     "app",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ]
+   ],
+   "coroutine": false
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "500"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "generic_error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "global_init": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "not_found": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "response": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "mimetype",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "response_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "mimetype",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "template": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "mimetype",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "content_type",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "concurrent",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.flask": {
+  "FlaskChameleonException": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "FlaskChameleonGenericException": {
+   "attributes": {},
+   "bases": [
+    "ErrorPage",
+    "FlaskChameleonException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "FlaskChameleonNotFoundException": {
+   "attributes": {},
+   "bases": [
+    "NotFound",
+    "ErrorPage",
+    "FlaskChameleonException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "check_views": {
+   "call": [
+    [
+     "app",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ]
+   ],
+   "coroutine": false
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "500"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "generic_error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "global_init": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "not_found": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "response": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "response_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "template": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "mimetype",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "concurrent",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.i18n": {
+  "NAME_RE": {},
+  "WHITELIST": {},
+  "parse_attributes": {
+   "call": [
+    [
+     "attrs",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "xml",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "simple_translate": {
+   "call": [
+    [
+     "msgid",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "domain",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "mapping",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "context",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "target_language",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "default",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.litestar": {
+  "ChameleonEngine": {
+   "attributes": {
+    "loader": null
+   },
+   "call": [
+    [
+     "directory",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "engine_instance",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "from_loader": [
+     [
+      "loader",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_template": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "template_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "register_template_callable": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "template_callable",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render_string": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "template_string",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ChameleonTemplate": {
+   "attributes": {},
+   "call": [
+    [
+     "template",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_callables",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "args",
+      "VAR_POSITIONAL",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "DecoratorOrderError": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ErrorPage": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "NotFound": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "ErrorPage",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "Template": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "to_asgi_response": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "app",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "request",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "background",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "cookies",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "encoded_headers",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "headers",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "is_head_response",
+      "KEYWORD_ONLY",
+      "False"
+     ],
+     [
+      "media_type",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "status_code",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "type_encoders",
+      "KEYWORD_ONLY",
+      "None"
+     ]
+    ]
+   }
+  },
+  "TemplateError": {
+   "attributes": {},
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "check_views": {
+   "call": [
+    [
+     "app",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ]
+   ],
+   "coroutine": false
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "500"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "generic_error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "global_init": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "not_found": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "response": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "response_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "template": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "mimetype",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "concurrent",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.loader": {
+  "MemoryLoader": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "build": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "source",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ModuleLoader": {
+   "attributes": {},
+   "call": [
+    [
+     "path",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "remove",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "build": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "source",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "TemplateLoader": {
+   "attributes": {
+    "default_extension": "None"
+   },
+   "call": [
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "default_extension",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "bind": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "cls",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "load": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "args",
+      "VAR_POSITIONAL",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "cache": {
+   "call": [
+    [
+     "func",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "import_package_resource": {
+   "call": [
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.partials": {
+  "HTML": {
+   "attributes": {
+    "html_text": null
+   },
+   "call": [
+    [
+     "html_text",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__html__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PartialsException": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "extend_model": {
+   "call": [
+    [
+     "model",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "register_extensions": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_partial": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.robyn": {
+  "ChameleonRobynException": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ChameleonRobynGenericException": {
+   "attributes": {},
+   "bases": [
+    "ErrorPage",
+    "ChameleonRobynException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ChameleonRobynNotFoundException": {
+   "attributes": {},
+   "bases": [
+    "NotFound",
+    "ErrorPage",
+    "ChameleonRobynException",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ChameleonTemplate": {
+   "attributes": {},
+   "call": [
+    [
+     "directory",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "encoding",
+     "POSITIONAL_OR_KEYWORD",
+     "'utf-8'"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ]
+   ],
+   "coroutines": [
+    "render_template_async"
+   ],
+   "methods": {
+    "render_template": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "template_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_template_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "template_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "check_views": {
+   "call": [
+    [
+     "app",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ]
+   ],
+   "coroutine": false
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "500"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "generic_error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "global_init": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "not_found": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "four04template_file",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "response": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "response_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "template": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "mimetype",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "concurrent",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.shadow": {
+  "ShadowDifference": {
+   "attributes": {},
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "served",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "chameleon",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "rust",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "diff",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "install": {
+   "call": [
+    [
+     "serve",
+     "KEYWORD_ONLY",
+     "'chameleon'"
+    ],
+    [
+     "sample_rate",
+     "KEYWORD_ONLY",
+     "1.0"
+    ],
+    [
+     "report",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "log_interval",
+     "KEYWORD_ONLY",
+     "600.0"
+    ]
+   ],
+   "coroutine": false
+  },
+  "installed": {
+   "call": [],
+   "coroutine": false
+  },
+  "uninstall": {
+   "call": [],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.starlette": {
+  "DecoratorOrderError": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ErrorPage": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "NotFound": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "ErrorPage",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TemplateError": {
+   "attributes": {},
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TemplateNotFound": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "ValueError",
+    "LookupError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "Templates": {
+   "attributes": {
+    "loader": null
+   },
+   "call": [
+    [
+     "directory",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "context_processors",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutines": [
+    "TemplateResponse_async"
+   ],
+   "methods": {
+    "TemplateResponse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "request",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "status_code",
+      "POSITIONAL_OR_KEYWORD",
+      "200"
+     ],
+     [
+      "headers",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "media_type",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "background",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "TemplateResponse_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "request",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "status_code",
+      "POSITIONAL_OR_KEYWORD",
+      "200"
+     ],
+     [
+      "headers",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "media_type",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "background",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "concurrent",
+      "KEYWORD_ONLY",
+      "None"
+     ]
+    ],
+    "get_template": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "check_views": {
+   "call": [
+    [
+     "app",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ]
+   ],
+   "coroutine": false
+  },
+  "clear": {
+   "call": [],
+   "coroutine": false
+  },
+  "configure": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "auto_reload",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "builtins",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "500"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "generic_error": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  },
+  "global_init": {
+   "call": [
+    [
+     "template_folder",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "cache_init",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "restricted_namespace",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ],
+    [
+     "app",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "check_order",
+     "KEYWORD_ONLY",
+     "True"
+    ]
+   ],
+   "coroutine": false
+  },
+  "not_found": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "render_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "response": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "response_async": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "template_data",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": true
+  },
+  "template": {
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "content_type",
+     "POSITIONAL_OR_KEYWORD",
+     "'text/html'"
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     "200"
+    ],
+    [
+     "mimetype",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "concurrent",
+     "KEYWORD_ONLY",
+     "None"
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.tal": {
+  "ErrorInfo": {
+   "attributes": {},
+   "call": [
+    [
+     "err",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "position",
+     "POSITIONAL_OR_KEYWORD",
+     "(None, None)"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "NAME": {},
+  "RepeatDict": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "args",
+      "VAR_POSITIONAL",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_ONLY",
+      null
+     ]
+    ]
+   }
+  },
+  "RepeatItem": {
+   "attributes": {
+    "Letter": "None",
+    "Roman": "None",
+    "end": "None",
+    "even": "None",
+    "index": "None",
+    "length": null,
+    "letter": "None",
+    "number": "None",
+    "odd": "None",
+    "parity": "None",
+    "roman": "None",
+    "start": "None"
+   },
+   "call": [
+    [
+     "iterator",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "length",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "items",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__iter__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "first": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "last": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "next": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "WHITELIST": {},
+  "XMLNS_NS": {},
+  "parse_attributes": {
+   "call": [
+    [
+     "clause",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "parse_defines": {
+   "call": [
+    [
+     "clause",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "parse_substitution": {
+   "call": [
+    [
+     "clause",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "prepare_attributes": {
+   "call": [
+    [
+     "attrs",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "dyn_attributes",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "i18n_attributes",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ns_attributes",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "drop_ns",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "split_parts": {
+   "call": [
+    [
+     "arg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.tales": {
+  "Builtin": {
+   "attributes": {
+    "ctx": null
+   },
+   "call": [
+    [
+     "args",
+     "VAR_POSITIONAL",
+     null
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "DEFAULT_MARKER": {},
+  "ExistsExpr": {
+   "attributes": {
+    "exceptions": null
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ExpressionError": {
+   "attributes": {
+    "filename": null,
+    "location": null,
+    "offset": null,
+    "token": null
+   },
+   "bases": [
+    "LanguageError",
+    "CompilationError",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "msg",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "token",
+     "POSITIONAL_OR_KEYWORD",
+     "''"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ExpressionParser": {
+   "attributes": {},
+   "call": [
+    [
+     "factories",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "default",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "expression",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ImportExpr": {
+   "attributes": {
+    "re_dotted": null
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "NotExpr": {
+   "attributes": {},
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ProxyExpr": {
+   "attributes": {
+    "prefix": "''"
+   },
+   "call": [
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "ignore_prefix",
+     "POSITIONAL_OR_KEYWORD",
+     "True"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PythonExpr": {
+   "attributes": {
+    "exceptions": null,
+    "ignore_prefix": "True",
+    "transform": null
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "string",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "expression",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "translate_proxy": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "args",
+      "VAR_POSITIONAL",
+      null
+     ]
+    ]
+   }
+  },
+  "SimpleCompiler": {
+   "attributes": {},
+   "call": [
+    [
+     "compiler",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "engine",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "assign_text": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "assign_value": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "SimpleEngine": {
+   "attributes": {},
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "expression": [
+     [
+      "expression",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "string",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "handle_errors",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "char_escape",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ]
+   }
+  },
+  "StringExpr": {
+   "attributes": {
+    "prefix": "'string'"
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "braces_required",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "StructureExpr": {
+   "attributes": {
+    "wrapper_class": null
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "Symbol": {
+   "attributes": {},
+   "call": [
+    [
+     "args",
+     "VAR_POSITIONAL",
+     null
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TalesExpr": {
+   "attributes": {
+    "exceptions": null,
+    "ignore_prefix": "True"
+   },
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "expression",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "target",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "translate_proxy": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "args",
+      "VAR_POSITIONAL",
+      null
+     ]
+    ]
+   }
+  },
+  "match_prefix": {
+   "call": null,
+   "coroutine": false
+  },
+  "native_types": {
+   "call": [
+    [
+     "expression_types",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "re_continuation": {},
+  "resolve_global": {
+   "call": [
+    [
+     "value",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "split_parts": {},
+  "template": {
+   "call": [
+    [
+     "source",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "mode",
+     "POSITIONAL_OR_KEYWORD",
+     "'exec'"
+    ],
+    [
+     "is_func",
+     "POSITIONAL_OR_KEYWORD",
+     "False"
+    ],
+    [
+     "func_args",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ],
+    [
+     "func_defaults",
+     "POSITIONAL_OR_KEYWORD",
+     "()"
+    ],
+    [
+     "kw",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "test": {
+   "call": [
+    [
+     "expression",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "engine",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "env",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "transform_attribute": {
+   "call": [
+    [
+     "node",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  }
+ },
+ "chameleon_rs.template": {
+  "BOOLEAN_HTML_ATTRIBUTES": {},
+  "BaseTemplate": {
+   "attributes": {
+    "builtins": null,
+    "debug": "False",
+    "default_content_type": "None",
+    "default_encoding": "'utf-8'",
+    "engine": "None",
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "strict": "True"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "_BaseTemplate__kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "_BaseTemplate__kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "BaseTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "builtins": null,
+    "debug": "False",
+    "default_content_type": "None",
+    "default_encoding": "'utf-8'",
+    "engine": "None",
+    "extra_builtins": null,
+    "filename": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "strict": "True"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "auto_reload",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "post_init_hook",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "_BaseTemplate__kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "_BaseTemplate__kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "HTML5_BOOLEAN_ATTRIBUTES": {},
+  "Macro": {
+   "attributes": {
+    "include": null
+   },
+   "coroutines": [],
+   "methods": {}
+  },
+  "Macros": {
+   "attributes": {
+    "names": null,
+    "template": null
+   },
+   "call": [
+    [
+     "template",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTextTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTextTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  }
+ },
+ "chameleon_rs.types": {
+  "PageTemplateConfig": {
+   "attributes": {
+    "auto_reload": null,
+    "boolean_attributes": null,
+    "default_expression": null,
+    "default_marker": null,
+    "encoding": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": null,
+    "on_error_handler": null,
+    "restricted_namespace": null,
+    "strict": null,
+    "strict_tags": null,
+    "tokenizer": null,
+    "translate": null,
+    "trim_attribute_space": null,
+    "value_repr": null
+   }
+  },
+  "Tokenizer": {
+   "attributes": {},
+   "call": [
+    [
+     "args",
+     "VAR_POSITIONAL",
+     null
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ]
+   }
+  },
+  "TranslationFunction": {
+   "attributes": {},
+   "call": [
+    [
+     "args",
+     "VAR_POSITIONAL",
+     null
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "mapping",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "default",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "context",
+      "KEYWORD_ONLY",
+      "None"
+     ],
+     [
+      "target_language",
+      "KEYWORD_ONLY",
+      "None"
+     ]
+    ]
+   }
+  }
+ },
+ "chameleon_rs.utils": {
+  "DebuggingOutputStream": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "append": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "ImportableMarker": {
+   "attributes": {},
+   "call": [
+    [
+     "module",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ListDictProxy": {
+   "attributes": {},
+   "call": [
+    [
+     "_l",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "get": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "Markup": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "__html__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "Scope": {
+   "attributes": {
+    "vars": null
+   },
+   "call": [
+    [
+     "_args",
+     "VAR_POSITIONAL",
+     null
+    ],
+    [
+     "_kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__contains__": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_ONLY",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_ONLY",
+      null
+     ]
+    ],
+    "__iter__": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ]
+    ],
+    "copy": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ]
+    ],
+    "get": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "get_name": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "key",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "setGlobal": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "setLocal": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "set_global": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "set_local": [
+     [
+      "self",
+      "POSITIONAL_ONLY",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "callableint": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "callablestr": {
+   "attributes": {},
+   "coroutines": [],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "char2entity": {
+   "call": [
+    [
+     "c",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "create_formatted_exception": {
+   "call": [
+    [
+     "exc",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "cls",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "formatter",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "base",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'Exception'>"
+    ]
+   ],
+   "coroutine": false
+  },
+  "decode_htmlentities": {
+   "call": [
+    [
+     "string",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "descriptorint": {
+   "attributes": {
+    "function": null
+   },
+   "call": [
+    [
+     "function",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "descriptorstr": {
+   "attributes": {
+    "function": null
+   },
+   "call": [
+    [
+     "function",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "detect_encoding": {
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "default_encoding",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "encode_string": {
+   "call": [
+    [
+     "s",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "join": {
+   "call": [
+    [
+     "stream",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "limit_string": {
+   "call": [
+    [
+     "s",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "max_length",
+     "POSITIONAL_OR_KEYWORD",
+     "53"
+    ]
+   ],
+   "coroutine": false
+  },
+  "lookup_attr": {
+   "call": [
+    [
+     "obj",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "mangle": {
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "marker": {},
+  "module_cache": {},
+  "raise_with_traceback": {
+   "call": [
+    [
+     "exc",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "tb",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "read_bytes": {
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "default_encoding",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "read_encoded": {
+   "call": [
+    [
+     "data",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "read_xml_encoding": {
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "resolve_dotted": {
+   "call": [
+    [
+     "dotted",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "safe_native": {
+   "call": [
+    [
+     "s",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "encoding",
+     "POSITIONAL_OR_KEYWORD",
+     "'utf-8'"
+    ]
+   ],
+   "coroutine": false
+  },
+  "substitute_entity": {
+   "call": [
+    [
+     "match",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "n2cp",
+     "POSITIONAL_OR_KEYWORD",
+     "{'AElig': 198, 'Aacute': 193, 'Acirc': 194, 'Agrave': 192, 'Alpha': 913, 'Aring': 197, 'Atilde': 195, 'Auml': 196, 'Beta': 914, 'Ccedil': 199, 'Chi': 935, 'Dagger': 8225, 'Delta': 916, 'ETH': 208, 'Eacute': 201, 'Ecirc': 202, 'Egrave': 200, 'Epsilon': 917, 'Eta': 919, 'Euml': 203, 'Gamma': 915, 'Iacute': 205, 'Icirc': 206, 'Igrave': 204, 'Iota': 921, 'Iuml': 207, 'Kappa': 922, 'Lambda': 923, 'Mu': 924, 'Ntilde': 209, 'Nu': 925, 'OElig': 338, 'Oacute': 211, 'Ocirc': 212, 'Ograve': 210, 'Omega': 937, 'Omicron': 927, 'Oslash': 216, 'Otilde': 213, 'Ouml': 214, 'Phi': 934, 'Pi': 928, 'Prime': 8243, 'Psi': 936, 'Rho': 929, 'Scaron': 352, 'Sigma': 931, 'THORN': 222, 'Tau': 932, 'Theta': 920, 'Uacute': 218, 'Ucirc': 219, 'Ugrave': 217, 'Upsilon': 933, 'Uuml': 220, 'Xi': 926, 'Yacute': 221, 'Yuml': 376, 'Zeta': 918, 'aacute': 225, 'acirc': 226, 'acute': 180, 'aelig': 230, 'agrave': 224, 'alefsym': 8501, 'alpha': 945, 'amp': 38, 'and': 8743, 'ang': 8736, 'aring': 229, 'asymp': 8776, 'atilde': 227, 'auml': 228, 'bdquo': 8222, 'beta': 946, 'brvbar': 166, 'bull': 8226, 'cap': 8745, 'ccedil': 231, 'cedil': 184, 'cent': 162, 'chi': 967, 'circ': 710, 'clubs': 9827, 'cong': 8773, 'copy': 169, 'crarr': 8629, 'cup': 8746, 'curren': 164, 'dArr': 8659, 'dagger': 8224, 'darr': 8595, 'deg': 176, 'delta': 948, 'diams': 9830, 'divide': 247, 'eacute': 233, 'ecirc': 234, 'egrave': 232, 'empty': 8709, 'emsp': 8195, 'ensp': 8194, 'epsilon': 949, 'equiv': 8801, 'eta': 951, 'eth': 240, 'euml': 235, 'euro': 8364, 'exist': 8707, 'fnof': 402, 'forall': 8704, 'frac12': 189, 'frac14': 188, 'frac34': 190, 'frasl': 8260, 'gamma': 947, 'ge': 8805, 'gt': 62, 'hArr': 8660, 'harr': 8596, 'hearts': 9829, 'hellip': 8230, 'iacute': 237, 'icirc': 238, 'iexcl': 161, 'igrave': 236, 'image': 8465, 'infin': 8734, 'int': 8747, 'iota': 953, 'iquest': 191, 'isin': 8712, 'iuml': 239, 'kappa': 954, 'lArr': 8656, 'lambda': 955, 'lang': 9001, 'laquo': 171, 'larr': 8592, 'lceil': 8968, 'ldquo': 8220, 'le': 8804, 'lfloor': 8970, 'lowast': 8727, 'loz': 9674, 'lrm': 8206, 'lsaquo': 8249, 'lsquo': 8216, 'lt': 60, 'macr': 175, 'mdash': 8212, 'micro': 181, 'middot': 183, 'minus': 8722, 'mu': 956, 'nabla': 8711, 'nbsp': 160, 'ndash': 8211, 'ne': 8800, 'ni': 8715, 'not': 172, 'notin': 8713, 'nsub': 8836, 'ntilde': 241, 'nu': 957, 'oacute': 243, 'ocirc': 244, 'oelig': 339, 'ograve': 242, 'oline': 8254, 'omega': 969, 'omicron': 959, 'oplus': 8853, 'or': 8744, 'ordf': 170, 'ordm': 186, 'oslash': 248, 'otilde': 245, 'otimes': 8855, 'ouml': 246, 'para': 182, 'part': 8706, 'permil': 8240, 'perp': 8869, 'phi': 966, 'pi': 960, 'piv': 982, 'plusmn': 177, 'pound': 163, 'prime': 8242, 'prod': 8719, 'prop': 8733, 'psi': 968, 'quot': 34, 'rArr': 8658, 'radic': 8730, 'rang': 9002, 'raquo': 187, 'rarr': 8594, 'rceil': 8969, 'rdquo': 8221, 'real': 8476, 'reg': 174, 'rfloor': 8971, 'rho': 961, 'rlm': 8207, 'rsaquo': 8250, 'rsquo': 8217, 'sbquo': 8218, 'scaron': 353, 'sdot': 8901, 'sect': 167, 'shy': 173, 'sigma': 963, 'sigmaf': 962, 'sim': 8764, 'spades': 9824, 'sub': 8834, 'sube': 8838, 'sum': 8721, 'sup': 8835, 'sup1': 185, 'sup2': 178, 'sup3': 179, 'supe': 8839, 'szlig': 223, 'tau': 964, 'there4': 8756, 'theta': 952, 'thetasym': 977, 'thinsp': 8201, 'thorn': 254, 'tilde': 732, 'times': 215, 'trade': 8482, 'uArr': 8657, 'uacute': 250, 'uarr': 8593, 'ucirc': 251, 'ugrave': 249, 'uml': 168, 'upsih': 978, 'upsilon': 965, 'uuml': 252, 'weierp': 8472, 'xi': 958, 'yacute': 253, 'yen': 165, 'yuml': 255, 'zeta': 950, 'zwj': 8205, 'zwnj': 8204}"
+    ]
+   ],
+   "coroutine": false
+  },
+  "value_repr": {
+   "call": [
+    [
+     "value",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutine": false
+  },
+  "xml_prefixes": {}
+ },
+ "chameleon_rs.web": {
+  "DecoratorOrderError": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "ErrorPage": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "status_code",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "NotFound": {
+   "attributes": {
+    "message": null,
+    "status_code": null,
+    "template_data": null,
+    "template_file": null
+   },
+   "bases": [
+    "ErrorPage",
+    "TemplateError",
+    "Exception",
+    "BaseException"
+   ],
+   "call": [
+    [
+     "message",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "template_file",
+     "POSITIONAL_OR_KEYWORD",
+     "'errors/404.pt'"
+    ],
+    [
+     "template_data",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ]
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TemplateError": {
+   "attributes": {},
+   "bases": [
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  },
+  "TemplateNotFound": {
+   "attributes": {},
+   "bases": [
+    "TemplateError",
+    "ValueError",
+    "LookupError",
+    "Exception",
+    "BaseException"
+   ],
+   "coroutines": [],
+   "methods": {}
+  }
+ },
+ "chameleon_rs.zpt.loader": {
+  "TemplateLoader": {
+   "attributes": {
+    "default_extension": "None",
+    "default_format": "'xml'",
+    "formats": null
+   },
+   "call": [
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "default_extension",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "formats",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "kwargs",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "format",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "bind": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "cls",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "load": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filename",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "format",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ]
+   }
+  }
+ },
+ "chameleon_rs.zpt.template": {
+  "BOOLEAN_HTML_ATTRIBUTES": {},
+  "Macro": {
+   "attributes": {
+    "include": null
+   },
+   "coroutines": [],
+   "methods": {}
+  },
+  "Macros": {
+   "attributes": {
+    "names": null,
+    "template": null
+   },
+   "call": [
+    [
+     "template",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [],
+   "methods": {
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'xml'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTextTemplate": {
+   "attributes": {
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": "'<string>'",
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "body",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PageTextTemplateFile": {
+   "attributes": {
+    "auto_reload": "False",
+    "boolean_attributes": "None",
+    "builtins": null,
+    "concurrent": "False",
+    "debug": "False",
+    "default_content_type": "'text/html'",
+    "default_encoding": "'utf-8'",
+    "default_expression": "'python'",
+    "default_marker": null,
+    "enable_comment_interpolation": "True",
+    "enable_data_attributes": "False",
+    "encoding": "None",
+    "engine": null,
+    "expression_parser": null,
+    "expression_types": null,
+    "extra_builtins": null,
+    "filename": null,
+    "implicit_i18n_attributes": null,
+    "implicit_i18n_translate": "False",
+    "include": null,
+    "keep_body": null,
+    "keep_source": null,
+    "loader": null,
+    "mode": "'text'",
+    "on_error_handler": "None",
+    "prepend_relative_search_path": "True",
+    "restricted_namespace": "True",
+    "strict": "True",
+    "strict_tags": "False",
+    "tokenizer": "None",
+    "trim_attribute_space": "False"
+   },
+   "call": [
+    [
+     "filename",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "loader_class",
+     "POSITIONAL_OR_KEYWORD",
+     "<class 'chameleon_rs.loader.TemplateLoader'>"
+    ],
+    [
+     "package_name",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "search_path",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
+    ],
+    [
+     "config",
+     "VAR_KEYWORD",
+     null
+    ]
+   ],
+   "coroutines": [
+    "render_async"
+   ],
+   "methods": {
+    "__call__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "kwargs",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "__getitem__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "cook_check": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "digest": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "mtime": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "output_stream_factory": [
+     [
+      "iterable",
+      "POSITIONAL_ONLY",
+      "()"
+     ]
+    ],
+    "parse": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "read": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "render": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "render_async": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "encoding",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "kw",
+      "VAR_KEYWORD",
+      null
+     ]
+    ],
+    "translate": [
+     [
+      "msgid",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "domain",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "mapping",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "context",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "target_language",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "default",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "value_repr": [
+     [
+      "value",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "write": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "body",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  }
+ }
+}

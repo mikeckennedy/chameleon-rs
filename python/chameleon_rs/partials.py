@@ -48,7 +48,6 @@ from chameleon_rs.web import TemplateError
 
 __all__ = [
     'HTML',
-    'PartialRenderer',
     'PartialsException',
     'clear',
     'extend_model',
@@ -130,10 +129,21 @@ def register_extensions(template_folder: str, auto_reload: bool = False, cache_i
     that; ``chameleon_rs.configure`` also configures the framework integrations). A second call
     is ignored unless ``cache_init`` is false. Raises ``PartialsException`` for a missing
     folder."""
-    if has_registered_extensions and cache_init:
-        return
-    _settings.check_folder(template_folder, PartialsException)
-    _settings.install(partials_settings=_settings.Settings(str(template_folder), bool(auto_reload), True))
+    with _settings.lock:
+        if has_registered_extensions and cache_init:
+            return
+        _settings.check_folder(template_folder, PartialsException)
+        # As the integrations' `global_init`: what a `configure()` turned on for every template stays.
+        base = _settings.first_configured()
+        settings = _settings.Settings(
+            str(template_folder),
+            bool(auto_reload),
+            True,
+            base.strict_tags if base else None,
+            base.strict_names if base else None,
+            base.builtins if base else None,
+        )
+        _settings.install(partials_settings=settings)
 
 
 def extend_model(model: Optional[dict[str, Any]]) -> dict[str, Any]:
@@ -149,7 +159,7 @@ def extend_model(model: Optional[dict[str, Any]]) -> dict[str, Any]:
 
 
 def clear() -> None:
-    """Forgets the folder partials use, for tests."""
+    """Forgets the folder partials use. ``chameleon_rs.clear()`` resets everything."""
     _settings.install(partials_settings=None)
 
 
@@ -276,7 +286,11 @@ def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
     if caller is None:
         return False
     names = getattr(caller, '__dict__', {}).get('extra_builtins')
-    return names is not None and names is not settings.loader.kwargs.get('extra_builtins')
+    # The names and their values, not the mapping: two configurations with the same names (the
+    # views' and the partials' folders set apart) hold a copy each.
+    return names is not None and (
+        names.keys() != settings.builtins.keys() or any(names[k] is not v for k, v in settings.builtins.items())
+    )
 
 
 def _file_id(path: str) -> Optional[FileId]:

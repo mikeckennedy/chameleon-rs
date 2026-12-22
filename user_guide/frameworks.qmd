@@ -38,7 +38,8 @@ import flask
 import chameleon_rs.flask as chameleon
 
 app = flask.Flask(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -55,7 +56,8 @@ import quart
 import chameleon_rs.flask as chameleon
 
 app = quart.Quart(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -166,8 +168,11 @@ def main(global_config, **settings):
 Flask, FastAPI, Starlette, Robyn and Litestar have the same decorator API, so what you learn
 on one carries over:
 
-- **`configure(template_folder=..., auto_reload=..., app=app)`** is the same call as
-  `chameleon_rs.configure()`: one setup for views, partials and Markdown. Every call applies.
+- **`configure(template_folder=..., auto_reload=..., app=app)`** sets the folder and how templates
+  load, for the views and for `render_partial`. Every call applies. Strict checks, Markdown and
+  `partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), which covers
+  every integration. In Flask and Quart, a call with both `app=` and a folder is for
+  [that app only](flask.qmd#one-configuration-per-app), so give them in two calls, as above.
   `global_init(...)` is the original libraries' name and still works.
 - **`@template('page.pt')`** renders what the view returns: a `dict`, any mapping, a dataclass
   or a Pydantic model. A framework response passes through unchanged, for redirects.
@@ -220,9 +225,10 @@ no startup hook). Each guide has the details.
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, the error pages and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). Starlette's `Templates` and Litestar's `ChameleonEngine` refuse names
-that reach outside their folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and the error pages are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()`, Starlette's `Templates`, Litestar's `ChameleonEngine` and
+Robyn's `ChameleonTemplate` always refuse them.
 :::

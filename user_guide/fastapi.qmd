@@ -58,8 +58,9 @@ with TestClient(app) as client:
 The decorated view keeps its signature, so path and query parameters, `Depends`, validation
 errors and the OpenAPI docs are exactly what they would be without `@template`.
 
-`configure()` here is the same call as `chameleon_rs.configure()`, so it also tells
-`render_partial` where templates live. `app=` turns on the decorator-order check below.
+`configure()` here sets the folder for `render_partial` too. Strict checks, Markdown and
+`partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), and a call here keeps them.
+`app=` turns on the decorator-order check below.
 
 ## Decorator order
 
@@ -167,11 +168,11 @@ print(response.status_code, response.text)
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `chameleon_rs.starlette.Templates`, the Jinja drop-in, refuses names that
-reach outside its folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` always refuses them.
 :::
 
 ## Rendering without the decorator

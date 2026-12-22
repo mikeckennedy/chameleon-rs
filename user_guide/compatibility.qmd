@@ -12,15 +12,15 @@ follows `master`: see [Ahead of Chameleon 4.6.1](#ahead-of-chameleon-4.6.1).
 
 ## How it's measured
 
-Each level is a check that runs on every change:
+All of these run before every release:
 
 | Check | Result |
 |---|---|
-| **Chameleon's own test suite.** All 255 tests, vendored unmodified, run against chameleon-rs. | Every test that passes on Chameleon passes on chameleon-rs: 249 of 249. The other 6 depend on the test environment and are skipped on both engines. |
+| **Chameleon's own test suite.** All 255 tests, vendored unmodified, run against chameleon-rs. | Every test that passes on Chameleon passes on chameleon-rs: 249 of 249. The other 6 depend on the test environment, on Chameleon too, and aren't counted. |
 | **Fixture renders.** Every input template in Chameleon's test suite, rendered by both engines. | All 122 byte-identical. |
-| **Differential fuzzing.** Generated templates, models and expressions, rendered by both engines and compared. | No differences in 20,000 examples per generator. |
+| **Differential fuzzing.** Generated templates, models and expressions, rendered by both engines and compared. | No differences but those below, in runs of 20,000 examples per generator. |
 | **Integration suites.** The test suites of fastapi-chameleon, chameleon-flask, chameleon-robyn, chameleon_partials, litestar-chameleon, pyramid_chameleon, z3c.pt (Zope and Plone's page templates) and Zope 6.3 (`Products.PageTemplates`, `Products.Five`), unmodified, on chameleon-rs. | All pass. |
-| **Real sites.** Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts. | Every page byte-identical. |
+| **Real sites.** Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts (October 2026). Since then, before a release, both engines render the sites' templates and the results are compared. | Every page byte-identical, and still no differences in the templates. |
 
 The upstream suite and the fuzzers compare output byte for byte, and they also compare the
 type and message of any error a template raises.
@@ -40,15 +40,16 @@ type and message of any error a template raises.
 
 ## Known differences
 
-These are deliberate. Each comes from chameleon-rs compiling to a native program rather than
-to Python source code.
+These are deliberate. The ones in this table come from chameleon-rs compiling to a native program
+rather than to Python source code.
 
 | Area | Chameleon | chameleon-rs |
 |---|---|---|
 | `template.source` | The generated Python module's code. | With `keep_source=True`, a readable dump of the compiled program. It isn't Python. |
 | Custom expression types | A class whose compiler returns Python AST statements. | Supported through a bridge that wraps the AST in a Python function, at the speed of an ordinary Python call. Subclasses of Chameleon's own types (`PythonExpr`, `ExistsExpr`, ..., as z3c.pt has) work the same way. Types that depend on Chameleon's compiler internals beyond that interface aren't supported. See [Custom expression types](../language/expressions.qmd#custom-expression-types). |
 | `CHAMELEON_CACHE` | Writes the generated modules to disk and loads them on the next start. | Checks the directory but writes nothing. Compiling is about 70x faster than Chameleon, so there's little to cache. |
-| Code-generation modules | `chameleon.nodes`, `chameleon.program`, `chameleon.zpt.program`, `chameleon.benchmark`. | Not provided, since chameleon-rs doesn't generate code. Importing them raises `ModuleNotFoundError`. |
+| `PathExpr` and `IdentityExpr` in `chameleon.tales` | Expression types that no template uses unless you register them. | Not provided. |
+| Code-generation modules | `chameleon.nodes`, `chameleon.program`, `chameleon.zpt.program`, `chameleon.benchmark`. | Not provided, since chameleon-rs doesn't generate code. Importing them raises `ModuleNotFoundError`. `chameleon.compiler` has only what expression types use (`ExpressionEngine`, `ExpressionCompiler` and `ExpressionEvaluator`), not `Compiler` and its parts. |
 
 ### Code blocks
 

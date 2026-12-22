@@ -43,7 +43,8 @@ chameleon_rs.configure(
 How it behaves:
 
 - **An option you leave out keeps its current value.** So
-  `configure(partial_search='registered')` changes only the search mode.
+  `configure(partial_search='registered')` changes only the search mode. If partials and a framework
+  module were given different folders, a call without `template_folder` leaves each where it is.
 - **Every call applies.** There's no `cache_init` as in chameleon_partials,
   chameleon-flask and fastapi-chameleon, so a second call with a different folder takes effect.
 - **It's safe with threads.** Each configuration is an immutable object that's swapped in whole,
@@ -52,7 +53,9 @@ How it behaves:
 - **`builtins` replaces the earlier names whole.** `configure(builtins={})` removes them.
 - **`partial_search` and the Markdown settings don't need a folder.** Every other option
   needs one, on the first call.
-- It returns the new settings, and raises `chameleon_rs.web.TemplateError` for a missing
+- It returns the settings in use: an object with an attribute for each folder option, for reading
+  only, or `None` when no folder is configured yet (after only Markdown or `partial_search`
+  settings). It raises `chameleon_rs.web.TemplateError` for a missing
   folder, or `ValueError` for an unknown `partial_search`, an invalid Markdown setting or an
   invalid `builtins` name (`TypeError` for a setting of the wrong type). A call that raises
   changes nothing.
@@ -74,10 +77,12 @@ settings = chameleon_rs.configure(partial_search='registered')
 print(settings.auto_reload)
 ```
 
-For tests, `chameleon_rs.partials.clear()`, `chameleon_rs.flask.clear()`,
-`chameleon_rs.fastapi.clear()`, `chameleon_rs.starlette.clear()`, `chameleon_rs.robyn.clear()` and
-`chameleon_rs.litestar.clear()` forget the configuration again. Starlette's `Templates()` and
-Litestar's `ChameleonEngine()` without a directory use this configuration too.
+For tests, `chameleon_rs.clear()` forgets all of it again. Each framework module and
+`chameleon_rs.partials` also has a `clear()`, which forgets only its own folder.
+
+Starlette's `Templates()` and Litestar's `ChameleonEngine()` without a directory use this
+configuration too. Given a directory, they use their own options, not `builtins` or the strict
+settings from here.
 
 `chameleon_rs.flask.configure(..., app=app)` sets a configuration for one Flask or Quart app
 only. See [Flask and Quart](flask.qmd#one-configuration-per-app).
@@ -157,6 +162,7 @@ The common ones:
 | `strict` | `True` | Compile every expression up front. `False` only requires an expression to be valid when it's evaluated. |
 | `restricted_namespace` | `True` | `False` passes unknown namespaces and prefixes through, for Alpine.js or Vue. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | chameleon-rs only. An unclosed element carrying `tal:`, `metal:` or `i18n:` attributes is a `ParseError` at its start tag, instead of an error far away or none at all. See [Catching unclosed tags](strict-tags.qmd). |
+| `concurrent` | `False` | chameleon-rs only. `render_async` renders `render_partial` calls with awaitable arguments concurrently. See [Async rendering](async.qmd). |
 | `trim_attribute_space` | `False` | Strip extra whitespace between attributes. |
 | `implicit_i18n_translate` | `False` | Mark the text in every element for translation. |
 | `implicit_i18n_attributes` | empty | Attribute names (lowercase) to mark for translation. |
@@ -202,6 +208,7 @@ These are read once, when chameleon-rs is imported, as Chameleon reads them. The
 | `CHAMELEON_DEBUG` | Templates keep their body and a dump of their compiled program, and use a module loader in a temporary directory. |
 | `CHAMELEON_STRICT_TAGS` | chameleon-rs only. The default for `strict_tags`, for `configure()` and every template: unclosed elements carrying template attributes are errors. See [Catching unclosed tags](strict-tags.qmd). |
 | `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`: the decorator APIs refuse template names that could leave the template folder. See [Security](security.qmd#template-names-from-requests). |
+| `CHAMELEON_CONCURRENT_LIMIT` | chameleon-rs only. How many tasks one `render_async` starts at most for concurrent calls and partials (default 64). See [Async rendering](async.qmd#running-helpers-concurrently). |
 | `CHAMELEON_CACHE` | A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn't write compiled programs to disk: compiling is fast enough not to need it. |
 
 Unknown `CHAMELEON_*` variables are logged as warnings, as in Chameleon.

@@ -137,9 +137,8 @@ type wins; the same with stock Litestar): annotate it `-> Template`.
 
 Litestar's template protocol is synchronous: its `Template` response calls the engine's
 `render()` while it builds the response, on the event loop. `ChameleonEngine` can't change
-that, so a `Template` response never awaits anything and a slow page blocks the loop while it
-renders. For an `async def` handler that should render without blocking, use the decorator
-API below, which renders with `render_async`.
+that, so a `Template` response never awaits anything: load its data first. For an `async def` handler
+whose template awaits its data, use the decorator API below, which renders with `render_async`.
 
 ## The decorator API
 
@@ -182,8 +181,10 @@ with TestClient(app) as client:
 It is the API of the other framework modules:
 
 - `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None,
-  check_order=True)`, the same call as `chameleon_rs.configure()`; `global_init(folder,
-  auto_reload, cache_init)` configures the handlers only.
+  check_order=True)` sets the folder for the handlers, `ChameleonEngine()` and
+  `render_partial`; `global_init(folder, auto_reload, cache_init)` configures the handlers
+  only. Strict checks, Markdown and `partial_search` are set with
+  [`chameleon_rs.configure()`](configuration.qmd).
 - `@template`, `@template()`, `@template('page.pt', content_type=..., status_code=...)`
   (`mimetype=` works too). Bare, it renders `{module}/{function}.html`, or `.pt`. The handler
   returns a dict, a mapping, a dataclass or a Pydantic model; a `litestar.Response` (a
@@ -238,11 +239,11 @@ Chameleon's `ValueError`, as in the other integrations; `ChameleonEngine` raises
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `ChameleonEngine` refuses names that reach outside its folder, as
-Litestar's Jinja engine does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `ChameleonEngine` always refuse them.
 :::
 
 ## Decorator order

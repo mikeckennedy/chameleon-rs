@@ -43,8 +43,9 @@ with `Content-Type: text/html; charset=utf-8`. The decorated handler keeps its s
 Robyn passes it the same request parts (`request`, `query_params`, path parameters, ...) as
 without `@template`.
 
-`configure()` here is the same call as `chameleon_rs.configure()`, so it also tells
-`render_partial` where templates live. `app=` turns on the decorator-order check below.
+`configure()` here sets the folder for `render_partial` too. Strict checks, Markdown and
+`partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), and a call here keeps them.
+`app=` turns on the decorator-order check below.
 `global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)`
 is chameleon-robyn's call and still works.
 
@@ -161,10 +162,12 @@ async def video(name):
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()`,
-`ChameleonTemplate.render_template()` and `render_partial()` are looked up as the original
-libraries look them up, which allows `..` and absolute paths. Write them in your code; never
-build one from a request (a path or query parameter, a header).
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `ChameleonTemplate` always refuse them (`ChameleonTemplate` with
+`chameleon_rs.web.TemplateNotFound`, as for a missing template).
 :::
 
 ## Rendering without the decorator

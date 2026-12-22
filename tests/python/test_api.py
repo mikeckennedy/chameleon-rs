@@ -794,7 +794,8 @@ COMPAT = """
         PageTemplate('<p tal:content="1 +">x</p>')
     except ExpressionError as e:
         print(type(e).__module__, e.offset)
-    for name in ('chameleon.nodes', 'chameleon.zpt.program', 'chameleon._native', 'chameleon._rewrite', 'chameleon.compat'):
+    for name in ('chameleon.nodes', 'chameleon.zpt.program', 'chameleon._native', 'chameleon._rewrite', 'chameleon.compat',
+                 'chameleon.shadow', 'chameleon.flask'):
         try:
             __import__(name)
         except ModuleNotFoundError as e:
@@ -1040,3 +1041,61 @@ def test_concurrent_loads_share_one_template(tmp_path: Path) -> None:
     for t in threads:
         t.join()
     assert len({id(t) for t in found}) == 1
+
+
+def test_clear_resets_everything(tmp_path: Path) -> None:
+    (tmp_path / 'p.pt').write_text('<b>${site}</b>')
+    chameleon_rs.configure(
+        template_folder=str(tmp_path),
+        strict_tags=True,
+        builtins={'site': 'S'},
+        partial_search='registered',
+        markdown=True,
+        markdown_cache=5,
+    )
+    assert chameleon_rs.render_partial('p.pt').html_text == '<b>S</b>'
+    chameleon_rs.clear()
+    settings = chameleon_rs._settings
+    assert settings.partials is None
+    assert set(settings.views.values()) == {None}
+    assert (settings.search_mode, settings.markdown_profiles) == (settings.DEFAULT_SEARCH, {})
+    assert settings.markdown_cache_size == settings.DEFAULT_MARKDOWN_CACHE
+    with pytest.raises(chameleon_rs.web.TemplateError):
+        chameleon_rs.configure(auto_reload=True)
+
+
+def test_configure_keeps_folders_set_apart(tmp_path: Path) -> None:
+    flask = pytest.importorskip('chameleon_rs.flask')
+    fastapi = pytest.importorskip('chameleon_rs.fastapi')
+    views, partials = tmp_path / 'views', tmp_path / 'partials'
+    for folder in (views, partials):
+        folder.mkdir()
+        (folder / 'p.pt').write_text(f'{folder.name} ${{site}}')
+    settings = chameleon_rs._settings
+
+    def slot(name: str) -> Any:
+        return settings.partials if name == 'partials' else settings.views[name]
+
+    def folders() -> tuple[str, str]:
+        return Path(slot('flask').template_folder).name, Path(slot('partials').template_folder).name
+
+    chameleon_rs.clear()
+    flask.global_init(str(views))
+    chameleon_rs.partials.register_extensions(str(partials))
+    # A setting that names no folder moves neither, whichever `configure()` it is.
+    chameleon_rs.configure(builtins={'site': 'S'})
+    assert folders() == ('views', 'partials')
+    flask.configure(auto_reload=True)
+    assert folders() == ('views', 'partials')
+    assert slot('flask').auto_reload and slot('partials').auto_reload
+    assert flask.render('p.pt') == 'views S'
+    assert chameleon_rs.render_partial('p.pt').html_text == 'partials S'
+    # What wasn't configured starts from the partials' folder.
+    assert Path(slot('fastapi').template_folder).name == 'partials'
+    fastapi.configure(str(views))
+    chameleon_rs.configure(strict_tags=True)
+    assert slot('partials').loader is slot('fastapi').loader
+    # With a folder, everything moves to it.
+    chameleon_rs.configure(str(partials))
+    assert folders() == ('partials', 'partials')
+    chameleon_rs.clear()

@@ -37,9 +37,8 @@ templates = PageTemplateLoader(folder, strict_tags=True)
 html = templates['home/index.pt'](title='Home', videos=videos)
 ```
 
-`strict_tags=True` (or `CHAMELEON_STRICT_TAGS=1` in the environment) catches unclosed elements
-with TAL/METAL/i18n attributes and misspelled attribute names (such as `tal:deifne`) at compile
-time instead of silently ignoring them. `strict_names=True` (or `CHAMELEON_STRICT_NAMES=1`)
+`strict_tags=True` (or `CHAMELEON_STRICT_TAGS=1` in the environment) makes an unclosed
+element that carries TAL/METAL/i18n attributes an error at compile time, at its start tag. `strict_names=True` (or `CHAMELEON_STRICT_NAMES=1`)
 makes the framework integrations' `@template`, `render` and `response` reject template names
 that could escape `template_folder`.
 
@@ -111,8 +110,9 @@ Raw HTML in the text is escaped by default; a profile such as
 
 ## Known differences and additions over Chameleon
 
-- `strict_tags=True` (`CHAMELEON_STRICT_TAGS=1`) reports unclosed tags carrying TAL/METAL/i18n
-  attributes and unknown `tal:`/`metal:`/`i18n:` attributes as `ParseError` at the offending tag.
+- `strict_tags=True` (`CHAMELEON_STRICT_TAGS=1`) reports an unclosed tag that carries TAL/METAL/i18n
+  attributes as a `ParseError` at that tag. (An unknown attribute such as `tal:deifne` is always a
+  compile error, as in Chameleon.)
 - `chameleon_rs.template.HTML5_BOOLEAN_ATTRIBUTES` provides the full WHATWG HTML5 boolean
   attribute set (`hidden`, `required`, `novalidate`, `inert`, ...) for `boolean_attributes=...`.
 - `repeat.item.first('attr')` and `repeat.item.last('attr')` detect group boundaries in

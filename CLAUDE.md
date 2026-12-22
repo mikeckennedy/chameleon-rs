@@ -48,6 +48,8 @@ package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Ch
 - Files that port Chameleon logic start with a comment naming the source file and noting it
   was modified (license requirement).
 - Positions shown to Python users are code-point offsets, not byte offsets.
+- The public API is frozen for 1.x (`user_guide/stability.qmd`, `tests/python/test_public_api.py`):
+  add names and optional arguments, never remove or change one.
 - Default behavior must match Chameleon exactly; new capabilities (async, concurrency) are
   opt-in.
 - No runtime Python dependencies, ever: the package imports only the standard library and must

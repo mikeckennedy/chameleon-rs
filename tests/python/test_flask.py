@@ -728,3 +728,33 @@ def test_flask_escape_hatch_and_app_type(folder: Path) -> None:
     assert app.test_client().get('/html').get_data(as_text=True) == '<h1>Hello 2 -!</h1>'
     with pytest.raises(TypeError, match='Flask or Quart application, not Blueprint'):
         ours.configure(app=flask.Blueprint('b', __name__))
+
+
+def test_app_alone_checks_the_order_and_stores_nothing(folder: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    app = misordered_flask_app()  # calls `configure(app=app)`
+    assert ours.EXTENSION not in app.extensions
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError):
+        app.test_client().get('/fine')
+
+    app = flask.Flask('follows')
+    ours.configure(app=app)
+
+    @app.get('/')
+    @ours.template('home/index.pt')
+    def index() -> Any:
+        return {'a': 1}
+
+    assert app.test_client().get('/').get_data(as_text=True) == '<h1>Hello 1 -!</h1>'
+    # The app follows the process-wide folder, whenever that is set.
+    other = tmp_path_factory.mktemp('other')
+    (other / 'home').mkdir()
+    (other / 'home' / 'index.pt').write_text('<h2>${a}</h2>')
+    chameleon_rs.configure(template_folder=str(other))
+    assert app.test_client().get('/').get_data(as_text=True) == '<h2>1</h2>'
+
+
+def test_app_alone_needs_no_folder_yet() -> None:
+    chameleon_rs.clear()
+    app = flask.Flask('early')
+    ours.configure(app=app)
+    assert ours.EXTENSION not in app.extensions

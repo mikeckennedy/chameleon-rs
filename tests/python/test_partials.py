@@ -4,6 +4,7 @@ or the exception's type and whole formatted message."""
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 import sys
@@ -737,3 +738,28 @@ def test_case_spellings_of_a_partial_are_one_template(folder: Path) -> None:
     settings = chameleon_rs._settings.partials
     assert settings is not None
     assert len(settings.loader.registry) == 1
+
+
+def test_register_extensions_keeps_the_settings_of_configure(configured: Path) -> None:
+    (configured / 'p.pt').write_text('<b>${site}</b>')
+    (configured / 'open.pt').write_text('<ul tal:condition="True"><li>1</li>')
+    chameleon_rs.configure(strict_tags=True, builtins={'site': 'S'})
+    chameleon_rs.partials.register_extensions(str(configured), cache_init=False)
+    assert chameleon_rs.render_partial('p.pt').html_text == '<b>S</b>'
+    with pytest.raises(chameleon_rs.exc.ParseError):
+        chameleon_rs.render_partial('open.pt')
+
+
+def test_partials_with_the_same_builtins_load_as_registered(configured: Path) -> None:
+    """The page's configuration and the partials' hold the same names in two mappings: the
+    page's partials still come from the registered loader, and reload as it says."""
+    (configured / 'page.pt').write_text("${render_partial('p.pt')}")
+    (configured / 'p.pt').write_text('<b>${site}</b>')
+    chameleon_rs.configure(builtins={'site': 'S'})
+    settings: Any = chameleon_rs._settings.partials
+    page = settings.loader.load('page.pt')
+    chameleon_rs.partials.register_extensions(str(configured), auto_reload=True, cache_init=False)
+    assert page() == '<b>S</b>'
+    (configured / 'p.pt').write_text('<i>${site}</i>')
+    os.utime(configured / 'p.pt', (2**31 - 9, 2**31 - 9))
+    assert page() == '<i>S</i>'

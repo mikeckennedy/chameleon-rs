@@ -168,15 +168,14 @@ def configure(
             if check_order:
                 _fastapi.watch_app(app)
             return
-    settings = _settings.build(
+    _settings.configure_view(
+        'fastapi',
         template_folder,
-        auto_reload,
-        restricted_namespace,
+        auto_reload=auto_reload,
+        restricted_namespace=restricted_namespace,
         builtins=builtins,
-        base=_settings.views['fastapi'] or _settings.partials,
         error=FastAPIChameleonException,
     )
-    _settings.install(partials_settings=settings, views_settings={'fastapi': settings})
     if app is not None and check_order:
         _fastapi.watch_app(app)
 
@@ -204,8 +203,9 @@ def global_init(
 
 
 def clear() -> None:
-    """Forgets the views' process-wide configuration, so a later ``configure()`` /
-    ``global_init()`` starts afresh. Mostly useful in tests."""
+    """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
+    effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
+    template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
     _fastapi.clear()
 
 

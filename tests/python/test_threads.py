@@ -3,6 +3,7 @@
 import re
 import sys
 import sysconfig
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -201,3 +202,27 @@ def test_many_threads_render_async_on_their_own_loops(tmp_path: Path, configured
     assert len(results) == 50 * 96
     for n, out in results:
         assert out == expected[n % 8], n
+
+
+def test_configure_and_clear_at_once_leave_one_or_the_other(tmp_path: Path) -> None:
+    settings = chameleon_rs._settings
+    for _ in range(500):
+        both = threading.Barrier(2)
+
+        def configure(both: threading.Barrier = both) -> None:
+            both.wait()
+            chameleon_rs.configure(str(tmp_path), partial_search='registered', markdown=True)
+
+        def clear(both: threading.Barrier = both) -> None:
+            both.wait()
+            chameleon_rs.clear()
+
+        threads = [threading.Thread(target=f) for f in (configure, clear)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        on = settings.partials is not None
+        assert on == chameleon_rs.partials.has_registered_extensions
+        assert on == (settings.search_mode == 'registered') == bool(settings.markdown_profiles)
+    chameleon_rs.clear()

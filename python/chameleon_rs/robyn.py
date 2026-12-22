@@ -392,15 +392,14 @@ def configure(
             if check_order:
                 _robyn.watch_app(app)
             return
-    settings = _settings.build(
+    _settings.configure_view(
+        'robyn',
         template_folder,
-        auto_reload,
-        restricted_namespace,
+        auto_reload=auto_reload,
+        restricted_namespace=restricted_namespace,
         builtins=builtins,
-        base=_settings.views['robyn'] or _settings.partials,
         error=ChameleonRobynException,
     )
-    _settings.install(partials_settings=settings, views_settings={'robyn': settings})
     if app is not None and check_order:
         _robyn.watch_app(app)
 
@@ -429,8 +428,9 @@ def global_init(
 
 
 def clear() -> None:
-    """Forgets the handlers' process-wide configuration, so a later ``configure()`` /
-    ``global_init()`` starts afresh. Mostly useful in tests."""
+    """Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes
+    effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
+    template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
     _robyn.clear()
 
 

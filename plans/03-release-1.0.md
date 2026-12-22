@@ -240,3 +240,15 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   now compared with the build's), builds that didn't insist on `Cargo.lock`, and wrong recovery advice.
   This differs from diskcache-oxide in those places. Still open: the publishers on pypi.org and
   test.pypi.org, which only Michael can add, and the TestPyPI rehearsal, which needs the merge to `main`.
+- 2026-12-22: phase 5. `user_guide/stability.qmd` is the promise, `test_public_api.py` holds us to it
+  (227 names), and `SECURITY.md` is there with GitHub's private reporting on. Zope 6.3's suite passes on
+  1.0 (1,736 tests). The real sites could not be crawled again: their October adapters no longer exist.
+  Instead, a scan of their 239 templates found none using a construct whose output changed, and both
+  engines render them alike (238 identical, 1 raising the same error). `response(mimetype=...)` stays a
+  template variable (architecture.md). Two reviews: the Rust architect found that a `configure()` without
+  a folder moved an app set up with two folders, a race between `configure()` and `clear()` on
+  free-threaded builds, and that the freeze test missed all ten breaking changes it tried; a fresh reader
+  ran every example in the guide and found a README claim, a security policy and a promise page that said
+  more than is true. All fixed. Left for 1.x: `ErrorPage` can't be unpickled, `install()` followed by
+  `install(integrations=False)` keeps the aliases already made, and Robyn can send a charset twice. Phase 6
+  runs the fuzzers at 20,000 examples, which the compatibility page claims.

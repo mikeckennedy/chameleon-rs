@@ -202,8 +202,10 @@ def configure(
 ) -> None:
     """Configures where templates live and how they load: for the whole process (the same as
     ``chameleon_rs.configure``: for views and for ``render_partial``), or, with ``app``, for that
-    Flask app's views only (stored in ``app.extensions['chameleon_rs']``). Settings left out keep
-    their current values.
+    Flask app's views only (stored in ``app.extensions['chameleon_rs']``; a ``render_partial``
+    called from Python code still uses the process-wide folder). Settings left out keep their
+    current values, and with only ``app`` given nothing is stored: the app's views keep
+    following the process-wide configuration.
 
     With ``app``, the app also checks its views (Flask has no startup hook: before its first
     request; Quart: when it starts serving, and before its first request): a view registered by
@@ -221,7 +223,11 @@ def configure(
     """
     if app is not None:
         _flask.check_app(app)
-        base = app.extensions.get(EXTENSION) or _settings.views['flask']
+        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
+            if check_order:
+                _flask.watch_app(app)
+            return
+        base = app.extensions.get(EXTENSION) or _settings.views['flask'] or _settings.partials
         app.extensions[EXTENSION] = _settings.build(
             template_folder,
             auto_reload,
@@ -233,15 +239,14 @@ def configure(
         if check_order:
             _flask.watch_app(app)
         return
-    settings = _settings.build(
+    _settings.configure_view(
+        'flask',
         template_folder,
-        auto_reload,
-        restricted_namespace,
+        auto_reload=auto_reload,
+        restricted_namespace=restricted_namespace,
         builtins=builtins,
-        base=_settings.views['flask'] or _settings.partials,
         error=FlaskChameleonException,
     )
-    _settings.install(partials_settings=settings, views_settings={'flask': settings})
 
 
 def global_init(
@@ -266,8 +271,9 @@ def global_init(
 
 
 def clear() -> None:
-    """Forgets the views' process-wide configuration, so a later ``configure()`` /
-    ``global_init()`` starts afresh. Mostly useful in tests."""
+    """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
+    effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
+    template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
     _flask.clear()
 
 

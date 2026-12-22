@@ -16,6 +16,9 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
 3. **`make test-matrix`** on the Mac mini: both suites on six Pythons, on macOS and Linux arm64, and the
    integration suites on 3.14. Then `PLATFORMS=linux-x86_64 PYTHONS=3.14 make test-matrix`: the release build
    runs only Chameleon's suite on x86_64, not ours. (Emulated there, so slow; a timing test may fail.)
+   The compatibility page also claims two checks no target runs: the fuzzers at 20,000 examples
+   (`CHAMELEON_RS_FUZZ_EXAMPLES=20000 venv/bin/python -m pytest -q tests/python/test_*fuzz.py tests/python/test_parser.py`)
+   and Zope's own suite (`plans/02-zope-integration.md`).
 4. **Merge to `main`**, then build that commit:
 
    ```sh

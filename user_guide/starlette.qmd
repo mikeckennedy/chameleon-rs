@@ -5,7 +5,7 @@ title: "Starlette"
 `chameleon_rs.starlette` renders templates from Starlette endpoints, two ways:
 
 - `Templates`, a drop-in for Starlette's `Jinja2Templates`, with an async
-  `TemplateResponse_async` that never blocks the event loop.
+  `TemplateResponse_async` that awaits data while the page renders.
 - The decorator API of the [Flask](flask.qmd) and [FastAPI](fastapi.qmd) modules: an endpoint
   returns its model and `@template` renders it.
 
@@ -80,8 +80,8 @@ media_type=None, background=None)` behaves as Starlette's:
   attributes are the page template's: `filename` is its full path.)
 - A missing template raises `chameleon_rs.web.TemplateNotFound` (also importable from
   `chameleon_rs.starlette`): catch it where you caught `jinja2.TemplateNotFound`. It is a
-  `ValueError` and a `LookupError`. Only `Templates` raises it: `PageTemplateLoader`, the
-  decorator API and `render_partial` raise Chameleon's plain `ValueError`.
+  `ValueError` and a `LookupError`. `PageTemplateLoader`, the decorator API and `render_partial`
+  raise Chameleon's plain `ValueError`.
 - A name that could reach outside the template folder (absolute, a `..` segment, a backslash,
   a drive letter or a `package:` spec) is refused with `TemplateNotFound`, as Jinja's
   `FileSystemLoader` refuses it.
@@ -111,10 +111,13 @@ with a `DeprecationWarning`; `Templates` raises a `TypeError` saying the request
 And 0.x adds `request` to a `context={}` you pass in (1.x, and `Templates`, give an empty
 context a new dict, leaving yours untouched).
 
-## Rendering without blocking the event loop
+## Awaiting data while a page renders
 
-Jinja's `TemplateResponse` renders on the event loop: while a big page renders, nothing else
-runs. `TemplateResponse_async` takes the same arguments and renders with `render_async`:
+`TemplateResponse` is synchronous, as Jinja's is, so everything it shows must be loaded first.
+`TemplateResponse_async` takes the same arguments and renders with `render_async`: a value that's
+awaitable is awaited where the template uses it, and other requests run while it waits. (A page that is
+all CPU work still holds the event loop while it renders: see
+[Offloading](async.qmd#offloading-a-render-to-a-thread).)
 
 ```{python}
 import asyncio
@@ -175,8 +178,9 @@ with TestClient(app) as client:
 It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
 
 - `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None,
-  check_order=True)`, the same call as `chameleon_rs.configure()`; `global_init(folder,
-  auto_reload, cache_init)` configures the views only.
+  check_order=True)` sets the folder for the views, `Templates()` and `render_partial`;
+  `global_init(folder, auto_reload, cache_init)` configures the views only. Strict checks,
+  Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd).
 - `@template`, `@template()`, `@template('page.pt', content_type=..., status_code=...)`
   (`mimetype=` works too). Bare, it renders `{module}/{function}.html`, or `.pt`. The endpoint
   returns a dict, a mapping, a dataclass or a Pydantic model; a Starlette response passes
@@ -189,7 +193,8 @@ It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
   endpoint with an error page. The error page also gets `request` and `url_for` (the data you
   pass wins), so a layout that links with `url_for` works there too.
 - `render()`, `render_async()`, `response()`, `response_async()`, `clear()`,
-  `check_views(app)`.
+  `check_views(app)`. In `response()`, every keyword but `content_type` and `status_code` is a
+  template variable, `mimetype` too.
 
 Errors are `chameleon_rs.web.TemplateError`, `NotFound`, `ErrorPage` and
 `DecoratorOrderError`, also importable from `chameleon_rs.starlette` (a missing template here
@@ -198,11 +203,11 @@ is Chameleon's `ValueError`, as in the other integrations).
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `chameleon_rs.starlette.Templates`, the Jinja drop-in, refuses names that
-reach outside its folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `Templates` always refuse them.
 :::
 
 ## Decorator order

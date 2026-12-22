@@ -89,4 +89,4 @@ def model_of(value: Any) -> Optional[dict[str, Any]]:
     return None
 
 
-__all__ = ['DecoratorOrderError', 'ErrorPage', 'NotFound', 'TemplateError', 'TemplateNotFound', 'model_of']
+__all__ = ['DecoratorOrderError', 'ErrorPage', 'NotFound', 'TemplateError', 'TemplateNotFound']

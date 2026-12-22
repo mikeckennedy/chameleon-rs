@@ -597,15 +597,14 @@ def configure(
             if check_order:
                 _litestar.watch_app(app)
             return
-    settings = _settings.build(
+    _settings.configure_view(
+        'litestar',
         template_folder,
-        auto_reload,
-        restricted_namespace,
+        auto_reload=auto_reload,
+        restricted_namespace=restricted_namespace,
         builtins=builtins,
-        base=_settings.views['litestar'] or _settings.partials,
         error=TemplateError,
     )
-    _settings.install(partials_settings=settings, views_settings={'litestar': settings})
     if app is not None and check_order:
         _litestar.watch_app(app)
 
@@ -633,8 +632,9 @@ def global_init(
 
 
 def clear() -> None:
-    """Forgets the handlers' process-wide configuration, so a later ``configure()`` /
-    ``global_init()`` starts afresh. Mostly useful in tests."""
+    """Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes
+    effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
+    template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
     _litestar.clear()
 
 
@@ -681,7 +681,8 @@ def response(
     template_file: str, content_type: str = 'text/html', status_code: Optional[int] = None, **template_data: Any
 ) -> Response[str]:
     """Renders a template into a ``litestar.Response`` (every keyword but ``content_type`` and
-    ``status_code`` is the model). ``status_code=None``: the route's (200, 201 for ``@post``)."""
+    ``status_code`` is the model, ``mimetype`` too, unlike in ``@template``). ``status_code=None``: the
+    route's (200, 201 for ``@post``)."""
     return _litestar.make_response(render(template_file, **template_data), content_type, status_code or 0)
 
 

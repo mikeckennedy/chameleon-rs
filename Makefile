@@ -205,7 +205,7 @@ test-upstream-rust: build
 # Robyn. Where venv has Robyn, test-python already ran them. The extension is built into that
 # venv (target/robyn) only when crates/, Cargo.* or pyproject.toml changed since the last build
 # there (the Python sources are an editable install): the first run costs a full build.
-ROBYN_TESTS := tests/python/test_robyn.py tests/python/test_typing.py tests/python/test_api.py::test_no_runtime_dependencies
+ROBYN_TESTS := tests/python/test_robyn.py tests/python/test_typing.py tests/python/test_public_api.py tests/python/test_api.py::test_no_runtime_dependencies
 
 test-robyn: reference
 	@if $(PY) -c 'import robyn' 2>/dev/null; then echo "test-robyn: robyn is in venv, test-python ran its tests"; else \

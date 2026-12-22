@@ -9,7 +9,7 @@
 chameleon-rs is [Chameleon](https://github.com/malthe/chameleon)'s template language on a new
 engine written in Rust. Your existing templates and code run unchanged, with byte-identical
 output, several times faster. It also adds what a modern Python web app expects: async
-rendering that never blocks the event loop on I/O, built-in integrations for Flask/Quart,
+rendering that doesn't block the event loop on I/O, built-in integrations for Flask/Quart,
 FastAPI, Starlette, Robyn and Litestar, partials, Markdown, and support for free-threaded
 Python. No runtime dependencies.
 
@@ -17,6 +17,7 @@ Python. No runtime dependencies.
 **Source: <https://github.com/mikeckennedy/chameleon-rs>** ·
 [Changelog](https://github.com/mikeckennedy/chameleon-rs/blob/main/CHANGELOG.md) ·
 [Compatibility](https://mkennedy.codes/docs/chameleon-rs/user-guide/compatibility.html) ·
+[What 1.x promises](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) ·
 [Performance](https://mkennedy.codes/docs/chameleon-rs/user-guide/performance.html)
 
 ## Install
@@ -159,10 +160,10 @@ same page in each one. Each module keeps the API of the library it replaces and 
 decorator API (`configure`, `@template`, `render`, `response`, `not_found`, `error`,
 `render_async`, `response_async`, `check_views`).
 
-**Template names come from your code.** The decorator modules and `render_partial()` look names
-up as the original libraries do (`..` and absolute paths work), so never build one from
-request data. Starlette's `Templates` and Litestar's `ChameleonEngine` refuse names that reach
-outside their folder, as Jinja does. `configure(strict_names=True)` (or
+**Template names come from your code.** The decorator modules look names up as the
+original libraries do (`..` and absolute paths work), so never build one from request data.
+`render_partial()`, Starlette's `Templates`, Litestar's `ChameleonEngine` and Robyn's
+`ChameleonTemplate` always refuse names that reach outside their folder. `configure(strict_names=True)` (or
 `CHAMELEON_STRICT_NAMES=1`) makes the decorator modules refuse them too, as "not found";
 off by default, as in the original libraries. Either way, every spelling of one file
 (`./a.pt`, `a//a.pt`, an absolute path) shares one cached template.

@@ -1758,6 +1758,33 @@ of a template that renders today are listed in D11.
   turns on for every test not marked `own_slot_error_sites`, so the differential tests and
   fuzzers still compare whole messages. Listed in D11.
 
+## The 1.0 public API (2026-12-22)
+
+- **What is public** is what `user_guide/stability.qmd` says: each module's `__all__`, and Chameleon's own
+  names in the modules we share with it, but for its parser and code generator.
+  `tests/python/public_api.json` records those names: parameters and defaults, which functions are
+  coroutines, and for classes the methods, operators, attributes (with plain values) and, for exceptions,
+  the bases. `test_public_api.py` fails when one goes away or changes, and when an addition isn't
+  recorded. New ones are recorded by running that file; it refuses to record a breaking change.
+- **A function that takes template variables as `**` keywords can't get a new argument** in 1.x: it would
+  take the variable of that name away. The test counts one as breaking. So `response()` will never take
+  `headers=`; that would need a new function.
+- **`configure()` changes each slot from that slot's own settings** when no folder is given
+  (`_settings.changed`). It used to build one configuration, from the partials', and give it to every slot,
+  which moved the views of an app set up with two folders.
+- **`_settings.lock`** is held while a configuration is read, changed and stored, listeners included. An
+  immutable `Settings` keeps a render consistent, but not two threads that configure at once: on a
+  free-threaded build about one round in 4,000 of `configure()` against `clear()` left a mixture.
+- **`PartialRenderer` and `web.model_of` left `__all__`** before the freeze: the first is how
+  `render_partial` is made, the second a helper of `_views.py`.
+- **`chameleon_rs.clear()`** is `_settings.clear`. The modules' `clear()` keep the original libraries'
+  meaning (one slot), so a test that used only those kept the strict settings and Markdown.
+- **`flask.configure(app=app)` with nothing else** stores nothing in the app. It used to store a copy of
+  the process-wide settings, so the app stopped following them; the other integrations never did.
+- **`response(mimetype=...)` stays a template variable** in Flask, Starlette, Robyn and Litestar, though
+  `@template` takes it as the content type: a page about a file may be passed that file's type, and
+  would be served as it.
+
 ## D1. Workspace shape: a pure-Rust core and a PyO3 shell
 
 ```
