@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/htmx.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="HTMX swaps part of a page with an HTML fragment the server returns. chameleon-rs has what that needs built in. Partials (chameleon_partials, built in)…">
 
-<title>HTMX – chameleon-rs | chameleon-rs</title>
+<title>HTMX | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/htmx.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/htmx.html">
+<link rel="alternate" type="text/markdown" href="htmx.md">
 
 
-  <meta name="description" content="The pattern is the one chameleon_partials was written for. Put the piece of the page HTMX replaces in its own template. The full page includes it with...">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="HTMX – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="The pattern is the one chameleon_partials was written for. Put the piece of the page HTMX replaces in its own template. The full page includes it with...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/htmx.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="HTMX – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="The pattern is the one chameleon_partials was written for. Put the piece of the page HTMX replaces in its own template. The full page includes it with...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="HTMX | chameleon-rs">
+<meta property="og:description" content="HTMX swaps part of a page with an HTML fragment the server returns. chameleon-rs has what that needs built in. Partials (chameleon_partials, built in)…">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="HTMX | chameleon-rs">
+<meta name="twitter:description" content="HTMX swaps part of a page with an HTML fragment the server returns. chameleon-rs has what that needs built in. Partials (chameleon_partials, built in)…">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -417,7 +427,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="full-page-or-fragment-from-one-view" class="level1">
 <h1>Full page or fragment from one view</h1>
 <p>HTMX sends an <code>HX-Request: true</code> header with every request it makes. One view can check it, returning the fragment to HTMX and the whole page to everyone else: a first visit, a reload, or a shared link to a URL that <code>hx-push-url</code> put in the address bar. With FastAPI:</p>
-<div id="50e37a55" class="cell" data-execution_count="2">
+<div id="f4b17d7b" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> fastapi</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.fastapi <span class="im">as</span> chameleon</span>
@@ -444,7 +454,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>        <span class="cf">return</span> <span class="cf">await</span> chameleon.response_async(<span class="st">'search/results.pt'</span>, results<span class="op">=</span>results)</span>
 <span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="cf">await</span> chameleon.response_async(<span class="st">'search/index.pt'</span>, q<span class="op">=</span>q, results<span class="op">=</span>results)</span></code></pre></div>
 </div>
-<div id="64d72d4d" class="cell" data-execution_count="3">
+<div id="c3fc1b58" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.testclient <span class="im">import</span> TestClient</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> TestClient(app)</span>
@@ -457,7 +467,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>When the back button finds a page missing from its history cache, HTMX fetches it again with <code>HX-History-Restore-Request: true</code> as well and expects the whole page, which is why <code>wants_fragment</code> checks for that header too. If a cache sits in front of the app, send <code>Vary: HX-Request</code> so it doesn’t serve one response in place of the other.</p>
-<p>Every integration has the same <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response()</a> and <a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="gdls-link gdls-code">response_async()</a>: <code>chameleon_rs.flask</code>, <code>chameleon_rs.starlette</code>, <code>chameleon_rs.robyn</code> and <code>chameleon_rs.litestar</code> as well as <code>chameleon_rs.fastapi</code>.</p>
+<p>Every integration has the same <code>response()</code> and <code>response_async()</code>: <code>chameleon_rs.flask</code>, <code>chameleon_rs.starlette</code>, <code>chameleon_rs.robyn</code> and <code>chameleon_rs.litestar</code> as well as <code>chameleon_rs.fastapi</code>.</p>
 </section>
 <section id="a-view-that-only-returns-the-fragment" class="level1">
 <h1>A view that only returns the fragment</h1>
@@ -467,12 +477,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> add(title: <span class="bu">str</span> <span class="op">=</span> fastapi.Form()):</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> db.add_todo(title)</span>
 <span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'todos'</span>: <span class="cf">await</span> db.todos()}</span></code></pre></div>
-<p>A partial is an ordinary template, so the decorators render it like any page, async views included: an <code>async def</code> view renders with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> and doesn’t block the event loop (see <a href="../user-guide/async.html">Async rendering</a>).</p>
+<p>A partial is an ordinary template, so the decorators render it like any page, async views included: an <code>async def</code> view renders with <code>render_async</code> and doesn’t block the event loop (see <a href="../user-guide/async.html">Async rendering</a>).</p>
 </section>
 <section id="from-python-without-a-framework" class="level1">
 <h1>From Python, without a framework</h1>
 <p><code>chameleon_rs.render_partial(path, **model)</code> renders a fragment anywhere: an HTMX view in a framework without an integration, a WebSocket or server-sent events handler pushing HTML, or a test. It returns an <a href="../reference/partials.HTML.html#chameleon_rs.partials.HTML" class="gdls-link gdls-code">HTML</a> object whose <code>html_text</code> is the markup:</p>
-<div id="fbb496bb" class="cell" data-execution_count="4">
+<div id="e06c52c3" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>fragment <span class="op">=</span> chameleon_rs.render_partial(<span class="st">'search/results.pt'</span>, results<span class="op">=</span>[<span class="st">'HTMX in practice'</span>])</span>
@@ -918,28 +928,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

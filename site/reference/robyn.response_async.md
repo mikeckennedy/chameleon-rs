@@ -1,13 +1,16 @@
-## robyn.response_async()
+# robyn.response_async()
 
-
-[response](flask.response.md#chameleon_rs.flask.response) as a coroutine, rendering with [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async).
-
+`response` as a coroutine, rendering with `render_async`.
 
 Usage
 
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L486-L491)
+
 ``` python
 robyn.response_async(
-    template_file, content_type="text/html", status_code=200, **template_data
+    template_file,
+    content_type="text/html",
+    status_code=200,
+    **template_data,
 )
 ```

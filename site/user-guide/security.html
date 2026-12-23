@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you…">
 
-<title>Security – chameleon-rs | chameleon-rs</title>
+<title>Security | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html">
+<link rel="alternate" type="text/markdown" href="security.md">
 
 
-  <meta name="description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you...">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Security – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Security – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Security | chameleon-rs">
+<meta property="og:description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you…">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Security | chameleon-rs">
+<meta name="twitter:description" content="Templates are code: like Python source, they run with your application’s rights, and an expression in one can do anything Python can. The data you…">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -416,7 +426,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>These are the HTML contexts where escaping <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> and the quote doesn’t make data safe.</p>
 <ul>
 <li><p><strong>Attribute names from data.</strong> <code>tal:attributes="attrs"</code> with a dictionary escapes the values but writes the keys as they are. A key such as <code>onclick="x" a</code> adds an attribute. Build attribute dictionaries from fixed names only.</p></li>
-<li><p><strong>Unquoted attributes.</strong> In <code>&lt;p title=${x}&gt;</code>, a space in the value starts a new attribute (<code>a onmouseover=alert(1)</code>). Always quote attribute values.</p></li>
+<li><p><strong>Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.</strong> In <code>&lt;p title=${x}&gt;</code>, a space in the value starts a new attribute (<code>a onmouseover=alert(1)</code>). Later versions write the value in double quotes, so it stays one attribute. Quote attribute values anyway: a template that does is safe with either engine.</p></li>
 <li><p><strong>CDATA sections.</strong> <code>&lt;![CDATA[${x}]]&gt;</code> is written unescaped. Keep data out of CDATA.</p></li>
 <li><p><strong>Inside <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code>.</strong> <code>${x}</code> there is HTML-escaped, which stops a <code>&lt;/script&gt;</code> but not a quote: <code>var name = "${x}";</code> can be broken out of. Put the data in an attribute instead and read it from JavaScript:</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode html"><code class="sourceCode html"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">div</span><span class="ot"> id</span><span class="op">=</span><span class="st">"app"</span><span class="ot"> data-user</span><span class="op">=</span><span class="st">"${user_json}"</span><span class="dt">&gt;&lt;/</span><span class="kw">div</span><span class="dt">&gt;</span></span></code></pre></div>
@@ -430,7 +440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>A name that comes from a request must never reach a lookup that accepts any path.</p>
 <ul>
 <li><strong>Safe with request data</strong>: <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>, <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a>, <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">chameleon_rs.litestar.ChameleonEngine</a> and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonTemplate</a>. They refuse names that leave their folder: absolute paths, <code>..</code> out of it, <code>package:path</code> specs, backslashes on the Jinja-style APIs. A refused name is “not found”, like a missing file. The check is on the name, so a symlink that you put inside the folder is still followed, wherever it points (Jinja’s <code>FileSystemLoader</code> does the same).</li>
-<li><strong>Names from code only</strong>: the decorator APIs (<code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response</a> in each integration), <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> and <code>load:</code> expressions. They accept <code>../</code> and absolute paths, as the original libraries and Chameleon do.</li>
+<li><strong>Names from code only</strong>: the decorator APIs (<code>@template</code>, <code>render</code>, <code>response</code> in each integration), <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> and <code>load:</code> expressions. They accept <code>../</code> and absolute paths, as the original libraries and Chameleon do.</li>
 <li><strong>Opt in for the decorator APIs</strong>: with <code>chameleon_rs.configure(strict_names=True)</code> (or <code>CHAMELEON_STRICT_NAMES=1</code>), the decorator APIs refuse the same names: absolute paths, <code>..</code> segments, backslashes, drive letters and <code>package:path</code> specs, a NUL, and surrounding whitespace. A refused name raises the <code>ValueError</code> a missing template raises (<code>Template not found: ...</code>), so existing <code>except</code> clauses still apply. It’s off by default, as in the original libraries. chameleon-rs only.</li>
 </ul>
 <p>The decorator APIs always keep one compiled template per file, however a name spells it (<code>./pages/a.pt</code>, <code>pages//a.pt</code>, an absolute path), and the names they remember for that are bounded, so <code>response(f'pages/{slug}.pt')</code> can’t grow the template cache past one template per file. A name with no file behind it (a missing absolute path or package resource, which Chameleon’s loader caches) isn’t kept either. Without <code>strict_names</code> those names can still reach files outside the template folder, so turn it on if any part of a name comes from a request.</p>
@@ -440,7 +450,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="render-data" class="level1">
 <h1>Render data</h1>
-<p>Keyword arguments to <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> become names in the template, and they win over most built-in names: <code>len</code>, <code>str</code> and other Python builtins in expressions, and <code>translate</code>, <code>target_language</code> and <code>nothing</code>. (In <code>&lt;?python ?&gt;</code> code blocks, builtins can’t be replaced.) So never pass a request’s parameters straight in, as in <code>render(**request.args)</code>: a query string of <code>?nothing=x</code> would make <code>tal:condition="nothing"</code> true. Build the data in your view from named fields, with the names the template expects.</p>
+<p>Keyword arguments to <code>render()</code> become names in the template, and they win over most built-in names: <code>len</code>, <code>str</code> and other Python builtins in expressions, and <code>translate</code>, <code>target_language</code> and <code>nothing</code>. (In <code>&lt;?python ?&gt;</code> code blocks, builtins can’t be replaced.) So never pass a request’s parameters straight in, as in <code>render(**request.args)</code>: a query string of <code>?nothing=x</code> would make <code>tal:condition="nothing"</code> true. Build the data in your view from named fields, with the names the template expects.</p>
 </section>
 <section id="errors-and-logs" class="level1">
 <h1>Errors and logs</h1>
@@ -892,28 +902,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

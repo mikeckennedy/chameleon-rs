@@ -1,10 +1,10 @@
-## robyn.generic_error()
+# robyn.generic_error()
 
-
-fastapi-chameleon's name and signature for [error()](flask.error.md#chameleon_rs.flask.error).
-
+fastapi-chameleon's name and signature for `error()`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L585-L588)
 
 ``` python
 robyn.generic_error(

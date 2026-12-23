@@ -1,10 +1,10 @@
-## robyn.error()
+# robyn.error()
 
-
-Ends the current `@template` handler with an error page: `template_file` rendered as
-
+Ends the current `@template` handler with an error page: `template_file` rendered as `text/html` with `message` (`'The URL resulted in an error.'`), `template_data` and `status_code`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L577-L582)
 
 ``` python
 robyn.error(
@@ -13,6 +13,3 @@ robyn.error(
     **template_data,
 )
 ```
-
-
-`text/html` with `message` (`'The URL resulted in an error.'`), `template_data` and `status_code`.
