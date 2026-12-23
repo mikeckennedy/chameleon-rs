@@ -265,3 +265,17 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   Two reviews: a fresh reader planted seven faults that the first soak script missed, so it was rewritten,
   and the Rust architect found more of the races. The first 8-hour soak was stopped after two minutes for
   a false alarm: the script mangled its own expected text when a random id contained its sample id.
+- 2026-12-22: before the release, the code was gone over for people to read (Michael's request; tag
+  `pre-humanize` is local). In order: comments and docstrings, code nothing used, duplicated code and
+  long modules, the core crate's long files, the long test files, the extension crate's long files, and
+  the leading underscores of internal names. Each part had its own fresh review, and none found a change
+  in behaviour beyond the fixes below. What they did find, all fixed: the soak script excused more
+  errors around `clear()` than it should and served web pages from one thread only, the `match` code
+  had lost its license notice, a test of interrupted renders proved nothing, and two tests needed
+  packages they didn't ask for, and the stability page had stopped excluding Chameleon's own underscore
+  names from the promise.
+  Reading the code closely found bugs too, each now with a test: an async render dropped while waiting
+  could stay in memory for good, a `tal:case` in a fill with its `tal:switch` outside raised our
+  internal error, a `default_marker` of `None` was ignored, and an unpacking message lacked its count.
+  Speed against `164932e`, before any code moved, one release build each: the same or up to 1.6% faster.
+  Because the shipping code changed, phase 6 runs again on it, soak included.
