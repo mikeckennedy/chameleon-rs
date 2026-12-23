@@ -57,7 +57,7 @@ DEV_GROUPS ?= --group dev --group docs
 
 dev: reference temp/litestar-chameleon
 	uv pip install --python $(PY) $(DEV_GROUPS) -e temp/chameleon -e temp/chameleon_partials
-	@# test_litestar compares with litestar-chameleon. It depends on stock Chameleon, so it can't
+	@# test_litestar_engine compares with litestar-chameleon. It depends on stock Chameleon, so it can't
 	@# be in the dev group: `maturin develop` installs that group into the integration venv,
 	@# which must not have stock Chameleon.
 	$(call checkout,temp/litestar-chameleon,$(LITESTAR_CHAMELEON_COMMIT))

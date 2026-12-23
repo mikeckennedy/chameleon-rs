@@ -5,7 +5,7 @@
 #   scripts/sanitize.sh thread|address [MINUTES]     # MINUTES of bench/soak.py after the tests; default 2
 #
 # thread:  a free-threaded CPython 3.14 built with ThreadSanitizer, the extension and Rust's standard
-#          library too; the thread, async, Markdown and partials tests, then the soak on 8 threads.
+#          library too; the thread, async, concurrency, Markdown and partials tests, then the soak on 8 threads.
 # address: the stock CPython 3.14 with its allocations given to malloc, the extension under
 #          AddressSanitizer; the whole Python suite, then the soak with leaks checked at exit.
 #

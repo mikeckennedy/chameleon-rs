@@ -14,7 +14,14 @@ import chameleon_rs.web
 import pytest
 from chameleon_rs import PageTemplateFile, PageTemplateLoader, _settings
 from chameleon_rs.partials import render_partial
-from chameleon_rs.starlette import Templates
+
+
+def starlette_templates(directory: Any, **options: Any) -> Any:
+    """`chameleon_rs.starlette.Templates`, whose names load the way every web integration's do."""
+    pytest.importorskip('starlette')
+    from chameleon_rs.starlette import Templates
+
+    return Templates(directory, **options)
 
 
 def test_a_replaced_hard_link_no_longer_loads_for_the_other_name(tmp_path: Path) -> None:
@@ -22,7 +29,7 @@ def test_a_replaced_hard_link_no_longer_loads_for_the_other_name(tmp_path: Path)
     # `b.pt` must not go on loading by the first spelling seen of its file.
     (tmp_path / 'a.pt').write_text('first')
     os.link(tmp_path / 'a.pt', tmp_path / 'b.pt')
-    engine = Templates(str(tmp_path), auto_reload=True)
+    engine = starlette_templates(str(tmp_path), auto_reload=True)
     assert engine.get_template('a.pt')() == engine.get_template('b.pt')() == 'first'
     (tmp_path / 'next.pt').write_text('replacement')
     os.replace(tmp_path / 'next.pt', tmp_path / 'a.pt')
@@ -106,7 +113,7 @@ def test_files_without_inode_numbers_are_not_one_file(
             return page(name=name)
 
     else:
-        engine = Templates(str(tmp_path))
+        engine = starlette_templates(str(tmp_path))
 
         def render(name: str) -> str:
             return engine.get_template(name)()
@@ -128,7 +135,7 @@ def test_files_with_one_shared_inode_number_are_not_one_file(tmp_path: Path, mon
         return os.stat_result((info.st_mode, 12345, 1, *tuple(info)[3:]))
 
     monkeypatch.setattr(os, 'stat', stat)
-    engine = Templates(str(tmp_path))
+    engine = starlette_templates(str(tmp_path))
     assert (engine.get_template('login.pt')(), engine.get_template('profile.pt')()) == ('login', 'profile')
     chameleon_rs.configure(template_folder=str(tmp_path))
     try:
@@ -146,7 +153,7 @@ def test_more_files_than_the_name_caches_hold_compile_once_per_file(tmp_path: Pa
         (tmp_path / f'file{i:04d}.pt').write_text('x')
     if not (tmp_path / 'FILE0000.PT').exists():
         pytest.skip('a case-sensitive filesystem: each spelling is another file')
-    engine = Templates(str(tmp_path), auto_reload=False)
+    engine = starlette_templates(str(tmp_path), auto_reload=False)
     for pattern in ('file{:04d}.pt', 'FILE{:04d}.PT', 'File{:04d}.pt'):
         for i in range(count):
             assert engine.get_template(pattern.format(i))() == 'x'
@@ -165,7 +172,7 @@ def test_a_package_folder_first_in_the_search_path_is_not_shadowed(tmp_path: Pat
     (directory / 'a.pt').write_text('directory a')
     os.link(directory / 'a.pt', directory / 'b.pt')
     monkeypatch.syspath_prepend(str(tmp_path))
-    engine = Templates(['mixpkg:tpl', str(directory)])
+    engine = starlette_templates(['mixpkg:tpl', str(directory)])
     assert engine.get_template('a.pt')() == 'package a'
     assert engine.get_template('b.pt')() == 'directory a'
 
@@ -175,7 +182,7 @@ def test_the_names_left_of_a_replaced_hard_link_share_a_template(tmp_path: Path)
     (tmp_path / 'a.pt').write_text('first')
     os.link(tmp_path / 'a.pt', tmp_path / 'b.pt')
     os.link(tmp_path / 'a.pt', tmp_path / 'c.pt')
-    engine = Templates(str(tmp_path), auto_reload=True)
+    engine = starlette_templates(str(tmp_path), auto_reload=True)
     assert engine.get_template('a.pt')() == 'first'
     (tmp_path / 'next.pt').write_text('replacement')
     os.replace(tmp_path / 'next.pt', tmp_path / 'a.pt')
@@ -187,7 +194,7 @@ def test_the_names_left_of_a_replaced_hard_link_share_a_template(tmp_path: Path)
 def test_a_file_replaced_many_times_does_not_grow_the_spellings_kept(tmp_path: Path) -> None:
     page, coming = tmp_path / 'page.pt', tmp_path / 'next.pt'
     page.write_text('0')
-    engine = Templates(str(tmp_path), auto_reload=True)
+    engine = starlette_templates(str(tmp_path), auto_reload=True)
     # Each new file is another identity (unless the filesystem gives it an old file's inode number).
     for n in range(1, 2500):
         coming.write_text(str(n))
@@ -204,11 +211,11 @@ def test_templates_in_a_zipped_package(tmp_path: Path, monkeypatch: pytest.Monke
     monkeypatch.syspath_prepend(str(tmp_path / 'packages.zip'))
     for module in (chameleon, chameleon_rs):
         assert module.PageTemplateLoader(['zipped_pkg:tpl'])['a.pt'](x=1) == '<p>zipped 1</p>'
-    engine = Templates(['zipped_pkg:tpl'])
+    engine = starlette_templates(['zipped_pkg:tpl'])
     assert engine.get_template('a.pt')(x=1) == '<p>zipped 1</p>'
     # A folder, and another spelling of a name: a zip's names are case-sensitive.
     for name in ('sub', 'A.pt'):
         with pytest.raises(chameleon_rs.web.TemplateNotFound):
             engine.get_template(name)
     with pytest.raises(chameleon_rs.web.TemplateNotFound):
-        Templates(['no_such_package:tpl']).get_template('a.pt')
+        starlette_templates(['no_such_package:tpl']).get_template('a.pt')

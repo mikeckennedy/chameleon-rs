@@ -187,12 +187,17 @@ def test_a_twin_that_cannot_be_made_never_reaches_the_request(
 
 
 def test_an_interrupt_is_not_taken_for_a_difference(reports: list[Any]) -> None:
-    def interrupt() -> None:
-        raise KeyboardInterrupt
+    calls = []
+
+    def interrupt_the_twin() -> str:
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return 'served'
 
     shadow.install(report=reports.append)
     with pytest.raises(KeyboardInterrupt):
-        chameleon.PageTemplate('${f()}')(f=interrupt)
+        chameleon.PageTemplate('${f()}')(f=interrupt_the_twin)
     assert reports == []
 
 

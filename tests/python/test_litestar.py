@@ -76,12 +76,6 @@ def item(n: int) -> str:
     return str(n)
 
 
-httpx = pytest.importorskip('httpx')
-
-
-jinja2 = pytest.importorskip('jinja2')
-
-
 # --- The decorator API -----------------------------------------------------------------------
 
 

@@ -548,7 +548,7 @@ async def asgi_get(app: Any, path: str) -> tuple[int, str]:
     async def send(message: Any) -> None:
         sent.append(message)
 
-    scope = {
+    scope: dict[str, Any] = {
         'type': 'http',
         'asgi': {'version': '3.0'},
         'http_version': '1.1',

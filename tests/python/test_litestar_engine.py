@@ -15,6 +15,7 @@ from typing import Any, Optional
 import pytest
 
 pytest.importorskip('litestar')
+pytest.importorskip('httpx')
 pytest.importorskip('jinja2')
 
 import chameleon_rs
