@@ -733,7 +733,9 @@ fn unpack<'py>(item: &Bound<'py, PyAny>, n: usize) -> PyResult<Vec<Bound<'py, Py
         return Ok(tuple.iter().collect());
     }
     let sized = *UNPACK_SIZED.get_or_init(py, || py.version_info() >= (3, 14))
-        && (item.is_exact_instance_of::<PyTuple>() || item.is_exact_instance_of::<PyList>());
+        && (item.is_exact_instance_of::<PyTuple>()
+            || item.is_exact_instance_of::<PyList>()
+            || item.is_exact_instance_of::<PyDict>());
     let mut values = Vec::with_capacity(n);
     let iterator = item.try_iter().map_err(|e| {
         // CPython's message for a type that is not iterable at all (no `__iter__`, no

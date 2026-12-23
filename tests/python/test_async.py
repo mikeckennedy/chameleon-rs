@@ -1285,6 +1285,36 @@ def test_a_render_in_the_fill_phase_is_collected() -> None:
     assert run(main())() is None
 
 
+@pytest.mark.parametrize(
+    'macro',
+    [
+        pytest.param('<p metal:define-slot="s"/>', id='in-the-slot'),
+        pytest.param('${pending()}<p metal:define-slot="s"/>', id='before-the-slot'),
+    ],
+)
+def test_a_render_in_a_cycle_through_a_slot_bodys_code_block_names_is_collected(macro: str) -> None:
+    # The names of the page's code block are held by the fill, and by the frame that runs it.
+    page = PageTemplate(
+        '<?python\ndef helper(): return 1\nkept = holder\n?>'
+        '<div metal:use-macro="layout.macros[\'m\']"><b metal:fill-slot="s">${pending()}</b></div>'
+    )
+    layout = PageTemplate(f'<div metal:define-macro="m">{macro}</div>')
+
+    class Holder:
+        render: Any
+
+    holder = Holder()
+    a = chameleon_rs._native.render_page_async(page, None, {'pending': _Pending, 'layout': layout, 'holder': holder})
+    assert isinstance(a, chameleon_rs._native.RenderAwaitable)
+    holder.render = a
+    a.send(None)
+    assert _gc_over_visits(a) == []
+    ref = weakref.ref(holder)
+    del a, holder
+    gc.collect()
+    assert ref() is None
+
+
 # The placeholder a process's first render would get from a predictable nonce: user text equal to it
 # must stay text.
 _OLD_FIRST_PLACEHOLDER = '\U0010fffd' + f'{0x9E3779B97F4A7C15 ^ (0x9E3779B97F4A7C15 >> 31):016x}' + '00000000\U0010fffd'

@@ -1572,6 +1572,7 @@ impl<V> VmState<V> {
                     f(t);
                 }
                 extra.slots.iter().flatten().for_each(&mut f);
+                extra.names.iter().for_each(&mut f);
             }
         }
         for entry in &self.unwind {

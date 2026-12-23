@@ -721,6 +721,14 @@ def test_a_global_definition_that_fails_to_unpack_defines_nothing() -> None:
     assert render(chameleon_rs, [1, 2]) == '<i/>1'
 
 
+@pytest.mark.parametrize('value', ['(1, 2, 3)', '[1, 2, 3]', '{1: 1, 2: 2, 3: 3}', '{1, 2, 3}', '"abc"', 'range(3)'])
+@pytest.mark.parametrize('count', [2, 4])
+def test_unpacking_the_wrong_number_of_values(value: str, count: int) -> None:
+    # Whether the message has "got 3" depends on the type and the Python version.
+    names = ', '.join('abcd'[:count])
+    assert same(f'<p tal:define="({names}) value"/>', value=eval(value))[1] == 'ValueError'
+
+
 @pytest.mark.parametrize('source', ['<i tal:repeat="(x,y) rows">${x}</i>', '<i tal:define="(x,y) rows[0]">${x}</i>'])
 @pytest.mark.parametrize('count', [1, 2, 3])
 def test_unpacking_raises_the_iterators_own_error(source: str, count: int) -> None:
