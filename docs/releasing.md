@@ -20,7 +20,8 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
    (`CHAMELEON_RS_FUZZ_EXAMPLES=20000 venv/bin/python -m pytest -q tests/python/test_*fuzz.py tests/python/test_parser.py`)
    and Zope's own suite (`plans/02-zope-integration.md`).
    After a change to the engine also run, on the mini: `scripts/sanitize.sh thread` and `address`,
-   `bench/bench_wheels.py` and `bench/load.py` against the released version, and `bench/soak.py` overnight.
+   `bench/bench_wheels.py` and `bench/load.py` against the released version, and `bench/soak.py --web` overnight
+   (with Flask, Starlette and Litestar installed beside the wheel).
 4. **Merge to `main`**, then build that commit:
 
    ```sh
