@@ -207,7 +207,7 @@ subclassing its abstract class, which would import Jinja2, as chameleon-robyn do
 | chameleon-robyn | chameleon-rs |
 |---|---|
 | `global_init(folder, auto_reload=False, cache_init=True, restricted_namespace=True)` | Still works, and takes `app=`. It configures the handlers only, as before, and ignores a second call. `configure()` sets handlers and partials together, and every call applies. |
-| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
+| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, `clear`{.gd-no-link}, `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
 | — | `error()`, `generic_error()`, `render_async()`, `response_async()`, `ChameleonTemplate.render_template_async()`, `check_views()`. |
 | `ChameleonRobynException`, `ChameleonRobynNotFoundException` | Same names, now subclasses of `chameleon_rs.web.TemplateError` and `NotFound`. |
 | Handlers return a `dict` | Also mappings, dataclasses and Pydantic models. |

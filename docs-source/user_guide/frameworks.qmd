@@ -181,7 +181,7 @@ on one carries over:
 - **`not_found()` and `error(template_file, status_code=500)`** end a view with an error page.
 - **`render()` and `response()`**, with `render_async()` and `response_async()`, render
   without the decorator: an email body, a feed, an HTMX fragment.
-- **`check_views(app)`** and **`clear()`** for tests.
+- **`check_views(app)`** and **`clear()`{.gd-no-link}** for tests.
 - **Errors** share one base class, `chameleon_rs.web.TemplateError`, whichever module raised
   them.
 

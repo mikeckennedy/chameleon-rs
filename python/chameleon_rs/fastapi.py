@@ -292,7 +292,7 @@ def template(
     status_code=...)``. Place it below the route decorator. See the module docs.
 
     ``concurrent=True`` (async views): native partials called with an awaitable argument
-    render concurrently (``PageTemplate``'s ``concurrent`` setting, for this view; ``False``
+    render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this view; ``False``
     turns a template's setting off, ``None``, the default, keeps it).
     ``offload=True`` (async views, experimental): the page renders in a worker thread
     (``render_async(offload=True)``). Both apply to ``async def`` views only: a sync view

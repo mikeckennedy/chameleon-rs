@@ -132,7 +132,7 @@ def install(*, integrations: bool = True) -> ModuleType:
     ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module
     docs). Modules already imported under these names are replaced, with a ``RuntimeWarning``
     naming them (code that imported them keeps its references). Idempotent; returns the module
-    now known as ``chameleon``."""
+    that ``import chameleon`` now gives."""
     top = importlib.import_module('chameleon_rs')
     old = ('chameleon', *INTEGRATIONS) if integrations else ('chameleon',)
     evicted = []

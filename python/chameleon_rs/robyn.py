@@ -516,7 +516,7 @@ def template(
     docs.
 
     ``concurrent=True`` (async handlers): native partials called with an awaitable argument
-    render concurrently (``PageTemplate``'s ``concurrent`` setting, for this handler; ``False``
+    render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this handler; ``False``
     turns a template's setting off, ``None``, the default, keeps it).
     ``offload=True`` (async handlers, experimental): the page renders in a worker thread
     (``render_async(offload=True)``). Both apply to ``async def`` handlers only: a sync handler
