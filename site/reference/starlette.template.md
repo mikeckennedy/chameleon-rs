@@ -4,7 +4,7 @@ Decorates a Starlette endpoint (a function, or a method of an `HTTPEndpoint` cla
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L626-L655)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L607-L636)
 
 ``` python
 starlette.template(

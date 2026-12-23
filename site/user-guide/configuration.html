@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -490,14 +496,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>How it behaves:</p>
 <ul>
-<li><strong>An option you leave out keeps its current value.</strong> So <code>configure(partial_search='registered')</code> changes only the search mode.</li>
+<li><strong>An option you leave out keeps its current value.</strong> So <code>configure(partial_search='registered')</code> changes only the search mode. If partials and a framework module were given different folders, a call without <code>template_folder</code> leaves each where it is.</li>
 <li><strong>Every call applies.</strong> There’s no <code>cache_init</code> as in chameleon_partials, chameleon-flask and fastapi-chameleon, so a second call with a different folder takes effect.</li>
 <li><strong>It’s safe with threads.</strong> Each configuration is an immutable object that’s swapped in whole, so a render running at the same time never sees half of one. Still, call it at startup, not per request.</li>
 <li><strong><a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> replaces the earlier names whole.</strong> <code>configure(builtins={})</code> removes them.</li>
 <li><strong><code>partial_search</code> and the Markdown settings don’t need a folder.</strong> Every other option needs one, on the first call.</li>
-<li>It returns the new settings, and raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code>, an invalid Markdown setting or an invalid <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> name (<code>TypeError</code> for a setting of the wrong type). A call that raises changes nothing.</li>
+<li>It returns the settings in use: an object with an attribute for each folder option, for reading only, or <code>None</code> when no folder is configured yet (after only Markdown or <code>partial_search</code> settings). It raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code>, an invalid Markdown setting or an invalid <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> name (<code>TypeError</code> for a setting of the wrong type). A call that raises changes nothing.</li>
 </ul>
-<div id="2f9e2aad" class="cell" data-execution_count="2">
+<div id="faacdf67" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> chameleon_rs.configure(template_folder<span class="op">=</span>template_folder, auto_reload<span class="op">=</span><span class="va">True</span>)</span>
@@ -511,12 +517,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 True</code></pre>
 </div>
 </div>
-<p>For tests, <a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="gdls-link gdls-code">chameleon_rs.partials.clear()</a>, <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">chameleon_rs.flask.clear()</a>, <a href="../reference/fastapi.clear.html#chameleon_rs.fastapi.clear" class="gdls-link gdls-code">chameleon_rs.fastapi.clear()</a>, <a href="../reference/starlette.clear.html#chameleon_rs.starlette.clear" class="gdls-link gdls-code">chameleon_rs.starlette.clear()</a>, <a href="../reference/robyn.clear.html#chameleon_rs.robyn.clear" class="gdls-link gdls-code">chameleon_rs.robyn.clear()</a> and <a href="../reference/litestar.clear.html#chameleon_rs.litestar.clear" class="gdls-link gdls-code">chameleon_rs.litestar.clear()</a> forget the configuration again. Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> and Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine()</a> without a directory use this configuration too.</p>
+<p>For tests, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> forgets all of it again. Each framework module and <code>chameleon_rs.partials</code> also has a <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear()</a>, which forgets only its own folder.</p>
+<p>Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> and Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine()</a> without a directory use this configuration too. Given a directory, they use their own options, not <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> or the strict settings from here.</p>
 <p><code>chameleon_rs.flask.configure(..., app=app)</code> sets a configuration for one Flask or Quart app only. See <a href="../user-guide/flask.html#one-configuration-per-app">Flask and Quart</a>.</p>
 <section id="names-in-every-template" class="level2">
 <h2 class="anchored" data-anchor-id="names-in-every-template">Names in every template</h2>
 <p>Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view’s model, give them to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> once at startup with <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a>. This is what Jinja’s <code>env.globals</code> does.</p>
-<div id="6b000a35" class="cell" data-execution_count="3">
+<div id="315a227b" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display" data-execution_count="3">
 <pre><code>97</code></pre>
 </div>
@@ -524,7 +531,7 @@ True</code></pre>
 <p>A template in the folder uses it like any other name:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode html"><code class="sourceCode html"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">link</span><span class="ot"> rel</span><span class="op">=</span><span class="st">"stylesheet"</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ot">      href</span><span class="op">=</span><span class="st">"/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"</span><span class="dt">/&gt;</span></span></code></pre></div>
-<div id="102114f2" class="cell" data-execution_count="4">
+<div id="ea512811" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
@@ -605,36 +612,41 @@ True</code></pre>
 <td>chameleon-rs only. An unclosed element carrying <code>tal:</code>, <code>metal:</code> or <code>i18n:</code> attributes is a <code>ParseError</code> at its start tag, instead of an error far away or none at all. See <a href="../user-guide/strict-tags.html">Catching unclosed tags</a>.</td>
 </tr>
 <tr class="even">
+<td><a href="../reference/concurrent.html#chameleon_rs.concurrent" class="gdls-link gdls-code">concurrent</a></td>
+<td><code>False</code></td>
+<td>chameleon-rs only. <code>render_async</code> renders <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> calls with awaitable arguments concurrently. See <a href="../user-guide/async.html">Async rendering</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>trim_attribute_space</code></td>
 <td><code>False</code></td>
 <td>Strip extra whitespace between attributes.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>implicit_i18n_translate</code></td>
 <td><code>False</code></td>
 <td>Mark the text in every element for translation.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>implicit_i18n_attributes</code></td>
 <td>empty</td>
 <td>Attribute names (lowercase) to mark for translation.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>on_error_handler</code></td>
 <td>none</td>
 <td>Called with the exception in a <code>tal:on-error</code> fallback.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>default_expression</code></td>
 <td><code>'python'</code></td>
 <td>The expression type used when there’s no prefix.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>extra_builtins</code></td>
 <td>empty</td>
 <td>Extra names available in every template, as a dict. <code>configure(builtins=...)</code> sets it for templates loaded by name.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>keep_body</code> / <code>keep_source</code></td>
 <td><code>False</code></td>
 <td>Keep the template’s source text, or a readable dump of its compiled program.</td>
@@ -692,6 +704,10 @@ True</code></pre>
 <td>chameleon-rs only. The default for <code>strict_names</code>: the decorator APIs refuse template names that could leave the template folder. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
 </tr>
 <tr class="even">
+<td><code>CHAMELEON_CONCURRENT_LIMIT</code></td>
+<td>chameleon-rs only. How many tasks one <code>render_async</code> starts at most for concurrent calls and partials (default 64). See <a href="../user-guide/async.html#running-helpers-concurrently">Async rendering</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>CHAMELEON_CACHE</code></td>
 <td>A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn’t write compiled programs to disk: compiling is fast enough not to need it.</td>
 </tr>

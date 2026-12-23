@@ -4,7 +4,7 @@ Starts shadow mode: from now on, a `sample_rate` share of the outermost renders 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/shadow.py#L336-L357)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/shadow.py#L338-L359)
 
 ``` python
 shadow.install(

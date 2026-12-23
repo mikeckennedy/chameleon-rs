@@ -4,7 +4,7 @@ Renders a template (path relative to the template folder) to a `str`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L660-L665)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L651-L656)
 
 ``` python
 litestar.render(

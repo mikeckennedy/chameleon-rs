@@ -4,7 +4,7 @@ File-based page template loaded from `filename` when first used.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L955-L1019)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L924-L988)
 
 ``` python
 PageTemplateFile(

@@ -30,7 +30,8 @@ import flask
 import chameleon_rs.flask as chameleon
 
 app = flask.Flask(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -47,7 +48,8 @@ import quart
 import chameleon_rs.flask as chameleon
 
 app = quart.Quart(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -155,11 +157,11 @@ def main(global_config, **settings):
 
 Flask, FastAPI, Starlette, Robyn and Litestar have the same decorator API, so what you learn on one carries over:
 
-- **`configure(template_folder=..., auto_reload=..., app=app)`** is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure): one setup for views, partials and Markdown. Every call applies. `global_init(...)` is the original libraries' name and still works.
+- **`configure(template_folder=..., auto_reload=..., app=app)`** sets the folder and how templates load, for the views and for [render_partial](../reference/render_partial.md#chameleon_rs.render_partial). Every call applies. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md), which covers every integration. In Flask and Quart, a call with both `app=` and a folder is for [that app only](flask.md#one-configuration-per-app), so give them in two calls, as above. `global_init(...)` is the original libraries' name and still works.
 - **`@template('page.pt')`** renders what the view returns: a `dict`, any mapping, a dataclass or a Pydantic model. A framework response passes through unchanged, for redirects. `status_code=` and `content_type=` set the response; bare `@template` picks `{module}/{function}.html` or `.pt`.
 - **`not_found()` and `error(template_file, status_code=500)`** end a view with an error page.
 - **`render()` and `response()`**, with `render_async()` and `response_async()`, render without the decorator: an email body, a feed, an HTMX fragment.
-- **`check_views(app)`** and **`clear()`** for tests.
+- **`check_views(app)`** and **[clear()](../reference/clear.md#chameleon_rs.clear)** for tests.
 - **Errors** share one base class, [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), whichever module raised them.
 
 ### Async views
@@ -191,4 +193,4 @@ Written the other way round, the router registers the bare view, the template ne
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, `render()`, `response()`, the error pages and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). Starlette's [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) and Litestar's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) refuse names that reach outside their folder, as Jinja does.
+> The names given to `@template`, `render()`, `response()` and the error pages are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial), Starlette's [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), Litestar's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) and Robyn's `ChameleonTemplate` always refuse them.

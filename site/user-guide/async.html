@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -421,7 +427,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="render_async" class="level1">
 <h1><code>render_async</code></h1>
 <p><code>await template.render_async(**model)</code> renders like <code>render()</code>, except that when a value the template uses is awaitable (a coroutine, task or future), the render awaits it right there and continues with the result. While it waits, the event loop serves other requests.</p>
-<div id="4f1d9039" class="cell" data-execution_count="1">
+<div id="950c688f" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplate</span>
@@ -504,10 +510,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>${len(episodes)}</code></td>
 <td>Not awaited: <code>len()</code> gets the coroutine.</td>
 </tr>
+<tr class="odd">
+<td><code>tal:condition="not: episodes"</code></td>
+<td>Not awaited, and a coroutine is true, so always false.</td>
+</tr>
+<tr class="even">
+<td><code>string:Latest: ${episodes}</code></td>
+<td>Not awaited: the text of the coroutine object is written.</td>
+</tr>
+<tr class="odd">
+<td><code>exists: episodes</code></td>
+<td>Not awaited: true, since the name exists.</td>
+</tr>
 </tbody>
 </table>
+<p>A fallback after <code>|</code>, as in <code>${episodes | 'none'}</code>, covers a missing name, not an error raised while awaiting. Use <code>tal:on-error</code> for that.</p>
 <p>So pass the awaitable the template needs as a whole, or <code>tal:define</code> it first and use the result:</p>
-<div id="a51af072" class="cell" data-execution_count="2">
+<div id="a66681b8" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> PageTemplate(<span class="st">"""</span><span class="op">\</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="st">&lt;p tal:define="items episodes"&gt;${len(items)} episodes, the first is $</span><span class="sc">{items[0]}</span><span class="st">.&lt;/p&gt;</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="st">"""</span>)</span>
@@ -528,7 +547,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>tal:on-error</code>.</strong> An exception raised by an awaited value is raised where the expression is, so the nearest <code>tal:on-error</code> handles it, as for any other error.</li>
 <li><strong>Cancellation.</strong> Cancelling the task that runs the render cancels the value being awaited.</li>
 </ul>
-<div id="aa5289a7" class="cell" data-execution_count="3">
+<div id="d76ac7a4" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> broken():</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">LookupError</span>(<span class="st">'the recommendations service is down'</span>)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -551,7 +570,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="chameleon_rs.concurrent-helpers" class="level2">
 <h2 class="anchored" data-anchor-id="chameleon_rs.concurrent-helpers"><code>@chameleon_rs.concurrent</code> helpers</h2>
 <p>Decorate an async helper with <code>@chameleon_rs.concurrent</code>, and each call to it written as a whole <code>${...}</code> starts as a task. The render writes a placeholder and keeps going, and each placeholder is filled in, escaped as usual, when the render reaches the end:</p>
-<div id="4b9565f5" class="cell" data-execution_count="4">
+<div id="60960475" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> time</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
@@ -587,7 +606,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="partials-in-parallel-concurrenttrue" class="level2">
 <h2 class="anchored" data-anchor-id="partials-in-parallel-concurrenttrue">Partials in parallel: <code>concurrent=True</code></h2>
 <p>A template created with <code>concurrent=True</code> also renders its <code>render_partial(...)</code> calls concurrently, when a call has an awaitable argument. Each such partial renders as a render of its own, in a task:</p>
-<div id="13057bd1" class="cell" data-execution_count="5">
+<div id="517315f5" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pathlib, tempfile</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>folder <span class="op">=</span> pathlib.Path(tempfile.mkdtemp())</span>
@@ -620,7 +639,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="offloading-a-render-to-a-thread" class="level1">
 <h1>Offloading a render to a thread</h1>
-<p>Experimental. <code>render_async(..., offload=True)</code> (or <code>@template(..., offload=True)</code>) runs the render in a worker thread (the event loop’s default executor) and awaits it. The render is synchronous there, so awaitable values aren’t awaited: load the data first.</p>
+<p>Experimental. <code>render_async(..., offload=True)</code> (or <code>@template(..., offload=True)</code>) runs the render in a worker thread (the event loop’s default executor) and awaits it. The render is synchronous there, so awaitable values aren’t awaited, and a coroutine is written as <code>&lt;coroutine object ...&gt;</code>: load the data first. (The framework modules’ own <code>render_async()</code> and <code>response_async()</code> don’t have the option: every keyword there is a template variable.)</p>
 <ul>
 <li><strong>On free-threaded Python (3.14t, 3.15t)</strong> renders then run in parallel with the event loop and with each other. chameleon-rs ships free-threaded wheels and doesn’t turn the GIL back on.</li>
 <li><strong>On a regular (GIL) build</strong> it helps only pages dominated by long text, whose escaping releases the GIL. For most pages, a thread hop costs more than it saves.</li>

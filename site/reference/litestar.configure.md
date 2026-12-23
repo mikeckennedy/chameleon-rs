@@ -4,7 +4,7 @@ Configures where templates live and how they load, for the whole process (the sa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L562-L604)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L563-L596)
 
 ``` python
 litestar.configure(
@@ -18,7 +18,7 @@ litestar.configure(
 )
 ```
 
-`app`: the Litestar app checks its handlers when it starts (an `on_startup` hook, or before its first request when no lifespan runs): a handler its routes call without the `@template` wrapper that wraps it raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderError.md#chameleon_rs.web.DecoratorOrderError). With only `app` given, the settings are left as they are. `check_order=False` turns the check off, for an app whose routes call a function raw that is also used through a `@template` wrapper not routed on this app (call `check_views(app, ignore=[...])` in a test instead).
+`app`: the Litestar app checks its handlers when it starts (an `on_startup` hook, or before its first request when no lifespan runs): a handler its routes call without the `@template` wrapper that wraps it raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderError.md#chameleon_rs.web.DecoratorOrderError). With only `app` given, the settings are left as they are. `check_order=False` turns the check off, for an app that routes an undecorated function on purpose while its `@template` wrapper is used elsewhere (call `check_views(app, ignore=[...])` in a test instead).
 
 [builtins](../reference/chameleon_rs.PageTemplate.builtins.md): names every template can use without the view passing them (pages and partials), such as `{'cache_id': build_cache_id}`; see [chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure).
 

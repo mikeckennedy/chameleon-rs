@@ -86,6 +86,6 @@ Shadow mode needs stock Chameleon installed, so don't combine it with [compat.in
 
 - Each sampled render happens twice, in the same thread, so its latency doubles. On a single-threaded asyncio server, both renders block the event loop. Keep `sample_rate` well below 1 (0.01 to 0.1).
 - The model is used twice: an iterator argument is used up by the first render, and callables run twice. Shadow only side-effect-free renders.
-- Templates compiled before `install()` aren't shadowed.
+- String templates compiled before `install()` aren't shadowed. File templates are.
 
 To stop, call [chameleon_rs.shadow.uninstall()](../reference/shadow.uninstall.md#chameleon_rs.shadow.uninstall).

@@ -63,6 +63,11 @@ Only an expression's **final value** is awaited:
 | `tal:define="items episodes"` | Awaited once; `items` is the result. |
 | `${episodes.count}` | Not awaited: `.count` is looked up on the coroutine, an `AttributeError` as in a sync render. |
 | `${len(episodes)}` | Not awaited: `len()` gets the coroutine. |
+| `tal:condition="not: episodes"` | Not awaited, and a coroutine is true, so always false. |
+| `string:Latest: ${episodes}` | Not awaited: the text of the coroutine object is written. |
+| `exists: episodes` | Not awaited: true, since the name exists. |
+
+A fallback after `|`, as in `${episodes | 'none'}`, covers a missing name, not an error raised while awaiting. Use `tal:on-error` for that.
 
 So pass the awaitable the template needs as a whole, or `tal:define` it first and use the result:
 
@@ -180,7 +185,7 @@ The integrations take the same setting on the decorator: `@template('page.pt', c
 
 ## Offloading a render to a thread
 
-Experimental. `render_async(..., offload=True)` (or `@template(..., offload=True)`) runs the render in a worker thread (the event loop's default executor) and awaits it. The render is synchronous there, so awaitable values aren't awaited: load the data first.
+Experimental. `render_async(..., offload=True)` (or `@template(..., offload=True)`) runs the render in a worker thread (the event loop's default executor) and awaits it. The render is synchronous there, so awaitable values aren't awaited, and a coroutine is written as `<coroutine object ...>`: load the data first. (The framework modules' own `render_async()` and `response_async()` don't have the option: every keyword there is a template variable.)
 
 - **On free-threaded Python (3.14t, 3.15t)** renders then run in parallel with the event loop and with each other. chameleon-rs ships free-threaded wheels and doesn't turn the GIL back on.
 - **On a regular (GIL) build** it helps only pages dominated by long text, whose escaping releases the GIL. For most pages, a thread hop costs more than it saves.

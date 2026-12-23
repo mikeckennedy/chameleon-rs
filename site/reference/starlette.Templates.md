@@ -4,7 +4,7 @@ Starlette's `Jinja2Templates` for chameleon-rs templates.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L463)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L454)
 
 ``` python
 starlette.Templates(
@@ -34,17 +34,17 @@ The `TemplateLoader` templates come from (the configured one when no directory w
 
 | Name | Description |
 |----|----|
-| [TemplateResponse()](#chameleon_rs.starlette.Templates.TemplateResponse) | Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: in an `async def` endpoint, [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) does not block the event loop while the page renders. |
+| [TemplateResponse()](#chameleon_rs.starlette.Templates.TemplateResponse) | Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) is for an `async def` endpoint whose page waits for data. |
 | [TemplateResponse_async()](#chameleon_rs.starlette.Templates.TemplateResponse_async) | [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse) rendering with `render_async`: awaitable values in the context are awaited where the template uses them, without blocking the event loop. `concurrent=True` fans native partials with awaitable arguments out (`None` keeps the template's setting); `offload=True` (experimental) renders in a worker thread. |
 | [get_template()](#chameleon_rs.starlette.Templates.get_template) | The page template `name` (relative to the template folder). |
 
 ### TemplateResponse()
 
-Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: in an `async def` endpoint, [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) does not block the event loop while the page renders.
+Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) is for an `async def` endpoint whose page waits for data.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L419-L437)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L414-L430)
 
 ``` python
 TemplateResponse(
@@ -64,7 +64,7 @@ TemplateResponse(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L439-L463)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L432-L454)
 
 ``` python
 TemplateResponse_async(
@@ -87,7 +87,7 @@ The page template `name` (relative to the template folder).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L388-L401)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L383-L396)
 
 ``` python
 get_template(name)

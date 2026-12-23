@@ -6,9 +6,9 @@ Templates are code: like Python source, they run with your application's rights,
 
 - **Text**: `${x}`, `tal:content="x"` and `tal:replace="x"` escape `&`, `<` and `>`.
 - **Attribute values**: `title="${x}"` and `tal:attributes="title x"` also escape the attribute's own quote character (`"` as `&quot;`, `'` as `&#39;`).
-- **`markdown:`**: in element content, raw HTML in the text is escaped and `javascript:`, `vbscript:`, `file:` and `data:` links are removed, unless a profile sets `raw_html='allow'`. In an attribute value the result is escaped like any string. For text from users, give a `heading_ids` profile a prefix, so headings can't take ids your page's scripts rely on. See [Markdown](markdown.md).
+- **`markdown:`**: in element content, raw HTML in the text is escaped and `javascript:`, `vbscript:`, `file:` and `data:` links are removed (`data:` images such as PNGs stay), unless a profile sets `raw_html='allow'`. In an attribute value the result is escaped like any string. For text from users, give a `heading_ids` profile a prefix, so headings can't take ids your page's scripts rely on. See [Markdown](markdown.md).
 
-Nothing is escaped for `structure`, `structure:`, or an object with an `__html__` method (such as `Markup`). Use them only for markup you made or have already sanitized.
+Nothing is escaped for `structure`, `structure:`, or an object with an `__html__` method (such as `Markup`). Use them only for markup you made or have already sanitized. Nor is anything escaped in a text template ([PageTextTemplate](../reference/PageTextTemplate.md#chameleon_rs.PageTextTemplate), [PageTextTemplateFile](../reference/PageTextTemplateFile.md#chameleon_rs.PageTextTemplateFile)), since it doesn't make HTML.
 
 ## Where escaping isn't enough
 
@@ -16,11 +16,11 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 
 - **Attribute names from data.** `tal:attributes="attrs"` with a dictionary escapes the values but writes the keys as they are. A key such as `onclick="x" a` adds an attribute. Build attribute dictionaries from fixed names only.
 
-- **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the value in double quotes, so it stays one attribute. Quote attribute values anyway: a template that does is safe with either engine.
+- **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the value in double quotes, so it stays one attribute, except in a tag inside a `<script>` or `<style>` (see below). Quote attribute values anyway: a template that does is safe with either engine.
 
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 
-- **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a `</script>` but not a quote: `var name = "${x}";` can be broken out of. Put the data in an attribute instead and read it from JavaScript:
+- **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the string in the page. If the tag comes from a slot or macro that is itself outside the `<script>`, chameleon-rs adds double quotes, which can end the string. Put the data in an attribute instead and read it from JavaScript:
 
   ``` html
   <div id="app" data-user="${user_json}"></div>
@@ -66,7 +66,7 @@ chameleon-rs keeps the cost of a render in proportion to its input:
 - Wide Markdown tables convert in linear time.
 - The Markdown cache has a limit in entries and in bytes.
 - A template nested too deeply to compile raises `RecursionError` instead of crashing the process.
-- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character, about 25 MB at the default limit. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.md#profile-options).
-- Rendering, and freeing a compiled template, are safe on threads with small stacks. On Python 3.12 and 3.13, compiling is only as safe as CPython's own parser, which can overflow a thread stack of 256 KiB or less on an expression nested a hundred levels deep; Python 3.14 raises an error instead. Compile templates (and let `auto_reload` recompile them) on threads with the default stack size there.
+- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character: usually up to 25 MB at the default limit, and up to about 130 MB for text made to be expensive. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.md#profile-options).
+- Compiling, rendering and freeing a template are safe on threads with small stacks. (On Python 3.12 and 3.13, CPython's own parser can overflow a small stack, so there a long expression is compiled on a larger stack of its own. A custom expression type that parses Python itself doesn't get one: use it on threads with the default stack size there.)
 
 A large input still costs time in proportion to its size, so limit the size of what users can submit (a comment's length, say) in your application, as you would anyway.

@@ -4,7 +4,7 @@ Raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderErr
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L274-L283)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L277-L286)
 
 ``` python
 flask.check_views(

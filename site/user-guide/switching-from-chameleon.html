@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -449,7 +455,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<div id="f33a8424" class="cell" data-execution_count="1">
+<div id="60ff685d" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.compat</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>chameleon_rs.compat.install()</span>
@@ -511,7 +517,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <ul>
 <li>Each sampled render happens twice, in the same thread, so its latency doubles. On a single-threaded asyncio server, both renders block the event loop. Keep <code>sample_rate</code> well below 1 (0.01 to 0.1).</li>
 <li>The model is used twice: an iterator argument is used up by the first render, and callables run twice. Shadow only side-effect-free renders.</li>
-<li>Templates compiled before <code>install()</code> aren’t shadowed.</li>
+<li>String templates compiled before <code>install()</code> aren’t shadowed. File templates are.</li>
 </ul>
 <p>To stop, call <a href="../reference/shadow.uninstall.html#chameleon_rs.shadow.uninstall" class="gdls-link gdls-code">chameleon_rs.shadow.uninstall()</a>.</p>
 

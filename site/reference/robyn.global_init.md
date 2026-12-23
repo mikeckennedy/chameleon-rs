@@ -4,7 +4,7 @@ chameleon-robyn's setup call: configures the handlers' templates only (partials 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L408-L428)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L391-L409)
 
 ``` python
 robyn.global_init(
@@ -18,4 +18,4 @@ robyn.global_init(
 )
 ```
 
-Raises `ChameleonRobynException` if the folder is missing or not a directory.
+Raises [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException) if the folder is missing or not a directory.

@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -319,13 +319,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> templates():</span>
 <span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    chameleon_rs.configure(template_folder<span class="op">=</span>TEMPLATES)</span>
 <span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">yield</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    chameleon_rs.partials.clear()</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    chameleon_rs.clear()</span>
 <span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_video_card_shows_title():</span>
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    html <span class="op">=</span> chameleon_rs.render_partial(<span class="st">'shared/video_card.pt'</span>, video<span class="op">=</span>Video(<span class="dv">1</span>, <span class="st">'Intro'</span>)).html_text</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">'&lt;a href="/videos/1"&gt;Intro&lt;/a&gt;'</span> <span class="kw">in</span> html</span></code></pre></div>
-<p>The fixture’s <code>clear()</code> forgets the configuration, so tests that configure a different folder don’t leak into each other.</p>
+<p>The fixture’s <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear()</a> forgets everything <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> set, so tests that configure a different folder or other settings don’t leak into each other.</p>
 <p>For a Flask app, use its test client. See <a href="../recipes/htmx-fragments.html">HTMX fragments</a> for an example.</p>
 </section>
 <section id="compare-against-chameleon" class="level1">

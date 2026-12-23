@@ -4,7 +4,7 @@ Decorates a Flask or Quart view (sync or async) to render a template with what i
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L379-L414)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L372-L407)
 
 ``` python
 flask.template(

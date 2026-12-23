@@ -124,7 +124,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -258,7 +258,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/PageTextTemplateFile.html#chameleon_rs.PageTextTemplateFile" class="doc-class doc-label doc-label-class">PageTextTemplateFile</a></dt>
 <dd>
-<p>File-based text template whose <code>render()</code> returns <code>bytes</code> (UTF-8 by default).</p>
+<p>File-based text template whose <code>render()</code> returns <code>bytes</code>, as Chameleon’s does.</p>
 </dd>
 <dt><a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="doc-class doc-label doc-label-class">PageTemplateLoader</a></dt>
 <dd>
@@ -275,6 +275,22 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/configure.html#chameleon_rs.configure" class="doc-function doc-label doc-label-function">configure()</a></dt>
 <dd>
 <p>Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown).</p>
+</dd>
+<dt><a href="../reference/clear.html#chameleon_rs.clear" class="doc-function doc-label doc-label-function">clear()</a></dt>
+<dd>
+<p>Forgets everything <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> set, in every framework module and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>: folders and their settings, <code>partial_search</code> and the Markdown settings, as when the process started. For tests, which can call it between two configurations. A configuration stored in one Flask or Quart app (<code>chameleon_rs.flask.configure(app=...)</code>) stays with that app.</p>
+</dd>
+<dt><a href="../reference/MarkdownSetting.html#chameleon_rs.MarkdownSetting" class="doc-type-alias doc-label doc-label-typealias">MarkdownSetting</a></dt>
+<dd>
+<p><code>configure(markdown=...)</code>: <code>True</code> (<code>markdown:</code> with the defaults), <code>False</code> (none) or a mapping of profiles, prefix -&gt; <code>True</code> (the defaults) or options.</p>
+</dd>
+<dt><a href="../reference/MarkdownOptions.html#chameleon_rs.MarkdownOptions" class="doc-class doc-label doc-label-typeddict">MarkdownOptions</a></dt>
+<dd>
+<p>The options of a <code>markdown:</code> profile, as <code>configure(markdown={prefix: options})</code> takes them (see the docs); a key left out keeps its default.</p>
+</dd>
+<dt><a href="../reference/MarkdownExtensions.html#chameleon_rs.MarkdownExtensions" class="doc-class doc-label doc-label-typeddict">MarkdownExtensions</a></dt>
+<dd>
+<p>The extensions of a <code>markdown:</code> profile (all on by default).</p>
 </dd>
 <dt><a href="../reference/core_version.html#chameleon_rs.core_version" class="doc-function doc-label doc-label-function">core_version()</a></dt>
 <dd>
@@ -314,19 +330,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="doc-function doc-label doc-label-function">partials.clear()</a></dt>
 <dd>
-<p>Forgets the folder partials use, for tests.</p>
-</dd>
-<dt><a href="../reference/partials.PartialRenderer.html#chameleon_rs.partials.PartialRenderer" class="doc-class doc-label doc-label-class">partials.PartialRenderer</a></dt>
-<dd>
-<p>Renders a partial template by path and returns an <a href="../reference/partials.HTML.html#chameleon_rs.partials.HTML" class="gdls-link gdls-code">HTML</a> object.</p>
+<p>Forgets the folder partials use. <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything.</p>
 </dd>
 <dt><a href="../reference/partials.HTML.html#chameleon_rs.partials.HTML" class="doc-class doc-label doc-label-class">partials.HTML</a></dt>
 <dd>
 <p>Rendered markup, as <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> returns it from Python: <code>__html__</code> gives the text (<code>html_text</code>), so a template inserts it without escaping.</p>
-</dd>
-<dt><a href="../reference/partials.PartialsException.html#chameleon_rs.partials.PartialsException" class="doc-class doc-label doc-label-exception">partials.PartialsException</a></dt>
-<dd>
-<p>Raised when partials are configured or used incorrectly: registering a folder that does not exist, or rendering a partial from Python before any folder is configured. Errors from the templates themselves (<code>ValueError</code> for a missing file) propagate unchanged.</p>
 </dd>
 </dl>
 </section>
@@ -338,7 +346,7 @@ ul.task-list li input[type="checkbox"] {
 <dl>
 <dt><a href="../reference/flask.configure.html#chameleon_rs.flask.configure" class="doc-function doc-label doc-label-function">flask.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load: for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>). Settings left out keep their current values.</p>
+<p>Configures where templates live and how they load: for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>; a <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> called from Python code still uses the process-wide folder). Settings left out keep their current values, and with only <code>app</code> given nothing is stored: the app’s views keep following the process-wide configuration.</p>
 </dd>
 <dt><a href="../reference/flask.global_init.html#chameleon_rs.flask.global_init" class="doc-function doc-label doc-label-function">flask.global_init()</a></dt>
 <dd>
@@ -352,9 +360,17 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Renders a template (path relative to the template folder) to a <code>str</code>.</p>
 </dd>
+<dt><a href="../reference/flask.render_async.html#chameleon_rs.flask.render_async" class="doc-function doc-label doc-label-async">flask.render_async()</a></dt>
+<dd>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
+</dd>
 <dt><a href="../reference/flask.response.html#chameleon_rs.flask.response" class="doc-function doc-label doc-label-function">flask.response()</a></dt>
 <dd>
-<p>Renders a template to a <code>flask.Response</code>. (Unlike <code>@template</code>, <code>mimetype</code> is not a keyword here: as in chameleon-flask, every other keyword is the model.)</p>
+<p>Renders a template to a <code>flask.Response</code>. (Unlike <code>@template</code>, <code>mimetype</code> is not a keyword here: as in chameleon-flask, every other keyword goes to the model.)</p>
+</dd>
+<dt><a href="../reference/flask.response_async.html#chameleon_rs.flask.response_async" class="doc-function doc-label doc-label-async">flask.response_async()</a></dt>
+<dd>
+<p><code>response</code> as a coroutine, rendering with <code>render_async</code>.</p>
 </dd>
 <dt><a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="doc-function doc-label doc-label-function">flask.not_found()</a></dt>
 <dd>
@@ -364,9 +380,13 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Ends the current <code>@template</code> view with an error page: <code>template_file</code> rendered with <code>template_data</code> and <code>status_code</code>, as <code>text/html</code>.</p>
 </dd>
+<dt><a href="../reference/flask.generic_error.html#chameleon_rs.flask.generic_error" class="doc-function doc-label doc-label-function">flask.generic_error()</a></dt>
+<dd>
+<p>fastapi-chameleon’s name and signature for <code>error()</code>.</p>
+</dd>
 <dt><a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="doc-function doc-label doc-label-function">flask.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/flask.check_views.html#chameleon_rs.flask.check_views" class="doc-function doc-label doc-label-function">flask.check_views()</a></dt>
 <dd>
@@ -402,7 +422,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/fastapi.response.html#chameleon_rs.fastapi.response" class="doc-function doc-label doc-label-function">fastapi.response()</a></dt>
 <dd>
-<p>Renders a template to a <code>fastapi.Response</code>. (As in fastapi-chameleon, every keyword but <code>mimetype</code> and <code>status_code</code> is the model.)</p>
+<p>Renders a template to a <code>fastapi.Response</code>. (As in fastapi-chameleon, every keyword but <code>mimetype</code> and <code>status_code</code> goes to the model.)</p>
 </dd>
 <dt><a href="../reference/fastapi.response_async.html#chameleon_rs.fastapi.response_async" class="doc-function doc-label doc-label-async">fastapi.response_async()</a></dt>
 <dd>
@@ -422,7 +442,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/fastapi.clear.html#chameleon_rs.fastapi.clear" class="doc-function doc-label doc-label-function">fastapi.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/fastapi.check_views.html#chameleon_rs.fastapi.check_views" class="doc-function doc-label doc-label-function">fastapi.check_views()</a></dt>
 <dd>
@@ -462,7 +482,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.response.html#chameleon_rs.starlette.response" class="doc-function doc-label doc-label-function">starlette.response()</a></dt>
 <dd>
-<p>Renders a template to an <code>HTMLResponse</code> (every keyword but <code>content_type</code> and <code>status_code</code> is the model).</p>
+<p>Renders a template to an <code>HTMLResponse</code> (every keyword but <code>content_type</code> and <code>status_code</code> goes to the model, <code>mimetype</code> too, unlike in <code>@template</code>).</p>
 </dd>
 <dt><a href="../reference/starlette.response_async.html#chameleon_rs.starlette.response_async" class="doc-function doc-label doc-label-async">starlette.response_async()</a></dt>
 <dd>
@@ -482,7 +502,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.clear.html#chameleon_rs.starlette.clear" class="doc-function doc-label doc-label-function">starlette.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/starlette.check_views.html#chameleon_rs.starlette.check_views" class="doc-function doc-label doc-label-function">starlette.check_views()</a></dt>
 <dd>
@@ -518,7 +538,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/robyn.response.html#chameleon_rs.robyn.response" class="doc-function doc-label doc-label-function">robyn.response()</a></dt>
 <dd>
-<p>Renders a template into a <code>robyn.Response</code> with <code>Content-Type: {content_type}; charset=utf-8</code>. (As in chameleon-robyn, every other keyword is the model.)</p>
+<p>Renders a template into a <code>robyn.Response</code> with <code>Content-Type: {content_type}; charset=utf-8</code>. (As in chameleon-robyn, every other keyword goes to the model.)</p>
 </dd>
 <dt><a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="doc-function doc-label doc-label-async">robyn.response_async()</a></dt>
 <dd>
@@ -538,7 +558,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/robyn.clear.html#chameleon_rs.robyn.clear" class="doc-function doc-label doc-label-function">robyn.clear()</a></dt>
 <dd>
-<p>Forgets the handlers’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the handlers’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/robyn.check_views.html#chameleon_rs.robyn.check_views" class="doc-function doc-label doc-label-function">robyn.check_views()</a></dt>
 <dd>
@@ -566,7 +586,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="doc-class doc-label doc-label-class">litestar.Template</a></dt>
 <dd>
-<p>Litestar’s <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response, served as <code>text/html</code> when Litestar cannot guess the media type from the template’s name (<code>.pt</code>, which Litestar serves as <code>text/plain</code>). An explicit <code>media_type</code> (here or on the route handler) wins, and names Litestar can guess (<code>.html</code>, <code>.xml</code>, <code>.txt</code>) keep their type.</p>
+<p>Litestar’s <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response, served as <code>text/html</code> when the template’s name doesn’t say otherwise (<code>.pt</code>, which Litestar serves as <code>text/plain</code>, or as whatever the system’s MIME table calls it). An explicit <code>media_type</code> (here or on the route handler) wins, and names Litestar can guess (<code>.html</code>, <code>.xml</code>, <code>.txt</code>) keep their type.</p>
 </dd>
 <dt><a href="../reference/litestar.configure.html#chameleon_rs.litestar.configure" class="doc-function doc-label doc-label-function">litestar.configure()</a></dt>
 <dd>
@@ -590,7 +610,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.response.html#chameleon_rs.litestar.response" class="doc-function doc-label doc-label-function">litestar.response()</a></dt>
 <dd>
-<p>Renders a template into a <code>litestar.Response</code> (every keyword but <code>content_type</code> and <code>status_code</code> is the model). <code>status_code=None</code>: the route’s (200, 201 for <code>@post</code>).</p>
+<p>Renders a template into a <code>litestar.Response</code> (every keyword but <code>content_type</code> and <code>status_code</code> goes to the model, <code>mimetype</code> too, unlike in <code>@template</code>). <code>status_code=None</code>: the route’s (200, 201 for <code>@post</code>).</p>
 </dd>
 <dt><a href="../reference/litestar.response_async.html#chameleon_rs.litestar.response_async" class="doc-function doc-label doc-label-async">litestar.response_async()</a></dt>
 <dd>
@@ -610,7 +630,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.clear.html#chameleon_rs.litestar.clear" class="doc-function doc-label doc-label-function">litestar.clear()</a></dt>
 <dd>
-<p>Forgets the handlers’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the handlers’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/litestar.check_views.html#chameleon_rs.litestar.check_views" class="doc-function doc-label doc-label-function">litestar.check_views()</a></dt>
 <dd>
@@ -642,15 +662,51 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="doc-class doc-label doc-label-exception">web.TemplateNotFound</a></dt>
 <dd>
-<p>No template of that name, or a name reaching outside the template folder: raised by <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a> (the <code>Jinja2Templates</code> drop-in) and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonTemplate</a> (the <code>JinjaTemplate</code> drop-in), with the message <code>Template not found: {name}.</code>; code moving from Jinja catches it where it caught <code>jinja2.TemplateNotFound</code>. A <code>ValueError</code> (as Chameleon’s loader raises) and a <code>LookupError</code>. <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> and the other integrations raise Chameleon’s plain <code>ValueError</code>, unchanged.</p>
+<p>No template of that name, or a name reaching outside the template folder: raised by <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a> (the <code>Jinja2Templates</code> drop-in) and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonTemplate</a> (the <code>JinjaTemplate</code> drop-in), with the message <code>Template not found: {name}.</code>; code moving from Jinja catches it where it caught <code>jinja2.TemplateNotFound</code>. A <code>ValueError</code> (as Chameleon’s loader raises) and a <code>LookupError</code>. <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> and the decorator APIs raise Chameleon’s plain <code>ValueError</code>.</p>
 </dd>
 <dt><a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="doc-class doc-label doc-label-exception">web.DecoratorOrderError</a></dt>
 <dd>
 <p>A view was registered with its framework before <code>@template</code> wrapped it (<code>@template</code> written above <code>@app.get</code> / <code>@app.route</code> / <code>@router.get</code>), so the route calls the bare view and the template never renders. Raised when the app starts (or on its first request), for apps given to <code>configure(app=...)</code> or <code>global_init(..., app=...)</code>, and by <code>check_views(app)</code>.</p>
 </dd>
-<dt><a href="../reference/web.model_of.html#chameleon_rs.web.model_of" class="doc-function doc-label doc-label-function">web.model_of()</a></dt>
+<dt><a href="../reference/partials.PartialsException.html#chameleon_rs.partials.PartialsException" class="doc-class doc-label doc-label-exception">partials.PartialsException</a></dt>
 <dd>
-<p>The template model a view returned: a <code>dict</code> as is; any other <code>Mapping</code> as a <code>dict</code>; a dataclass instance as its fields (shallow: field values are not converted); an object with a callable <code>model_dump()</code> (Pydantic, duck-typed) as what it returns. <code>None</code> for anything else.</p>
+<p>Raised when partials are configured or used incorrectly: registering a folder that does not exist, or rendering a partial from Python before any folder is configured. Errors from the templates themselves (<code>ValueError</code> for a missing file) propagate unchanged.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonException</a></dt>
+<dd>
+<p>Base exception for all chameleon-flask errors.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonNotFoundException.html#chameleon_rs.flask.FlaskChameleonNotFoundException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and status 404.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonGenericException.html#chameleon_rs.flask.FlaskChameleonGenericException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonGenericException</a></dt>
+<dd>
+<p>Raised by <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and <code>status_code</code>.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonException.html#chameleon_rs.fastapi.FastAPIChameleonException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonException</a></dt>
+<dd>
+<p>Base class for every error raised by fastapi-chameleon.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonNotFoundException.html#chameleon_rs.fastapi.FastAPIChameleonNotFoundException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and status 404.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonGenericException.html#chameleon_rs.fastapi.FastAPIChameleonGenericException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonGenericException</a></dt>
+<dd>
+<p>Raised by <code>generic_error()</code> / <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and <code>status_code</code>.</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynException.html#chameleon_rs.robyn.ChameleonRobynException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynException</a></dt>
+<dd>
+<p>Base exception for all chameleon-robyn errors (bad configuration, invalid return types, etc.).</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynNotFoundException.html#chameleon_rs.robyn.ChameleonRobynNotFoundException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> with a 404 status, passing <code>message</code> (and <code>template_data</code>) to the template.</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynGenericException.html#chameleon_rs.robyn.ChameleonRobynGenericException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynGenericException</a></dt>
+<dd>
+<p>Raised by <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>message</code> and <code>template_data</code>) and <code>status_code</code>.</p>
 </dd>
 </dl>
 </section>
@@ -664,6 +720,10 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Makes <code>import chameleon</code> (and its submodules) resolve to chameleon-rs and, with <code>integrations</code> (the default), <code>import chameleon_partials</code> / <code>import chameleon_flask</code> / <code>import fastapi_chameleon</code> / <code>import chameleon_robyn</code> to the built-ins (see the module docs). Modules already imported under these names are replaced, with a <code>RuntimeWarning</code> naming them (code that imported them keeps its references). Idempotent; returns the module now known as <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>.</p>
 </dd>
+<dt><a href="../reference/compat.installed.html#chameleon_rs.compat.installed" class="doc-function doc-label doc-label-function">compat.installed()</a></dt>
+<dd>
+<p>Whether <code>import chameleon</code> currently gives chameleon-rs.</p>
+</dd>
 <dt><a href="../reference/shadow.install.html#chameleon_rs.shadow.install" class="doc-function doc-label doc-label-function">shadow.install()</a></dt>
 <dd>
 <p>Starts shadow mode: from now on, a <code>sample_rate</code> share of the outermost renders of stock Chameleon page templates also renders with chameleon-rs (doubling their latency: keep it well below 1 on real traffic), and the application gets the outcome (output or exception) of the <code>serve</code> engine. Differences go to <code>report</code> (default: a capped warning on the <code>chameleon_rs.shadow</code> logger, once per distinct difference per <code>log_interval</code> seconds). Calling it again replaces the settings.</p>
@@ -671,6 +731,10 @@ ul.task-list li input[type="checkbox"] {
 <dt><a href="../reference/shadow.uninstall.html#chameleon_rs.shadow.uninstall" class="doc-function doc-label doc-label-function">shadow.uninstall()</a></dt>
 <dd>
 <p>Stops shadow mode, restoring stock Chameleon’s <code>render</code> methods.</p>
+</dd>
+<dt><a href="../reference/shadow.installed.html#chameleon_rs.shadow.installed" class="doc-function doc-label doc-label-function">shadow.installed()</a></dt>
+<dd>
+
 </dd>
 <dt><a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference" class="doc-class doc-label doc-label-dataclass">shadow.ShadowDifference</a></dt>
 <dd>

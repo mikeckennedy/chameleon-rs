@@ -38,7 +38,7 @@ print(page(name='World', items=['templates', 'in', 'Rust']))
       </ul>
     </div>
 
-The template compiles once, when it's first rendered. Every later render reuses the compiled program, so keep template objects around (module level, or in a loader) rather than building one per request.
+The template compiles once: here when it's created, or for a file when it's first rendered. Every render reuses the compiled program, so keep template objects around (module level, or in a loader) rather than building one per request.
 
 `${...}` inserts a value with HTML escaping. To insert markup as-is, use `structure:`, or pass an object with an `__html__` method:
 

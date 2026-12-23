@@ -1,10 +1,10 @@
 # starlette.response()
 
-Renders a template to an `HTMLResponse` (every keyword but `content_type` and `status_code` is the model).
+Renders a template to an `HTMLResponse` (every keyword but `content_type` and `status_code` goes to the model, `mimetype` too, unlike in `@template`).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L582-L587)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L563-L568)
 
 ``` python
 starlette.response(

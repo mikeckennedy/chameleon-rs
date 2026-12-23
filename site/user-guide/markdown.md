@@ -103,9 +103,9 @@ Links with a `javascript:`, `vbscript:`, `file:` or `data:` URL (other than an i
 
 For content you trust, such as your own articles, allow raw HTML in a separate profile (see below). `raw_html: 'allow'` lets those URLs through as well.
 
-"Safe" here is about markup and requests, not CPU time. Some inputs are slow to convert: a table with thousands of columns can take seconds. If anyone can post the text, limit its length when you accept it, and consider turning tables off for that profile (`'extensions': {'table': False}`).
+"Safe" here is about markup and requests, not CPU time: that grows with the length of the text. If anyone can post it, limit its length when you accept it.
 
-Tables have a memory budget. Every row of a table gets as many cells as its header, so a short text can ask for millions of empty ones (a header of 700 columns over 700 one-cell rows, a few times over). Text whose tables would make more than 100,000 cells, or more cells than it has bytes, converts with tables off: their rows show as plain paragraphs.
+Tables have a memory budget. Every row of a table gets as many cells as its header, so a short text can ask for millions of empty ones (a header of 700 columns over 700 one-cell rows, a few times over). Text whose tables would make more than 20 cells per character converts with tables off: their rows show as plain paragraphs. (Any text may make 5,000 cells. Past 100,000, the limit is one per character, which a table with all its cells written never reaches.)
 
 ## Profiles: one prefix per kind of content
 
@@ -154,7 +154,7 @@ A profile name is a prefix, so it uses lowercase letters, digits, `-` and `_`, a
 | `heading_ids` | `False` | `True` gives headings GitHub-style ids and anchor links. A string adds a prefix to each id, such as `'doc-'` (letters, digits, `-` and `_`). |
 | `classes` | `{}` | A class attribute per element, such as `{'table': 'table is-striped', 'pre': 'code'}`. Elements: `p`, `h1`-`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table`, `a`, `img`, `hr`. See the notes below. |
 | `extensions` | all on | Switch GFM extensions off: `{'table': False}`. Keys: `table`, `strikethrough`, `tasklist`, `autolink`, `footnotes`. |
-| `max_length` | `100_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Set a larger number for trusted long text, or `None` to remove the limit (trusted text only). |
+| `max_length` | `100_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Text made to be expensive (thousands of references to one footnote) can cost 130 MB at the default limit, and 12 MB at 5,000 characters. Set a larger number for trusted long text, or `None` to remove the limit (trusted text only). |
 
 ``` python
 chameleon_rs.configure(markdown={'markdown': {'classes': {'table': 'table is-striped', 'blockquote': 'note'}}})
@@ -194,6 +194,8 @@ Notes on `classes`:
 - A paragraph inside a tight list (no blank lines between items) has no `<p>` tag, so it gets no `p` class.
 
 Each conversion numbers its heading ids on its own, so two `markdown:` blocks with `heading_ids` on one page can repeat an id. Give each block a profile with its own prefix.
+
+Footnote ids (`fn-1`, `fnref-1`) have no prefix, so two blocks on one page that both use `[^1]` repeat them, and a footnote link in the second goes to the first. Where a page shows several texts, such as comments, switch footnotes off: `'extensions': {'footnotes': False}`.
 
 For text from users, always give `heading_ids` a prefix (`'user-content-'`, as GitHub does). Without one, a heading such as `# csrf_token` gets `id="csrf_token"`, and an element id can shadow a JavaScript global of the same name or answer `getElementById` before your own element does.
 

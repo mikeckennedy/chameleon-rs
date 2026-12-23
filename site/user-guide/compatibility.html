@@ -41,7 +41,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-search/quarto-search.js"></script>
 <meta name="quarto:offset" content="../">
 <link href="../user-guide/security.html" rel="next">
-<link href="../user-guide/pyramid.html" rel="prev">
+<link href="../user-guide/stability.html" rel="prev">
 <link href="../favicon.ico" rel="icon">
 <script src="../site_libs/quarto-html/quarto.js" type="module"></script>
 <script src="../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
@@ -125,7 +125,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -311,6 +311,12 @@ ul.task-list li input[type="checkbox"] {
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -384,10 +390,10 @@ ul.task-list li input[type="checkbox"] {
 
 
 <p>chameleon-rs’s goal is to produce exactly what Chameleon produces, for every template, and to raise the same errors. This page says how that’s measured, and lists the few places where chameleon-rs knowingly differs.</p>
-<p>“Chameleon” here is its <code>master</code> branch as of 2026-11-24: 4.6.1 plus three fixes merged since, which its next release will have. Where that differs from the released 4.6.1, chameleon-rs follows <code>master</code>: see <a href="#ahead-of-chameleon-4.6.1">Ahead of Chameleon 4.6.1</a>.</p>
+<p>“Chameleon” here is its <code>master</code> branch as of 2026-12-22 (<code>40f8403</code>): 4.6.1 plus the fixes merged since, which its next release will have. Where that differs from the released 4.6.1, chameleon-rs follows <code>master</code>: see <a href="#ahead-of-chameleon-4.6.1">Ahead of Chameleon 4.6.1</a>.</p>
 <section id="how-its-measured" class="level1">
 <h1>How it’s measured</h1>
-<p>Each level is a check that runs on every change:</p>
+<p>All of these run before every release:</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -397,8 +403,8 @@ ul.task-list li input[type="checkbox"] {
 </thead>
 <tbody>
 <tr class="odd">
-<td><strong>Chameleon’s own test suite.</strong> All 244 tests, vendored unmodified, run against chameleon-rs.</td>
-<td>Every test that passes on Chameleon passes on chameleon-rs: 238 of 238. The other 6 depend on the test environment and are skipped on both engines.</td>
+<td><strong>Chameleon’s own test suite.</strong> All 255 tests, vendored unmodified, run against chameleon-rs.</td>
+<td>Every test that passes on Chameleon passes on chameleon-rs: 249 of 249. The other 6 depend on the test environment, on Chameleon too, and aren’t counted.</td>
 </tr>
 <tr class="even">
 <td><strong>Fixture renders.</strong> Every input template in Chameleon’s test suite, rendered by both engines.</td>
@@ -406,15 +412,15 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="odd">
 <td><strong>Differential fuzzing.</strong> Generated templates, models and expressions, rendered by both engines and compared.</td>
-<td>No differences in 20,000 examples per generator.</td>
+<td>No differences but those below, in runs of 20,000 examples per generator.</td>
 </tr>
 <tr class="even">
 <td><strong>Integration suites.</strong> The test suites of fastapi-chameleon, chameleon-flask, chameleon-robyn, chameleon_partials, litestar-chameleon, pyramid_chameleon, z3c.pt (Zope and Plone’s page templates) and Zope 6.3 (<code>Products.PageTemplates</code>, <code>Products.Five</code>), unmodified, on chameleon-rs.</td>
 <td>All pass.</td>
 </tr>
 <tr class="odd">
-<td><strong>Real sites.</strong> Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts.</td>
-<td>Every page byte-identical.</td>
+<td><strong>Real sites.</strong> Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts (October 2026). Since then, before a release, both engines render the sites’ templates and the results are compared.</td>
+<td>Every page byte-identical, and still no differences in the templates.</td>
 </tr>
 </tbody>
 </table>
@@ -432,7 +438,7 @@ ul.task-list li input[type="checkbox"] {
 </section>
 <section id="known-differences" class="level1">
 <h1>Known differences</h1>
-<p>These are deliberate. Each comes from chameleon-rs compiling to a native program rather than to Python source code.</p>
+<p>These are deliberate. The ones in this table come from chameleon-rs compiling to a native program rather than to Python source code.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -458,18 +464,26 @@ ul.task-list li input[type="checkbox"] {
 <td>Checks the directory but writes nothing. Compiling is about 70x faster than Chameleon, so there’s little to cache.</td>
 </tr>
 <tr class="even">
+<td><code>PathExpr</code> and <code>IdentityExpr</code> in <code>chameleon.tales</code></td>
+<td>Expression types that no template uses unless you register them.</td>
+<td>Not provided.</td>
+</tr>
+<tr class="odd">
 <td>Code-generation modules</td>
 <td><code>chameleon.nodes</code>, <code>chameleon.program</code>, <code>chameleon.zpt.program</code>, <code>chameleon.benchmark</code>.</td>
-<td>Not provided, since chameleon-rs doesn’t generate code. Importing them raises <code>ModuleNotFoundError</code>.</td>
+<td>Not provided, since chameleon-rs doesn’t generate code. Importing them raises <code>ModuleNotFoundError</code>. <code>chameleon.compiler</code> has only what expression types use (<code>ExpressionEngine</code>, <code>ExpressionCompiler</code> and <code>ExpressionEvaluator</code>), not <code>Compiler</code> and its parts.</td>
 </tr>
 </tbody>
 </table>
 <section id="code-blocks" class="level2">
 <h2 class="anchored" data-anchor-id="code-blocks">Code blocks</h2>
-<p>Chameleon compiles <code>&lt;?python ... ?&gt;</code> blocks into the template’s render function, so what a block defines is a local of that call. chameleon-rs runs a block in a namespace kept per template and render, which differs in two ways:</p>
+<p>Chameleon compiles <code>&lt;?python ... ?&gt;</code> blocks into the template’s render function, so what a block defines is a local of that call. chameleon-rs runs a block in a namespace of its own for each call, which differs in a few ways:</p>
 <ul>
-<li><strong>Recursive partials share it.</strong> Two frames of the same template in one render (a partial that renders itself) see each other’s block definitions, where each Chameleon call has its own.</li>
 <li><strong><code>default</code> and <code>attrs</code> inside a block</strong> are ordinary names. Chameleon aliases them there as in expressions (the default marker and the element’s attributes).</li>
+<li><strong>A block that rebinds a builtin</strong> (<code>len = 5</code>). In Chameleon the name is then a local of the whole template, so reading it before the block, or in some cases after it, is an error (<code>UnboundLocalError</code>), and <code>${len | "none"}</code> is <code>none</code>. Here it is the builtin until the block runs.</li>
+<li><strong>Names bound in a class body</strong> end with the class. In Chameleon a method’s name stays a local of the template: after <code>class Item:</code> with a <code>def url(self)</code>, <code>${url}</code> is a <code>NameError</code> even when the render data has a <code>url</code>.</li>
+<li><strong><code>import os.path</code></strong> binds <code>os</code>, as in Python. In Chameleon, reading <code>os</code> afterwards is a <code>NameError</code>.</li>
+<li><strong>An expression type of your own that subclasses <code>PythonExpr</code></strong> doesn’t see a block’s <code>def</code>s and imports. It reads the render data only.</li>
 </ul>
 </section>
 <section id="render_partial-in-econtext" class="level2">
@@ -517,7 +531,7 @@ ul.task-list li input[type="checkbox"] {
 <tr class="even">
 <td>A computed or translated value in an unquoted attribute: <code>&lt;a href=${x}&gt;</code> or <code>&lt;a href=old tal:attributes="href x"&gt;</code></td>
 <td>Written unquoted, so <code>x onmouseover=alert(1)</code> adds an attribute. With any of <code>&amp; &lt; &gt; " '</code> in it, <code>a&amp;b</code> is written <code>&amp;#0;a&amp;#0;&amp;&amp;#0;a&amp;#0;m&amp;#0;p&amp;#0;;&amp;#0;b&amp;#0;</code>.</td>
-<td>Always in double quotes, even when the value is harmless: <code>&lt;a href="a&amp;amp;b"&gt;</code>. Text right after the tag’s last expression is inside them: <code>&lt;a href=${x}/about&gt;</code> gives <code>href="a/about"</code>.</td>
+<td>Always in double quotes, even when the value is harmless: <code>&lt;a href="a&amp;amp;b"&gt;</code>. Text right after the tag’s last expression is inside them: <code>&lt;a href=${x}/about&gt;</code> gives <code>href="a/about"</code>. Inside a <code>&lt;script&gt;</code> or <code>&lt;style&gt;</code> the value stays unquoted, as quotes would end the script’s string, and <code>&amp; &lt; &gt; " '</code> in it are escaped.</td>
 </tr>
 <tr class="odd">
 <td>A loop inside a loop of the same name, as in a recursive macro (<a href="https://github.com/malthe/chameleon/issues/177">#177</a>)</td>
@@ -526,7 +540,7 @@ ul.task-list li input[type="checkbox"] {
 </tr>
 <tr class="even">
 <td>A local variable with the same name as a global, then a macro call inside it (<a href="https://github.com/malthe/chameleon/issues/445">#445</a>)</td>
-<td>The macro call resets the local to the global’s value.</td>
+<td>The macro call resets the local to the global’s value. So it does for a loop variable, or a name a <code>&lt;?python ?&gt;</code> block assigned.</td>
 <td>The local keeps its value, unless the macro sets the global.</td>
 </tr>
 <tr class="odd">
@@ -535,36 +549,31 @@ ul.task-list li input[type="checkbox"] {
 <td>The message leads with the fill’s failing expression, then the <code>metal:use-macro</code>.</td>
 </tr>
 <tr class="even">
-<td>A <code>&lt;?python ?&gt;</code> block that binds a name with <code>except ... as</code>, <code>class</code>, <code>async def</code> or a <code>match</code> capture</td>
-<td>Reading the name raises <code>NameError</code> (or reads render data of the same name).</td>
-<td>The name is the one the block bound.</td>
-</tr>
-<tr class="odd">
 <td>An assignment in a <code>class</code> body in a <code>&lt;?python ?&gt;</code> block: <code>class C: v = 3</code></td>
 <td>Stored in the template’s scope like any assignment: <code>${v}</code> is <code>3</code> and <code>C.v</code> raises <code>AttributeError</code>, so a dataclass has no fields.</td>
 <td>The class’s attribute, as in Python: <code>C.v</code> is <code>3</code>. A template that read <code>${v}</code> afterwards must read <code>${C.v}</code>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>A <code>type</code> statement in a <code>&lt;?python ?&gt;</code> block: <code>type Pair[T] = tuple[T, T]</code></td>
 <td><code>SyntaxError</code>.</td>
 <td>The alias is a name of the template, as a <code>def</code> is.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>nonlocal</code> in a <code>&lt;?python ?&gt;</code> block: a counter that a nested function increments</td>
 <td><code>SyntaxError: no binding for nonlocal</code>, because the enclosing function’s assignment is stored in the template’s scope.</td>
 <td>The name is a local of the function that binds it, as in Python.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>A translation or an <code>__html__</code> method that returns something other than a string, inside <code>tal:on-error</code></td>
 <td>The <code>TypeError</code> is raised when the output is joined, after the handler has been left, so the render fails.</td>
 <td>The error is raised at the element, and the handler’s fallback is rendered.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>A <code>tal:attributes</code> dictionary whose value translates to <code>None</code></td>
 <td><code>TypeError: can only concatenate str (not "NoneType") to str</code>.</td>
 <td>The attribute is written with an empty value.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>An exception class from an extension module that keeps fields of its own (a PyO3 class holding an HTTP status, say), raised in a template</td>
 <td>The formatted copy of the error is made with <code>BaseException.__new__</code>, so it arrives without those fields.</td>
 <td>The error is raised as it is, unformatted, with its fields. Exception classes defined in Python, slotted ones included, are formatted as Chameleon formats them.</td>
@@ -598,6 +607,26 @@ ul.task-list li input[type="checkbox"] {
 <td>A default that reads a name: <code>lambda a=a: a</code>, <code>def f(a=a)</code> in a <code>&lt;?python ?&gt;</code> block (<a href="https://github.com/malthe/chameleon/issues/468">#468</a>)</td>
 <td><code>NameError</code>.</td>
 <td>The default is the template’s <code>a</code>.</td>
+</tr>
+<tr class="even">
+<td>A <code>&lt;?python ?&gt;</code> block that binds a name with <code>except ... as</code>, <code>class</code>, <code>async def</code> or a <code>match</code> capture (<a href="https://github.com/malthe/chameleon/issues/464">#464</a>)</td>
+<td>Reading the name raises <code>NameError</code> (or reads render data of the same name).</td>
+<td>The name is the one the block bound.</td>
+</tr>
+<tr class="odd">
+<td>A function’s parameters in a <code>&lt;?python ?&gt;</code> block, and what its body defines: <code>def f(a): ...</code>, then <code>${a}</code> (<a href="https://github.com/malthe/chameleon/issues/464">#464</a>)</td>
+<td><code>NameError</code>, even when the render data has an <code>a</code>.</td>
+<td><code>a</code> is the render data’s. The parameter ends with the function.</td>
+</tr>
+<tr class="even">
+<td>What a <code>&lt;?python ?&gt;</code> block inside a <code>metal:fill-slot</code> defines, read after the macro call (<a href="https://github.com/malthe/chameleon/issues/464">#464</a>)</td>
+<td><code>NameError</code>, even when the render data has the name.</td>
+<td>The fill’s names end with it: the page’s own, or the render data’s, is read.</td>
+</tr>
+<tr class="odd">
+<td><code>tal:on-error</code> on an element with a static attribute and a <code>tal:attributes</code> dictionary: <code>&lt;p a="1" tal:on-error="string:E" tal:attributes="x"&gt;</code> (<a href="https://github.com/malthe/chameleon/issues/449">#449</a>)</td>
+<td>Doesn’t compile: <code>AttributeError: 'NoneType' object has no attribute '_fields'</code>.</td>
+<td>Compiles; the handler’s element has its static attributes.</td>
 </tr>
 </tbody>
 </table>
@@ -1027,8 +1056,8 @@ ul.task-list li input[type="checkbox"] {
   </script>
 <nav class="page-navigation" aria-label="Page">
   <div class="nav-page nav-page-previous">
-      <a href="../user-guide/pyramid.html" class="pagination-link" aria-label="Pyramid">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Pyramid</span>
+      <a href="../user-guide/stability.html" class="pagination-link" aria-label="What 1.x promises">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">What 1.x promises</span>
       </a>          
   </div>
   <div class="nav-page nav-page-next">

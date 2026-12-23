@@ -4,7 +4,7 @@ A view was registered with its framework before `@template` wrapped it (`@templa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L65-L70)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L64-L69)
 
 ``` python
 web.DecoratorOrderError()

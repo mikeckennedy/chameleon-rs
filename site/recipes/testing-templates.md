@@ -36,7 +36,7 @@ import chameleon_rs
 def templates():
     chameleon_rs.configure(template_folder=TEMPLATES)
     yield
-    chameleon_rs.partials.clear()
+    chameleon_rs.clear()
 
 
 def test_video_card_shows_title():
@@ -44,7 +44,7 @@ def test_video_card_shows_title():
     assert '<a href="/videos/1">Intro</a>' in html
 ```
 
-The fixture's `clear()` forgets the configuration, so tests that configure a different folder don't leak into each other.
+The fixture's [clear()](../reference/clear.md#chameleon_rs.clear) forgets everything [configure()](../reference/configure.md#chameleon_rs.configure) set, so tests that configure a different folder or other settings don't leak into each other.
 
 For a Flask app, use its test client. See [HTMX fragments](htmx-fragments.md) for an example.
 

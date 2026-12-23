@@ -4,7 +4,7 @@ Makes `import chameleon` (and its submodules) resolve to chameleon-rs and, with 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/__init__.py#L127-L165)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/__init__.py#L129-L168)
 
 ``` python
 compat.install(

@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -277,7 +277,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L463" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L454" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">starlette</span><span class="op">.</span><span class="fu">Templates</span>(</span>
@@ -332,7 +332,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#chameleon_rs.starlette.Templates.TemplateResponse" class="doc-function doc-label doc-label-method">TemplateResponse()</a></td>
-<td>Renders a template to an HTML response (Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a>). Renders synchronously: in an <code>async def</code> endpoint, <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> does not block the event loop while the page renders.</td>
+<td>Renders a template to an HTML response (Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a>). Renders synchronously: <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> is for an <code>async def</code> endpoint whose page waits for data.</td>
 </tr>
 <tr class="even">
 <td><a href="#chameleon_rs.starlette.Templates.TemplateResponse_async" class="doc-function doc-label doc-label-method">TemplateResponse_async()</a></td>
@@ -350,11 +350,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="templateresponse" class="level3">
 <h3 class="anchored" data-anchor-id="templateresponse"><span class="doc-object-name doc-function doc-label doc-label-method">TemplateResponse()</span></h3>
 <div class="doc-subject">
-<p>Renders a template to an HTML response (Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a>). Renders synchronously: in an <code>async def</code> endpoint, <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> does not block the event loop while the page renders.</p>
+<p>Renders a template to an HTML response (Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a>). Renders synchronously: <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> is for an <code>async def</code> endpoint whose page waits for data.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L419-L437" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L414-L430" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">TemplateResponse</span>(</span>
@@ -378,7 +378,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L439-L463" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L432-L454" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb3"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">TemplateResponse_async</span>(</span>
@@ -405,7 +405,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L388-L401" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L383-L396" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb4"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">get_template</span>(<span class="va">name</span>)</span></code></pre></div>

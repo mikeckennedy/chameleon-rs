@@ -4,7 +4,7 @@ chameleon_partials' setup call: configures the folder [render_partial](../refere
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L128-L136)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L141-L151)
 
 ``` python
 partials.register_extensions(

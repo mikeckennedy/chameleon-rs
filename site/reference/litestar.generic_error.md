@@ -4,7 +4,7 @@ fastapi-chameleon's name and signature for `error()`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L768-L770)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L761-L763)
 
 ``` python
 litestar.generic_error(

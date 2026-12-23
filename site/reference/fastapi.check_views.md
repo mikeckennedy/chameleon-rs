@@ -4,7 +4,7 @@ Raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderErr
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L212-L221)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L200-L209)
 
 ``` python
 fastapi.check_views(

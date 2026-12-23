@@ -4,7 +4,7 @@ Ends the current `@template` endpoint with a 404 page: `template_file` rendered 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L658-L663)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L639-L644)
 
 ``` python
 starlette.not_found(

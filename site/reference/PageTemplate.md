@@ -4,7 +4,7 @@ Constructor for the page template language, rendered by the Rust VM.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L587-L864)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L613-L894)
 
 ``` python
 PageTemplate(
@@ -23,7 +23,7 @@ Hello, \${name}.
 
 Output is of type `str`. See the module docs for the configuration keywords.
 
-Every template has the builtin `render_partial(path, **kwargs)` (D10, see `chameleon_rs.partials`), which a render keyword or `extra_builtins` entry of the same name overrides.
+Every template has the builtin `render_partial(path, **kwargs)` (see `chameleon_rs.partials`), which a render keyword or `extra_builtins` entry of the same name overrides.
 
 ## Attributes
 
@@ -39,4 +39,4 @@ Every template has the builtin `render_partial(path, **kwargs)` (D10, see `chame
 | Name | Description |
 |----|----|
 | [render()](chameleon_rs.PageTemplate.render.md) | Render template to string. |
-| [render_async()](chameleon_rs.PageTemplate.render_async.md) | Render template to string, awaiting awaitable values (D9). |
+| [render_async()](chameleon_rs.PageTemplate.render_async.md) | Render template to string, awaiting awaitable values. |

@@ -4,7 +4,7 @@ Renders a template (path relative to the template folder) to a `str` (no respons
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L462-L468)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L444-L450)
 
 ``` python
 robyn.render(
@@ -13,4 +13,4 @@ robyn.render(
 )
 ```
 
-Raises `ChameleonRobynException` if nothing is configured.
+Raises [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException) if nothing is configured.

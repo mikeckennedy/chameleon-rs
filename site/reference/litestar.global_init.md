@@ -4,7 +4,7 @@ The other integrations' setup call, for Litestar: configures the handlers' templ
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L607-L626)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L599-L616)
 
 ``` python
 litestar.global_init(

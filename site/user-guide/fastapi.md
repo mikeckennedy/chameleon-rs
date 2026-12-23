@@ -37,7 +37,7 @@ with TestClient(app) as client:
 
 The decorated view keeps its signature, so path and query parameters, `Depends`, validation errors and the OpenAPI docs are exactly what they would be without `@template`.
 
-[configure()](../reference/configure.md#chameleon_rs.configure) here is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure), so it also tells [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) where templates live. `app=` turns on the decorator-order check below.
+[configure()](../reference/configure.md#chameleon_rs.configure) here sets the folder for [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) too. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md), and a call here keeps them. `app=` turns on the decorator-order check below.
 
 ## Decorator order
 
@@ -86,7 +86,7 @@ The template gets what the view returns, and nothing else: unlike `chameleon_rs.
 - **A model:** a `dict`, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable `model_dump()`).
 - **A response:** any Starlette response (`fastapi.Response`, `RedirectResponse`, `JSONResponse`, …) passes through unchanged.
 
-Anything else raises `chameleon_rs.fastapi.FastAPIChameleonException`.
+Anything else raises [chameleon_rs.fastapi.FastAPIChameleonException](../reference/fastapi.FastAPIChameleonException.md#chameleon_rs.fastapi.FastAPIChameleonException).
 
 ## The `@template` decorator
 
@@ -127,7 +127,7 @@ print(response.status_code, response.text)
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). [chameleon_rs.starlette.Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) always refuses them.
 
 ## Rendering without the decorator
 
@@ -138,7 +138,7 @@ resp = chameleon.response('feed.pt', 'application/xml', items=items)
 resp = await chameleon.response_async('feed.pt', status_code=201, items=items)
 ```
 
-Both raise `FastAPIChameleonException` if nothing has been configured.
+Both raise [FastAPIChameleonException](../reference/fastapi.FastAPIChameleonException.md#chameleon_rs.fastapi.FastAPIChameleonException) if nothing has been configured.
 
 ## Coming from fastapi-chameleon
 
@@ -147,7 +147,7 @@ Both raise `FastAPIChameleonException` if nothing has been configured.
 | `global_init(folder, auto_reload=False, cache_init=True)` | Still works, and takes `app=`. It configures the views only, as before, and ignores a second call. [configure()](../reference/configure.md#chameleon_rs.configure) sets views and partials together, and every call applies. |
 | `@template(file, mimetype)`, `render`, `response`, `not_found`, `generic_error` | Same. `@template` also takes `status_code=` and `content_type=`; `not_found` also takes `template_file=` and template data. |
 | -- | `error()`, `render_async()`, `response_async()`, `check_views()`. |
-| `FastAPIChameleonException` and the not-found / generic exceptions | Same names, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound) and [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage). |
+| [FastAPIChameleonException](../reference/fastapi.FastAPIChameleonException.md#chameleon_rs.fastapi.FastAPIChameleonException) and the not-found / generic exceptions | Same names, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound) and [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage). |
 | Views return a `dict` | Also mappings, dataclasses and Pydantic models. |
 | Async views render synchronously | They render with `render_async`; an awaitable model value is awaited where the template uses it. |
 

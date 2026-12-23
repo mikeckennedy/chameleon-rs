@@ -8,10 +8,10 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="The template model a view returned: a dict as is; any other Mapping as a dict; a dataclass instance as its fields (shallow: field values are not…">
+<meta name="description" content="Raised by not_found(): the @template decorator renders template_file with a 404 status, passing message (and template_data) to the template.">
 
-<title>web.model_of() | chameleon-rs</title>
-<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "chameleon-rs", "description": "Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations.", "codeRepository": "https://github.com/mikeckennedy/chameleon-rs", "license": "LicenseRef-Chameleon", "url": "https://mkennedy.codes/docs/chameleon-rs", "documentation": "https://mkennedy.codes/docs/chameleon-rs", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "web.model_of - chameleon-rs", "isPartOf": {"@type": "WebSite", "name": "chameleon-rs"}, "url": "https://mkennedy.codes/docs/chameleon-rs/reference/web.model_of.html"}]</script>
+<title>robyn.ChameleonRobynNotFoundException | chameleon-rs</title>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "chameleon-rs", "description": "Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations.", "codeRepository": "https://github.com/mikeckennedy/chameleon-rs", "license": "LicenseRef-Chameleon", "url": "https://mkennedy.codes/docs/chameleon-rs", "documentation": "https://mkennedy.codes/docs/chameleon-rs", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "robyn.ChameleonRobynNotFoundException - chameleon-rs", "isPartOf": {"@type": "WebSite", "name": "chameleon-rs"}, "url": "https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynNotFoundException.html"}]</script>
 <meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
@@ -132,17 +132,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
 <style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/reference/web.model_of.html">
-<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/reference/web.model_of.html">
-<link rel="alternate" type="text/markdown" href="web.model_of.md">
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynNotFoundException.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynNotFoundException.html">
+<link rel="alternate" type="text/markdown" href="robyn.ChameleonRobynNotFoundException.md">
 
 
-<meta property="og:title" content="web.model_of() | chameleon-rs">
-<meta property="og:description" content="The template model a view returned: a dict as is; any other Mapping as a dict; a dataclass instance as its fields (shallow: field values are not…">
+<meta property="og:title" content="robyn.ChameleonRobynNotFoundException | chameleon-rs">
+<meta property="og:description" content="Raised by not_found(): the @template decorator renders template_file with a 404 status, passing message (and template_data) to the template.">
 <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
 <meta property="og:site_name" content="chameleon-rs">
-<meta name="twitter:title" content="web.model_of() | chameleon-rs">
-<meta name="twitter:description" content="The template model a view returned: a dict as is; any other Mapping as a dict; a dataclass instance as its fields (shallow: field values are not…">
+<meta name="twitter:title" content="robyn.ChameleonRobynNotFoundException | chameleon-rs">
+<meta name="twitter:description" content="Raised by not_found(): the @template decorator renders template_file with a 404 status, passing message (and template_data) to the template.">
 <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -205,7 +205,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-function doc-label doc-label-function">web.model_of()</span></h1>
+        <h1 class="quarto-secondary-nav-title no-breadcrumbs"><span class="doc-object-name doc-class doc-label doc-label-exception">robyn.ChameleonRobynNotFoundException</span></h1>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -225,7 +225,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </li>
     </ul>
     </div>
-<script src="gd-sidebar-reference.js" data-page="reference/web.model_of.html"></script>
+<script src="gd-sidebar-reference.js" data-page="reference/robyn.ChameleonRobynNotFoundException.html"></script>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
@@ -237,7 +237,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-function doc-label doc-label-function">web.model_of()</span></h1>
+<h1 class="title d-none d-lg-block"><span class="doc-object-name doc-class doc-label doc-label-exception">robyn.ChameleonRobynNotFoundException</span></h1>
 </div>
 
 
@@ -254,18 +254,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<div id="chameleon_rs.web.model_of">
+<div id="chameleon_rs.robyn.ChameleonRobynNotFoundException">
 
 </div>
 <div class="doc-subject">
-<p>The template model a view returned: a <code>dict</code> as is; any other <code>Mapping</code> as a <code>dict</code>; a dataclass instance as its fields (shallow: field values are not converted); an object with a callable <code>model_dump()</code> (Pydantic, duck-typed) as what it returns. <code>None</code> for anything else.</p>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> with a 404 status, passing <code>message</code> (and <code>template_data</code>) to the template.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L73-L89" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L112-L122" target="_blank" rel="noopener">Source</a></p>
 </div>
-<div class="doc-signature doc-function">
-<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">web</span><span class="op">.</span><span class="fu">model_of</span>(<span class="va">value</span>)</span></code></pre></div>
+<div class="doc-signature doc-class">
+<div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">robyn</span><span class="op">.</span><span class="fu">ChameleonRobynNotFoundException</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    <span class="va">message</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    <span class="va">four04template_file</span><span class="op">=</span><span class="st">"errors/404.pt"</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="va">template_data</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 
 

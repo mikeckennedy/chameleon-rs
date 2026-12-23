@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -258,11 +258,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>Configures where templates live and how they load: for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>). Settings left out keep their current values.</p>
+<p>Configures where templates live and how they load: for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>; a <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> called from Python code still uses the process-wide folder). Settings left out keep their current values, and with only <code>app</code> given nothing is stored: the app’s views keep following the process-wide configuration.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L194-L244" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L193-L248" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">flask</span><span class="op">.</span><span class="fu">configure</span>(</span>
@@ -276,9 +276,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p>With <code>app</code>, the app also checks its views (Flask has no startup hook: before its first request; Quart: when it starts serving, and before its first request): a view registered by its route before <code>@template</code> wrapped it (<code>@template</code> written above <code>@app.route</code>) raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a>. <code>check_order=False</code> turns that off, for an app whose routes call a function raw that is also used through a <code>@template</code> wrapper not routed on this app (call <code>check_views(app, ignore=[...])</code> in a test instead). Raises <code>TypeError</code> if <code>app</code> is not a Flask or Quart application.</p>
+<p>With <code>app</code>, the app also checks its views (Flask has no startup hook: before its first request; Quart: when it starts serving, and before its first request): a view registered by its route before <code>@template</code> wrapped it (<code>@template</code> written above <code>@app.route</code>) raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a>. <code>check_order=False</code> turns the check off, for an app that routes an undecorated function on purpose while its <code>@template</code> wrapper is used elsewhere (call <code>check_views(app, ignore=[...])</code> in a test instead). Raises <code>TypeError</code> if <code>app</code> is not a Flask or Quart application.</p>
 <p><a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a>: names every template can use without the view passing them (pages and partials), such as <code>{'cache_id': build_cache_id}</code>; see <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>. With <code>app</code>, for that app’s views only.</p>
-<p>Raises <code>FlaskChameleonException</code> if the folder is missing or not a directory.</p>
+<p>Raises <a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="gdls-link gdls-code">FlaskChameleonException</a> if the folder is missing or not a directory.</p>
 </div>
 
 

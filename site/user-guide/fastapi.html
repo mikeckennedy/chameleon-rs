@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -417,7 +423,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import FastAPI. Only <code>import chameleon_rs.fastapi</code> does. There is nothing extra to install: it uses the FastAPI your app already has.</p>
 <section id="a-first-view" class="level1">
 <h1>A first view</h1>
-<div id="2573a95c" class="cell" data-execution_count="2">
+<div id="d893e96a" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> fastapi</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> fastapi.testclient <span class="im">import</span> TestClient</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -434,7 +440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'message'</span>: <span class="st">'Hello'</span>, <span class="st">'videos'</span>: videos[:limit]}</span></code></pre></div>
 </div>
 <p>The view returns the template’s model, and <code>@template</code> renders it into a <code>fastapi.Response</code> (<code>text/html</code>):</p>
-<div id="360e65f5" class="cell" data-execution_count="3">
+<div id="9a6c0862" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(app) <span class="im">as</span> client:</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/?limit=1'</span>).text)</span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/?limit=lots'</span>).status_code)   <span class="co"># FastAPI's own validation</span></span></code></pre></div>
@@ -445,12 +451,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>The decorated view keeps its signature, so path and query parameters, <code>Depends</code>, validation errors and the OpenAPI docs are exactly what they would be without <code>@template</code>.</p>
-<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here is the same call as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a>, so it also tells <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> where templates live. <code>app=</code> turns on the decorator-order check below.</p>
+<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here sets the folder for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> too. Strict checks, Markdown and <code>partial_search</code> are set with <a href="../user-guide/configuration.html"><code>chameleon_rs.configure()</code></a>, and a call here keeps them. <code>app=</code> turns on the decorator-order check below.</p>
 </section>
 <section id="decorator-order" class="level1">
 <h1>Decorator order</h1>
 <p><code>@template</code> goes below the route decorator. Written above it, FastAPI registers the bare view, the template never renders and the route quietly returns the view’s dict as JSON. An app given to <code>configure(..., app=app)</code> checks this when it starts:</p>
-<div id="117bb8d3" class="cell" data-execution_count="4">
+<div id="2494ffc1" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>bad <span class="op">=</span> fastapi.FastAPI()</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>chameleon.configure(app<span class="op">=</span>bad)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>router <span class="op">=</span> fastapi.APIRouter()</span>
@@ -493,7 +499,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>A model:</strong> a <code>dict</code>, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable <code>model_dump()</code>).</li>
 <li><strong>A response:</strong> any Starlette response (<code>fastapi.Response</code>, <code>RedirectResponse</code>, <code>JSONResponse</code>, …) passes through unchanged.</li>
 </ul>
-<p>Anything else raises <code>chameleon_rs.fastapi.FastAPIChameleonException</code>.</p>
+<p>Anything else raises <a href="../reference/fastapi.FastAPIChameleonException.html#chameleon_rs.fastapi.FastAPIChameleonException" class="gdls-link gdls-code">chameleon_rs.fastapi.FastAPIChameleonException</a>.</p>
 </section>
 <section id="the-template-decorator" class="level1">
 <h1>The <code>@template</code> decorator</h1>
@@ -506,7 +512,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="error-pages" class="level1">
 <h1>Error pages</h1>
 <p>Inside a decorated view, <code>not_found()</code> and <code>error()</code> stop the view and render an error page:</p>
-<div id="db54917e" class="cell" data-execution_count="5">
+<div id="158cafd2" class="cell" data-execution_count="5">
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> fastapi.FastAPI()</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -539,7 +545,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code>, <code>not_found()</code> / <code>error()</code> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a>, the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> always refuses them.</p>
 </div>
 </div>
 </section>
@@ -549,7 +555,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>html <span class="op">=</span> <span class="cf">await</span> chameleon.render_async(<span class="st">'emails/welcome.pt'</span>, user<span class="op">=</span>user)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>resp <span class="op">=</span> chameleon.response(<span class="st">'feed.pt'</span>, <span class="st">'application/xml'</span>, items<span class="op">=</span>items)</span>
 <span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>resp <span class="op">=</span> <span class="cf">await</span> chameleon.response_async(<span class="st">'feed.pt'</span>, status_code<span class="op">=</span><span class="dv">201</span>, items<span class="op">=</span>items)</span></code></pre></div>
-<p>Both raise <code>FastAPIChameleonException</code> if nothing has been configured.</p>
+<p>Both raise <a href="../reference/fastapi.FastAPIChameleonException.html#chameleon_rs.fastapi.FastAPIChameleonException" class="gdls-link gdls-code">FastAPIChameleonException</a> if nothing has been configured.</p>
 </section>
 <section id="coming-from-fastapi-chameleon" class="level1">
 <h1>Coming from fastapi-chameleon</h1>
@@ -574,7 +580,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>error()</code>, <code>render_async()</code>, <code>response_async()</code>, <code>check_views()</code>.</td>
 </tr>
 <tr class="even">
-<td><code>FastAPIChameleonException</code> and the not-found / generic exceptions</td>
+<td><a href="../reference/fastapi.FastAPIChameleonException.html#chameleon_rs.fastapi.FastAPIChameleonException" class="gdls-link gdls-code">FastAPIChameleonException</a> and the not-found / generic exceptions</td>
 <td>Same names, now subclasses of <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a> and <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a>.</td>
 </tr>
 <tr class="odd">

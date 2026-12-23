@@ -1,10 +1,10 @@
 # robyn.clear()
 
-Forgets the handlers' process-wide configuration, so a later [configure()](../reference/configure.md#chameleon_rs.configure) / `global_init()` starts afresh. Mostly useful in tests.
+Forgets the handlers' process-wide folder and settings, so a later `global_init()` takes effect. The partials' folder and the settings [chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) makes for every template stay: [chameleon_rs.clear()](../reference/clear.md#chameleon_rs.clear) resets everything, between tests for example.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L431-L434)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L412-L416)
 
 ``` python
 robyn.clear()

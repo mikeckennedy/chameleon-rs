@@ -4,7 +4,7 @@ Raised inside a decorated view to answer with an error page: the decorator rende
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L24-L39)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L23-L38)
 
 ``` python
 web.ErrorPage(

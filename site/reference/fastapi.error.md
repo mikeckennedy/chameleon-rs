@@ -4,7 +4,7 @@ Ends the current `@template` view with an error page: `template_file` rendered w
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L346-L350)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L334-L338)
 
 ``` python
 fastapi.error(

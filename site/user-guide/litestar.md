@@ -38,7 +38,7 @@ with TestClient(app) as client:
     print(response.text)
 ```
 
-    INFO - 2026-12-22 18:37:15,069 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
+    INFO - 2026-12-22 11:58:19,554 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
 
     text/html; charset=utf-8
     <h1>Hello</h1>
@@ -59,7 +59,7 @@ A test compares it with Litestar's Jinja engine request by request (status, head
 
 ### `.pt` and the media type
 
-Litestar picks a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response's media type from the template name's suffix, and Python's `mimetypes` doesn't know `.pt`: with `litestar.response.Template`, a `.pt` page is served as `text/plain`, and the browser shows its source. [chameleon_rs.litestar.Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) is a subclass that serves a name Litestar can't guess as `text/html`:
+Litestar picks a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response's media type from the template name's suffix, and Python's `mimetypes` doesn't know `.pt`: with `litestar.response.Template`, a `.pt` page is served as `text/plain`, and the browser shows its source. On a system with a MIME table of its own it can be worse: Debian's and Ubuntu's says `.pt` is `application/vnd.snesdev-page-table`, which a browser downloads. [chameleon_rs.litestar.Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) is a subclass that serves template names (`.pt`, `.cpt`, `.zpt`), and names Litestar can't guess, as `text/html` everywhere:
 
 ``` python
 from litestar.response import Template as LitestarTemplate
@@ -79,19 +79,19 @@ with TestClient(app) as client:
     print('stock:', client.get('/stock').headers['content-type'])
 ```
 
-    INFO - 2026-12-22 18:37:15,083 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
-    INFO - 2026-12-22 18:37:15,084 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"
+    INFO - 2026-12-22 11:58:19,564 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
+    INFO - 2026-12-22 11:58:19,565 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"
 
     ours:  text/html; charset=utf-8
     stock: text/plain; charset=utf-8
 
-Names Litestar can guess keep their type (`.html`, `.xml`, `.txt`), and a `media_type` you give, on the [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) or on the route (`@get(..., media_type=...)`), wins. Litestar's `HTMXTemplate` and other [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) subclasses need `media_type='text/html'` for `.pt` names. (Registering the type globally, `mimetypes.add_type('text/html', '.pt')` at startup, also works, for every library in the process.)
+Other names Litestar can guess keep their type (`.html`, `.xml`, `.txt`, and `feed.xml.pt` is XML), and a `media_type` you give, on the [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) or on the route (`@get(..., media_type=...)`), wins. Litestar's `HTMXTemplate` and other [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) subclasses need `media_type='text/html'` for `.pt` names. (Registering the type globally, `mimetypes.add_type('text/html', '.pt')` at startup, also works, for every library in the process.)
 
 The response class matters, not only the template: a handler annotated `-> Any` or `-> dict` that returns a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) is served with `Content-Type: application/json` (the route's media type wins; the same with stock Litestar): annotate it `-> Template`.
 
 ### Synchronous rendering
 
-Litestar's template protocol is synchronous: its [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response calls the engine's `render()` while it builds the response, on the event loop. [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) can't change that, so a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response never awaits anything and a slow page blocks the loop while it renders. For an `async def` handler that should render without blocking, use the decorator API below, which renders with `render_async`.
+Litestar's template protocol is synchronous: its [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response calls the engine's `render()` while it builds the response, on the event loop. [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) can't change that, so a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response never awaits anything: load its data first. For an `async def` handler whose template awaits its data, use the decorator API below, which renders with `render_async`.
 
 ## The decorator API
 
@@ -131,8 +131,8 @@ with TestClient(app) as client:
     print(client.get('/v/missing').status_code)
 ```
 
-    INFO - 2026-12-22 18:37:15,109 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
-    INFO - 2026-12-22 18:37:15,110 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"
+    INFO - 2026-12-22 11:58:19,587 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
+    INFO - 2026-12-22 11:58:19,588 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"
 
     <h1>Latest</h1>
     <ul><li><b>intro</b></li>
@@ -142,12 +142,12 @@ with TestClient(app) as client:
 
 It is the API of the other framework modules:
 
-- `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None, check_order=True)`, the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure); `global_init(folder, auto_reload, cache_init)` configures the handlers only.
+- `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None, check_order=True)` sets the folder for the handlers, [ChameleonEngine()](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) and [render_partial](../reference/render_partial.md#chameleon_rs.render_partial); `global_init(folder, auto_reload, cache_init)` configures the handlers only. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md).
 - `@template`, `@template()`, `@template('page.pt', content_type=..., status_code=...)` (`mimetype=` works too). Bare, it renders `{module}/{function}.html`, or `.pt`. The handler returns a dict, a mapping, a dataclass or a Pydantic model; a `litestar.Response` (a `Redirect`, a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template), …) passes through (an `ASGIResponse` or another ASGI app does not: it is an invalid return). Without `status_code`, the page has the route's status code, as any Litestar response without one: 200, 201 for `@post`, or `@get(..., status_code=...)`. So a `@post` handler that re-renders a form with errors answers 201 unless you say otherwise: give it `@template('form.pt', status_code=200)` (or 400). A `@delete` route defaults to 204, which has no body, and Litestar refuses to start with a handler that returns one: use `@delete(..., status_code=200)`.
 - The template gets what a Litestar template gets: `request`, `csrf_input`, `url_for`, `csrf_token` and `url_for_static_asset` (the callables of the app's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) if it has one). Error pages get them too. Two small differences from Litestar's own [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response: the model's keys override `request` and `csrf_input` (a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response sets those over its context), and the callables are bound to `{request, csrf_input}`, not to the whole model.
 - Functions and `Controller` methods, sync or async. An `async def` handler renders with `render_async` on the event loop: awaitable values are awaited where the template uses them. A sync handler renders with `render()` where Litestar runs it: in a worker thread with `@get(..., sync_to_thread=True)`, else on the event loop. `concurrent=True` renders `render_partial(...)` calls with awaitable arguments concurrently; `offload=True` (experimental) renders in a worker thread.
 - `not_found(template_file='errors/404.pt', **data)`, `error(template_file, status_code=500, **data)` and `generic_error(template_file, status_code, template_data)` end a decorated handler with an error page.
-- `render()`, `render_async()`, `response()`, `response_async()` (a `litestar.Response`), `clear()`, `check_views(app)`.
+- `render()`, `render_async()`, `response()`, `response_async()` (a `litestar.Response`), [clear()](../reference/clear.md#chameleon_rs.clear), `check_views(app)`.
 
 ### The handler's signature
 
@@ -162,7 +162,7 @@ Errors are [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#ch
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) refuses names that reach outside its folder, as Litestar's Jinja engine does.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) and [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) always refuse them.
 
 ## Decorator order
 

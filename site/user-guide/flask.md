@@ -32,14 +32,15 @@ print(client.get('/').text)
     <ul><li><a href="/videos/intro">intro</a></li>
     <li><a href="/videos/partials">partials</a></li></ul>
 
-[configure()](../reference/configure.md#chameleon_rs.configure) here is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure), so it also tells [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) where templates live.
+[configure()](../reference/configure.md#chameleon_rs.configure) here sets the folder for [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) too. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md), and a call here keeps them.
 
 ## Decorator order
 
 `@template` goes below the route decorator. Written above it, Flask registers the bare view, the template never renders and the route quietly returns the view's dict as JSON. Give the app to [configure()](../reference/configure.md#chameleon_rs.configure) and it checks before its first request (Quart: when it starts serving):
 
 ``` python
-chameleon.configure(template_folder=template_folder, app=app)
+chameleon.configure(template_folder=template_folder)
+chameleon.configure(app=app)
 
 
 @chameleon.template('home/index.pt')   # wrong: above the route
@@ -61,7 +62,7 @@ One pattern can't be told from the mistake: a function routed raw on this app wh
 - **A model:** a `dict`, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable `model_dump()`).
 - **A response:** a `flask.Response`, a Quart response or a werkzeug response passes through unchanged. Use it for redirects.
 
-Anything else raises `chameleon_rs.flask.FlaskChameleonException`.
+Anything else raises [chameleon_rs.flask.FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException).
 
 ## The `@template` decorator
 
@@ -108,7 +109,7 @@ They raise [chameleon_rs.web.NotFound](../reference/web.NotFound.md#chameleon_rs
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). [chameleon_rs.starlette.Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) always refuses them.
 
 ## Rendering without the decorator
 
@@ -117,15 +118,17 @@ html = chameleon.render('emails/welcome.pt', user=user)            # a str
 resp = chameleon.response('feed.pt', content_type='application/xml', items=items)
 ```
 
-`render()` and `response()` work anywhere, such as in a view that builds its own response or in a background job. Both raise `FlaskChameleonException` if nothing has been configured.
+`render()` and `response()` work anywhere, such as in a view that builds its own response or in a background job. Both raise [FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException) if nothing has been configured.
 
 ## One configuration per app
 
-Pass `app=` to give one Flask or Quart app its own template folder. It's stored in `app.extensions['chameleon_rs']` and used while that app handles a request. Other apps, and code outside a request, use the process-wide configuration. It also turns on the decorator-order check for that app.
+With only `app=`, the app uses the process-wide configuration and gets the decorator-order check. With a folder or another setting too, it gets a configuration of its own:
 
 ``` python
 chameleon.configure(template_folder='admin/templates', app=admin_app)
 ```
+
+It's stored in `app.extensions['chameleon_rs']` and used for the pages that app renders while it handles a request. Everything else uses the process-wide configuration: other apps, code outside a request, and [chameleon_rs.render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) called from Python. A later [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure) doesn't change the app's own. So if you have one app, set the folder without `app=`.
 
 ## Names in every template
 
@@ -176,5 +179,5 @@ An async view's page renders with `render_async`: a model value that is awaitabl
 | `global_init(folder, auto_reload=False, cache_init=True)` | Still works. It configures the views only, as before, and ignores a second call. [configure()](../reference/configure.md#chameleon_rs.configure) sets views and partials together, and every call applies. |
 | `@template`, `render`, `response`, `not_found` | Same. `not_found` also takes the template as `template_file=`, as well as `four04template_file=`. |
 | -- | `error()`, any status code. |
-| `FlaskChameleonException`, `FlaskChameleonNotFoundException` | Same, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). `except chameleon_rs.web.TemplateError` catches them all. |
+| [FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException), [FlaskChameleonNotFoundException](../reference/flask.FlaskChameleonNotFoundException.md#chameleon_rs.flask.FlaskChameleonNotFoundException) | Same, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). `except chameleon_rs.web.TemplateError` catches them all. |
 | Views return a `dict` | Also mappings, dataclasses and Pydantic models. |

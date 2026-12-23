@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -448,7 +454,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>app.start(port<span class="op">=</span><span class="dv">8080</span>)</span></code></pre></div>
 <p>The handler returns the template’s model, and <code>@template</code> renders it into a <code>robyn.Response</code> with <code>Content-Type: text/html; charset=utf-8</code>. The decorated handler keeps its signature, so Robyn passes it the same request parts (<code>request</code>, <code>query_params</code>, path parameters, …) as without <code>@template</code>.</p>
-<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here is the same call as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a>, so it also tells <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> where templates live. <code>app=</code> turns on the decorator-order check below. <code>global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)</code> is chameleon-robyn’s call and still works.</p>
+<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here sets the folder for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> too. Strict checks, Markdown and <code>partial_search</code> are set with <a href="../user-guide/configuration.html"><code>chameleon_rs.configure()</code></a>, and a call here keeps them. <code>app=</code> turns on the decorator-order check below. <code>global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)</code> is chameleon-robyn’s call and still works.</p>
 </section>
 <section id="decorator-order" class="level1">
 <h1>Decorator order</h1>
@@ -481,7 +487,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>A model:</strong> a <code>dict</code>, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable <code>model_dump()</code>).</li>
 <li><strong>A response:</strong> a <code>robyn.Response</code> passes through unchanged (redirects, custom errors).</li>
 </ul>
-<p>Anything else raises <code>chameleon_rs.robyn.ChameleonRobynException</code>.</p>
+<p>Anything else raises <a href="../reference/robyn.ChameleonRobynException.html#chameleon_rs.robyn.ChameleonRobynException" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonRobynException</a>.</p>
 <p>A <code>__response_callback__</code> in the model is not a template variable: it is called with the response before it is returned, to set cookies or headers. The handler’s dict is not changed, so a shared or module-level model keeps working.</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> remember(response):</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    response.set_cookie(<span class="st">'session'</span>, session_id)</span>
@@ -523,7 +529,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code>, <code>not_found()</code> / <code>error()</code>, <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate.render_template" class="gdls-link gdls-code">ChameleonTemplate.render_template()</a> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header).</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> and <code>ChameleonTemplate</code> always refuse them (<code>ChameleonTemplate</code> with <a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">chameleon_rs.web.TemplateNotFound</a>, as for a missing template).</p>
 </div>
 </div>
 </section>
@@ -533,7 +539,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>html <span class="op">=</span> <span class="cf">await</span> chameleon.render_async(<span class="st">'emails/welcome.pt'</span>, user<span class="op">=</span>user)</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>resp <span class="op">=</span> chameleon.response(<span class="st">'feed.pt'</span>, <span class="st">'application/xml'</span>, items<span class="op">=</span>items)</span>
 <span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>resp <span class="op">=</span> <span class="cf">await</span> chameleon.response_async(<span class="st">'feed.pt'</span>, status_code<span class="op">=</span><span class="dv">201</span>, items<span class="op">=</span>items)</span></code></pre></div>
-<p>Both raise <code>ChameleonRobynException</code> if nothing has been configured.</p>
+<p>Both raise <a href="../reference/robyn.ChameleonRobynException.html#chameleon_rs.robyn.ChameleonRobynException" class="gdls-link gdls-code">ChameleonRobynException</a> if nothing has been configured.</p>
 </section>
 <section id="robyns-template-interface" class="level1">
 <h1>Robyn’s template interface</h1>
@@ -563,7 +569,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td>Still works, and takes <code>app=</code>. It configures the handlers only, as before, and ignores a second call. <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> sets handlers and partials together, and every call applies.</td>
 </tr>
 <tr class="even">
-<td><code>@template(file, content_type, status_code)</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code>clear</code>, <code>ChameleonTemplate</code></td>
+<td><code>@template(file, content_type, status_code)</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear</a>, <code>ChameleonTemplate</code></td>
 <td>Same. <code>@template</code> also takes <code>mimetype=</code>, <code>concurrent=</code> and <code>offload=</code>; <code>not_found</code> also takes <code>template_file=</code> and template data.</td>
 </tr>
 <tr class="odd">
@@ -571,7 +577,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>error()</code>, <code>generic_error()</code>, <code>render_async()</code>, <code>response_async()</code>, <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate.render_template_async" class="gdls-link gdls-code">ChameleonTemplate.render_template_async()</a>, <code>check_views()</code>.</td>
 </tr>
 <tr class="even">
-<td><code>ChameleonRobynException</code>, <code>ChameleonRobynNotFoundException</code></td>
+<td><a href="../reference/robyn.ChameleonRobynException.html#chameleon_rs.robyn.ChameleonRobynException" class="gdls-link gdls-code">ChameleonRobynException</a>, <a href="../reference/robyn.ChameleonRobynNotFoundException.html#chameleon_rs.robyn.ChameleonRobynNotFoundException" class="gdls-link gdls-code">ChameleonRobynNotFoundException</a></td>
 <td>Same names, now subclasses of <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> and <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>.</td>
 </tr>
 <tr class="odd">

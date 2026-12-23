@@ -4,7 +4,7 @@ Ends the current `@template` view with a 404 page: `template_file` (`errors/404.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L328-L343)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L316-L331)
 
 ``` python
 fastapi.not_found(
@@ -15,4 +15,4 @@ fastapi.not_found(
 )
 ```
 
-Raises `FastAPIChameleonNotFoundException` (a [chameleon_rs.web.NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound)), which the decorator turns into the response.
+Raises [FastAPIChameleonNotFoundException](../reference/fastapi.FastAPIChameleonNotFoundException.md#chameleon_rs.fastapi.FastAPIChameleonNotFoundException) (a [chameleon_rs.web.NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound)), which the decorator turns into the response.

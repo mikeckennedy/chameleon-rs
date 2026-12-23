@@ -4,7 +4,7 @@ A page template as Litestar's `TemplateProtocol`: `render(**context)` renders it
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L173-L193)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L175-L195)
 
 ``` python
 litestar.ChameleonTemplate(
@@ -26,7 +26,7 @@ The page, rendered with `kwargs` as the context (Litestar passes no positional a
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L181-L187)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L183-L189)
 
 ``` python
 render(
@@ -41,7 +41,7 @@ render(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L189-L193)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L191-L195)
 
 ``` python
 render_async(**kwargs)

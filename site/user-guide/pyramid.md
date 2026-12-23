@@ -104,4 +104,4 @@ pyramid_chameleon's `pyramid-chameleon-precompile` script fills `CHAMELEON_CACHE
 
 ## Compatibility
 
-pyramid_chameleon's own test suite passes on chameleon-rs, unmodified: it runs in chameleon-rs's integration tests on every change, together with the suites of the other framework libraries. See [Compatibility](compatibility.md).
+pyramid_chameleon's own test suite passes on chameleon-rs, unmodified: it runs in chameleon-rs's integration tests before every release, together with the suites of the other framework libraries. See [Compatibility](compatibility.md).

@@ -4,7 +4,7 @@ fastapi-chameleon's setup call: configures the views' templates only (partials k
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L184-L203)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L173-L190)
 
 ``` python
 fastapi.global_init(
@@ -18,4 +18,4 @@ fastapi.global_init(
 )
 ```
 
-Raises `FastAPIChameleonException` if the folder is missing or not a directory.
+Raises [FastAPIChameleonException](../reference/fastapi.FastAPIChameleonException.md#chameleon_rs.fastapi.FastAPIChameleonException) if the folder is missing or not a directory.

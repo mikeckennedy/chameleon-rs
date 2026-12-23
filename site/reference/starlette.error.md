@@ -4,7 +4,7 @@ Ends the current `@template` endpoint with an error page: `template_file` render
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L666-L671)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L647-L652)
 
 ``` python
 starlette.error(

@@ -4,7 +4,7 @@ fastapi-chameleon's name and signature for `error()`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L585-L588)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L567-L570)
 
 ``` python
 robyn.generic_error(

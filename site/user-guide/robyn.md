@@ -31,7 +31,7 @@ app.start(port=8080)
 
 The handler returns the template's model, and `@template` renders it into a `robyn.Response` with `Content-Type: text/html; charset=utf-8`. The decorated handler keeps its signature, so Robyn passes it the same request parts (`request`, `query_params`, path parameters, …) as without `@template`.
 
-[configure()](../reference/configure.md#chameleon_rs.configure) here is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure), so it also tells [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) where templates live. `app=` turns on the decorator-order check below. `global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)` is chameleon-robyn's call and still works.
+[configure()](../reference/configure.md#chameleon_rs.configure) here sets the folder for [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) too. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md), and a call here keeps them. `app=` turns on the decorator-order check below. `global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)` is chameleon-robyn's call and still works.
 
 ## Decorator order
 
@@ -67,7 +67,7 @@ Routes of a `SubRouter` included with `app.include_router(...)` are checked with
 - **A model:** a `dict`, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable `model_dump()`).
 - **A response:** a `robyn.Response` passes through unchanged (redirects, custom errors).
 
-Anything else raises `chameleon_rs.robyn.ChameleonRobynException`.
+Anything else raises [chameleon_rs.robyn.ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException).
 
 A `__response_callback__` in the model is not a template variable: it is called with the response before it is returned, to set cookies or headers. The handler's dict is not changed, so a shared or module-level model keeps working.
 
@@ -111,7 +111,7 @@ async def video(name):
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, `render()`, `response()`, `not_found()` / `error()`, [ChameleonTemplate.render_template()](../reference/robyn.ChameleonTemplate.md#chameleon_rs.robyn.ChameleonTemplate.render_template) and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header).
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) and `ChameleonTemplate` always refuse them (`ChameleonTemplate` with [chameleon_rs.web.TemplateNotFound](../reference/web.TemplateNotFound.md#chameleon_rs.web.TemplateNotFound), as for a missing template).
 
 ## Rendering without the decorator
 
@@ -122,7 +122,7 @@ resp = chameleon.response('feed.pt', 'application/xml', items=items)
 resp = await chameleon.response_async('feed.pt', status_code=201, items=items)
 ```
 
-Both raise `ChameleonRobynException` if nothing has been configured.
+Both raise [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException) if nothing has been configured.
 
 ## Robyn's template interface
 
@@ -146,9 +146,9 @@ async def about():
 | chameleon-robyn | chameleon-rs |
 |----|----|
 | `global_init(folder, auto_reload=False, cache_init=True, restricted_namespace=True)` | Still works, and takes `app=`. It configures the handlers only, as before, and ignores a second call. [configure()](../reference/configure.md#chameleon_rs.configure) sets handlers and partials together, and every call applies. |
-| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
+| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, [clear](../reference/clear.md#chameleon_rs.clear), `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
 | -- | `error()`, `generic_error()`, `render_async()`, `response_async()`, [ChameleonTemplate.render_template_async()](../reference/robyn.ChameleonTemplate.md#chameleon_rs.robyn.ChameleonTemplate.render_template_async), `check_views()`. |
-| `ChameleonRobynException`, `ChameleonRobynNotFoundException` | Same names, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). |
+| [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException), [ChameleonRobynNotFoundException](../reference/robyn.ChameleonRobynNotFoundException.md#chameleon_rs.robyn.ChameleonRobynNotFoundException) | Same names, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). |
 | Handlers return a `dict` | Also mappings, dataclasses and Pydantic models. |
 | Async handlers render synchronously | They render with `render_async`; an awaitable model value is awaited where the template uses it. |
 

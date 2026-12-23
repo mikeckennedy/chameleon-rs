@@ -4,7 +4,7 @@ Ends the current `@template` handler with an error page: `template_file` rendere
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L577-L582)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L559-L564)
 
 ``` python
 robyn.error(

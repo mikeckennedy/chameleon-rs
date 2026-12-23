@@ -4,7 +4,7 @@ Litestar's `TemplateEngineProtocol` for chameleon-rs templates: `TemplateConfig(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L196-L316)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L198-L312)
 
 ``` python
 litestar.ChameleonEngine(
@@ -47,7 +47,7 @@ An engine over an existing [chameleon_rs.PageTemplateLoader](../reference/PageTe
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L245-L249)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L242-L246)
 
 ``` python
 from_loader(loader)
@@ -59,7 +59,7 @@ The page template `template_name` (relative to the template folder).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L263-L282)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L260-L278)
 
 ``` python
 get_template(template_name)
@@ -73,7 +73,7 @@ Makes `template_callable` a variable `key` of every template; called from a temp
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L311-L316)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L307-L312)
 
 ``` python
 register_template_callable(
@@ -88,7 +88,7 @@ Renders a template given as a string (`Template(template_str=...)`) with `contex
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L284-L309)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L280-L305)
 
 ``` python
 render_string(

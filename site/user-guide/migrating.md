@@ -16,7 +16,7 @@ chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chamele
 | `from litestar_chameleon import ChameleonTemplateEngine` | `from chameleon_rs.litestar import ChameleonEngine`, and return [chameleon_rs.litestar.Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) |
 | `chameleon_partials.render_partial(path, **m).html_text` | `chameleon_rs.render_partial(path, **m).html_text` |
 | `except chameleon_partials.PartialsException`, `except chameleon_flask.exceptions.FlaskChameleonException` | Still work. `except chameleon_rs.web.TemplateError` catches both |
-| `has_registered_extensions = False` in test teardown | [chameleon_rs.partials.clear()](../reference/partials.clear.md#chameleon_rs.partials.clear) |
+| `has_registered_extensions = False` in test teardown | [chameleon_rs.clear()](../reference/clear.md#chameleon_rs.clear), which resets every setting |
 
 ## chameleon_partials
 
@@ -72,7 +72,7 @@ Views, `@template`, `render`, `response` and `not_found` stay the same. To leave
 - [configure()](../reference/configure.md#chameleon_rs.configure) also sets the partials folder, so you need only one setup call.
 - `error(template_file, status_code=500, **data)` renders any error page.
 - Views can return mappings, dataclasses and Pydantic models, not only `dict`.
-- `configure(..., app=app)` gives one app its own configuration.
+- `configure(app=app)` checks the decorator order, and with a folder too it gives that app its own configuration.
 
 See [Flask and Quart](flask.md).
 
@@ -88,7 +88,7 @@ becomes
 import chameleon_rs.fastapi as chameleon
 ```
 
-Import it `as fastapi_chameleon` to leave existing call sites as they are, or keep `import fastapi_chameleon` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, `clear`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
+Import it `as fastapi_chameleon` to leave existing call sites as they are, or keep `import fastapi_chameleon` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, [clear](../reference/clear.md#chameleon_rs.clear), the exception classes), and its test suite passes unmodified on the built-in. Differences:
 
 - Async views render with `render_async`: an awaitable model value is awaited where the template uses it.
 - `configure(..., app=app)` (or `global_init(..., app=app)`) checks at startup that every `@template` sits below its route decorator.
@@ -108,7 +108,7 @@ becomes
 import chameleon_rs.robyn as chameleon
 ```
 
-Import it `as chameleon_robyn` to leave existing call sites as they are, or keep `import chameleon_robyn` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate`, `__response_callback__`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
+Import it `as chameleon_robyn` to leave existing call sites as they are, or keep `import chameleon_robyn` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, [clear](../reference/clear.md#chameleon_rs.clear), `ChameleonTemplate`, `__response_callback__`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
 
 - Async handlers render with `render_async`: an awaitable model value is awaited where the template uses it.
 - `configure(..., app=app)` (or `global_init(..., app=app)`) checks in `app.start()` (and when Robyn's test client is built) that every `@template` sits below its route decorator.

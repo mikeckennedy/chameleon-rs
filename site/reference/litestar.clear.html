@@ -8,7 +8,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Forgets the handlers’ process-wide configuration, so a later configure() / global_init() starts afresh. Mostly useful in tests.">
+<meta name="description" content="Forgets the handlers’ process-wide folder and settings, so a later global_init() takes effect. The partials’ folder and the settings…">
 
 <title>litestar.clear() | chameleon-rs</title>
 <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "chameleon-rs", "description": "Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations.", "codeRepository": "https://github.com/mikeckennedy/chameleon-rs", "license": "LicenseRef-Chameleon", "url": "https://mkennedy.codes/docs/chameleon-rs", "documentation": "https://mkennedy.codes/docs/chameleon-rs", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}, {"@context": "https://schema.org", "@type": "WebPage", "name": "litestar.clear - chameleon-rs", "isPartOf": {"@type": "WebSite", "name": "chameleon-rs"}, "url": "https://mkennedy.codes/docs/chameleon-rs/reference/litestar.clear.html"}]</script>
@@ -138,11 +138,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <meta property="og:title" content="litestar.clear() | chameleon-rs">
-<meta property="og:description" content="Forgets the handlers’ process-wide configuration, so a later configure() / global_init() starts afresh. Mostly useful in tests.">
+<meta property="og:description" content="Forgets the handlers’ process-wide folder and settings, so a later global_init() takes effect. The partials’ folder and the settings…">
 <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
 <meta property="og:site_name" content="chameleon-rs">
 <meta name="twitter:title" content="litestar.clear() | chameleon-rs">
-<meta name="twitter:description" content="Forgets the handlers’ process-wide configuration, so a later configure() / global_init() starts afresh. Mostly useful in tests.">
+<meta name="twitter:description" content="Forgets the handlers’ process-wide folder and settings, so a later global_init() takes effect. The partials’ folder and the settings…">
 <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -258,11 +258,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 </div>
 <div class="doc-subject">
-<p>Forgets the handlers’ process-wide configuration, so a later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> / <code>global_init()</code> starts afresh. Mostly useful in tests.</p>
+<p>Forgets the handlers’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L629-L632" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L619-L623" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">litestar</span><span class="op">.</span><span class="fu">clear</span>()</span></code></pre></div>

@@ -1,10 +1,10 @@
 # litestar.response()
 
-Renders a template into a `litestar.Response` (every keyword but `content_type` and `status_code` is the model). `status_code=None`: the route's (200, 201 for `@post`).
+Renders a template into a `litestar.Response` (every keyword but `content_type` and `status_code` goes to the model, `mimetype` too, unlike in `@template`). `status_code=None`: the route's (200, 201 for `@post`).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L674-L679)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L665-L671)
 
 ``` python
 litestar.response(

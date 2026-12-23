@@ -4,7 +4,7 @@ Ends the current `@template` handler with an error page: `template_file` rendere
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L760-L765)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L753-L758)
 
 ``` python
 litestar.error(

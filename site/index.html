@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="./chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -251,12 +251,16 @@ section.level2:first-of-type > h2:first-child,
 </span><span style="margin-top: -0.15em; display: block;"><a href="mailto:michael@mkennedy.tech" title="Email"><i class="bi bi-envelope-fill"></i></a> <a href="https://github.com/mikeckennedy" title="GitHub"><i class="bi bi-github"></i></a> <a href="https://mkennedy.codes" title="Website"><i class="bi bi-globe"></i></a></span>
 </div>
 </section>
+<section id="community" class="level4">
+<h4 class="anchored" data-anchor-id="community">Community</h4>
+<p><a href="./security.html">Security policy</a><br></p>
+</section>
 <section id="meta" class="level4">
 <h4 class="anchored" data-anchor-id="meta">Meta</h4>
 <p><strong>Requires:</strong> Python <code>&gt;=3.12</code><br> <a href="package-info.html">Package Info</a></p>
 </section>
 </div></div><p><strong>Chameleon templates, modernized. Several times faster.</strong></p>
-<p>chameleon-rs is <a href="https://github.com/malthe/chameleon">Chameleon</a>’s template language on a new engine written in Rust. Your existing templates and code run unchanged, with byte-identical output, several times faster. It also adds what a modern Python web app expects: async rendering that never blocks the event loop, built-in integrations for Flask/Quart, FastAPI, Starlette, Robyn and Litestar, partials, Markdown, and support for free-threaded Python. No runtime dependencies.</p>
+<p>chameleon-rs is <a href="https://github.com/malthe/chameleon">Chameleon</a>’s template language on a new engine written in Rust. Your existing templates and code run unchanged, with byte-identical output, several times faster. It also adds what a modern Python web app expects: async rendering that doesn’t block the event loop while it waits for data, built-in integrations for Flask/Quart, FastAPI, Starlette, Robyn and Litestar, partials, Markdown, and support for free-threaded Python. No runtime dependencies.</p>
 <p><strong>Source on GitHub: <a href="https://github.com/mikeckennedy/chameleon-rs" class="uri">https://github.com/mikeckennedy/chameleon-rs</a></strong> · <a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/mikeckennedy/chameleon-rs/issues">Issues</a></p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplate</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>

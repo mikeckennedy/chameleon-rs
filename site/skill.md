@@ -25,12 +25,12 @@ pip install chameleon-rs
 | Run an existing Chameleon app on chameleon-rs with no code changes | `chameleon_rs.compat.install() at the top of the entry point` |
 | Render a template string | `chameleon_rs.PageTemplate(source)(**model)` |
 | Load templates by name from folders | `chameleon_rs.PageTemplateLoader(folder)['page.pt'](**model)` |
-| Catch unclosed tags and misspelled TAL/METAL/i18n attributes at compile time | `chameleon_rs.configure(..., strict_tags=True), PageTemplate(..., strict_tags=True), or CHAMELEON_STRICT_TAGS=1` |
+| Catch unclosed tags that carry TAL/METAL/i18n attributes at compile time | `chameleon_rs.configure(..., strict_tags=True), PageTemplate(..., strict_tags=True), or CHAMELEON_STRICT_TAGS=1` |
 | Reject template names that could escape the template folder | `chameleon_rs.configure(..., strict_names=True) or CHAMELEON_STRICT_NAMES=1` |
 | Insert a reusable HTML fragment | `${render_partial('shared/fragment.pt', key=value)}` |
 | Get a rendered fragment as a string from Python (HTMX, email, tests) | `chameleon_rs.render_partial(path, **model).html_text` |
 | Serve HTMX: a full page on first load, one fragment on an HTMX request | `Put the fragment in its own template, include it with ${render_partial(...)}; the view returns response('fragment.pt', ...) when the HX-Request header is set (and HX-History-Restore-Request is not), or @template('fragment.pt') on an HTMX-only route` |
-| Render Chameleon templates from Flask or Quart views | `chameleon_rs.flask: configure(folder), then @template('page.pt') on the view` |
+| Render Chameleon templates from Flask or Quart views | `chameleon_rs.flask: configure(folder), then configure(app=app) for the decorator-order check, and @template('page.pt') below the route decorator` |
 | Render Chameleon templates from FastAPI views | `chameleon_rs.fastapi: configure(folder, app=app), then @template('page.pt') below @app.get` |
 | Replace Starlette's Jinja2Templates | `chameleon_rs.starlette.Templates(directory=folder); await templates.TemplateResponse_async(request, 'page.pt', context) in async endpoints` |
 | Render Chameleon templates from Robyn handlers | `chameleon_rs.robyn: configure(folder, app=app), then @template('page.pt') below @app.get (Robyn has wheels for Python 3.10-3.14)` |
@@ -51,7 +51,7 @@ Compile and render templates from strings, files and folders.
 - `PageTemplate`: Constructor for the page template language, rendered by the Rust VM
 - `PageTemplateFile`: File-based page template loaded from ``filename`` when first used
 - `PageTextTemplate`: Text-based template class: only ``${...}`` interpolation, no markup, nothing escaped
-- `PageTextTemplateFile`: File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default)
+- `PageTextTemplateFile`: File-based text template whose ``render()`` returns ``bytes``, as Chameleon's does
 - `PageTemplateLoader`: Loads and caches page templates from one or more directories by filename (``loader['page.pt']``)
 
 ### Configuration
@@ -59,6 +59,10 @@ Compile and render templates from strings, files and folders.
 Process-wide settings for templates loaded by name, partials and Markdown.
 
 - `configure`: Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown)
+- `clear`: Forgets everything ``configure()`` set, in every framework module and for ``render_partial``: folders and their settings, ``partial_search`` and the Markdown settings, as when the process started. For tests, which can call it between two configurations. A configuration stored in one Flask or Quart app (``chameleon_rs.flask.configure(app=...)``) stays with that app
+- `MarkdownSetting`: Type alias
+- `MarkdownOptions`: The options of a ``markdown:`` profile, as ``configure(markdown={prefix: options})`` takes them (see the docs); a key left out keeps its default
+- `MarkdownExtensions`: The extensions of a ``markdown:`` profile (all on by default)
 - `core_version`: Version of the Rust core, for bug reports and for checking which build is loaded
 
 ### Async
@@ -75,9 +79,7 @@ Render one template inside another. Also chameleon_partials' API.
 - `partials.register_extensions`
 - `partials.extend_model`
 - `partials.clear`
-- `partials.PartialRenderer`
 - `partials.HTML`
-- `partials.PartialsException`
 
 ### Flask and Quart
 
@@ -87,9 +89,12 @@ chameleon-flask's API, built in. Imports Flask only when imported itself.
 - `flask.global_init`
 - `flask.template`
 - `flask.render`
+- `flask.render_async`
 - `flask.response`
+- `flask.response_async`
 - `flask.not_found`
 - `flask.error`
+- `flask.generic_error`
 - `flask.clear`
 - `flask.check_views`
 
@@ -176,15 +181,26 @@ Exceptions, and the pieces shared by the framework integrations.
 - `web.NotFound`
 - `web.TemplateNotFound`
 - `web.DecoratorOrderError`
-- `web.model_of`
+- `partials.PartialsException`
+- `flask.FlaskChameleonException`
+- `flask.FlaskChameleonNotFoundException`
+- `flask.FlaskChameleonGenericException`
+- `fastapi.FastAPIChameleonException`
+- `fastapi.FastAPIChameleonNotFoundException`
+- `fastapi.FastAPIChameleonGenericException`
+- `robyn.ChameleonRobynException`
+- `robyn.ChameleonRobynNotFoundException`
+- `robyn.ChameleonRobynGenericException`
 
 ### Compatibility
 
 Make `import chameleon` resolve to chameleon-rs, or check both engines side by side.
 
 - `compat.install`
+- `compat.installed`
 - `shadow.install`
 - `shadow.uninstall`
+- `shadow.installed`
 - `shadow.ShadowDifference`
 
 ## Gotchas
@@ -201,12 +217,12 @@ Make `import chameleon` resolve to chameleon-rs, or check both engines side by s
 
 ## Best practices
 
-- Call chameleon_rs.configure(template_folder=..., auto_reload=dev_mode, strict_tags=True) once at startup, before the first render (or set CHAMELEON_STRICT_TAGS=1 in development and CI to catch unclosed tags and attribute typos like tal:deifne).
+- Call chameleon_rs.configure(template_folder=..., auto_reload=dev_mode, strict_tags=True) once at startup, before the first render (or set CHAMELEON_STRICT_TAGS=1 in development and CI to catch unclosed tags).
 - Pass strict_names=True to configure() (or set CHAMELEON_STRICT_NAMES=1) if a template name passed to @template, render or response could come from request data.
 - To switch an existing app, add `import chameleon_rs.compat; chameleon_rs.compat.install()` as the first lines of the entry point, and leave the rest of the code unchanged.
 - Prefer ${render_partial('shared/card.pt', item=item)} as a whole expression: it renders as a native frame of the page, with no Python call.
 - Build template folder paths relative to your code with Path(__file__).parent / 'templates' (pathlib.Path works wherever a path string does).
-- In tests, reset with chameleon_rs.partials.clear() (or chameleon_rs.flask.clear(), chameleon_rs.fastapi.clear(), chameleon_rs.starlette.clear(), chameleon_rs.robyn.clear(), chameleon_rs.litestar.clear()) between configurations.
+- In tests, call chameleon_rs.clear() between configurations: it resets every setting. Each module's own clear() forgets only that module's folder.
 - Put @template below the route decorator (@app.get, @router.get, @app.route, Litestar's @get); pass app= to configure() so a misordered view fails at startup with DecoratorOrderError.
 - With Litestar, return chameleon_rs.litestar.Template (not litestar.response.Template) for .pt templates: Litestar guesses the media type from the suffix and serves .pt as text/plain.
 
@@ -249,9 +265,8 @@ templates = PageTemplateLoader(folder, strict_tags=True)
 html = templates['home/index.pt'](title='Home', videos=videos)
 ```
 
-`strict_tags=True` (or `CHAMELEON_STRICT_TAGS=1` in the environment) catches unclosed elements
-with TAL/METAL/i18n attributes and misspelled attribute names (such as `tal:deifne`) at compile
-time instead of silently ignoring them. `strict_names=True` (or `CHAMELEON_STRICT_NAMES=1`)
+`strict_tags=True` (or `CHAMELEON_STRICT_TAGS=1` in the environment) makes an unclosed
+element that carries TAL/METAL/i18n attributes an error at compile time, at its start tag. `strict_names=True` (or `CHAMELEON_STRICT_NAMES=1`)
 makes the framework integrations' `@template`, `render` and `response` reject template names
 that could escape `template_folder`.
 
@@ -323,8 +338,9 @@ Raw HTML in the text is escaped by default; a profile such as
 
 ## Known differences and additions over Chameleon
 
-- `strict_tags=True` (`CHAMELEON_STRICT_TAGS=1`) reports unclosed tags carrying TAL/METAL/i18n
-  attributes and unknown `tal:`/`metal:`/`i18n:` attributes as `ParseError` at the offending tag.
+- `strict_tags=True` (`CHAMELEON_STRICT_TAGS=1`) reports an unclosed tag that carries TAL/METAL/i18n
+  attributes as a `ParseError` at that tag. (An unknown attribute such as `tal:deifne` is always a
+  compile error, as in Chameleon.)
 - `chameleon_rs.template.HTML5_BOOLEAN_ATTRIBUTES` provides the full WHATWG HTML5 boolean
   attribute set (`hidden`, `required`, `novalidate`, `inert`, ...) for `boolean_attributes=...`.
 - `repeat.item.first('attr')` and `repeat.item.last('attr')` detect group boundaries in

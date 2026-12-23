@@ -4,7 +4,7 @@ Decorates a Robyn route handler (sync or async) to render a template with what i
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L522-L555)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L504-L537)
 
 ``` python
 robyn.template(

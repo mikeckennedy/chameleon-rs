@@ -4,7 +4,7 @@ fastapi-chameleon's setup call, for Starlette: configures the views' templates o
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L515-L534)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L497-L514)
 
 ``` python
 starlette.global_init(

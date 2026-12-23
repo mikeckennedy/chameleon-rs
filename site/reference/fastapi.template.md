@@ -4,7 +4,7 @@ Decorates a FastAPI view (sync or async) to render a template with what it retur
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L293-L325)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L281-L313)
 
 ``` python
 fastapi.template(

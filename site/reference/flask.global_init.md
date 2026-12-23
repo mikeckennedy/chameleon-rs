@@ -4,7 +4,7 @@ chameleon-flask's setup call: configures the views' templates only (partials kee
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L247-L265)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L251-L267)
 
 ``` python
 flask.global_init(

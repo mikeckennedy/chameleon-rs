@@ -4,7 +4,7 @@ Ends the current `@template` handler with a 404 page: `template_file` rendered w
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L752-L757)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L745-L750)
 
 ``` python
 litestar.not_found(

@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -345,6 +345,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -465,7 +471,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>has_registered_extensions = False</code> in test teardown</td>
-<td><a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="gdls-link gdls-code">chameleon_rs.partials.clear()</a></td>
+<td><a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a>, which resets every setting</td>
 </tr>
 </tbody>
 </table>
@@ -512,7 +518,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> also sets the partials folder, so you need only one setup call.</li>
 <li><code>error(template_file, status_code=500, **data)</code> renders any error page.</li>
 <li>Views can return mappings, dataclasses and Pydantic models, not only <code>dict</code>.</li>
-<li><code>configure(..., app=app)</code> gives one app its own configuration.</li>
+<li><code>configure(app=app)</code> checks the decorator order, and with a folder too it gives that app its own configuration.</li>
 </ul>
 <p>See <a href="../user-guide/flask.html">Flask and Quart</a>.</p>
 </section>
@@ -521,7 +527,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> fastapi_chameleon</span></code></pre></div>
 <p>becomes</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.fastapi <span class="im">as</span> chameleon</span></code></pre></div>
-<p>Import it <code>as fastapi_chameleon</code> to leave existing call sites as they are, or keep <code>import fastapi_chameleon</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code>generic_error</code>, <code>clear</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
+<p>Import it <code>as fastapi_chameleon</code> to leave existing call sites as they are, or keep <code>import fastapi_chameleon</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code>generic_error</code>, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear</a>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
 <ul>
 <li>Async views render with <code>render_async</code>: an awaitable model value is awaited where the template uses it.</li>
 <li><code>configure(..., app=app)</code> (or <code>global_init(..., app=app)</code>) checks at startup that every <code>@template</code> sits below its route decorator.</li>
@@ -534,7 +540,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_robyn</span></code></pre></div>
 <p>becomes</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.robyn <span class="im">as</span> chameleon</span></code></pre></div>
-<p>Import it <code>as chameleon_robyn</code> to leave existing call sites as they are, or keep <code>import chameleon_robyn</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code>clear</code>, <code>ChameleonTemplate</code>, <code>__response_callback__</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
+<p>Import it <code>as chameleon_robyn</code> to leave existing call sites as they are, or keep <code>import chameleon_robyn</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear</a>, <code>ChameleonTemplate</code>, <code>__response_callback__</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
 <ul>
 <li>Async handlers render with <code>render_async</code>: an awaitable model value is awaited where the template uses it.</li>
 <li><code>configure(..., app=app)</code> (or <code>global_init(..., app=app)</code>) checks in <code>app.start()</code> (and when Robyn’s test client is built) that every <code>@template</code> sits below its route decorator.</li>

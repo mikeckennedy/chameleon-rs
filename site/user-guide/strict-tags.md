@@ -82,7 +82,7 @@ except ParseError as e:
 
 It's off by default, because Chameleon accepts these templates and chameleon-rs matches Chameleon unless you ask otherwise. Turn it on in whichever way suits you:
 
-- **For the whole process:** `chameleon_rs.configure(template_folder='templates', strict_tags=True)`. That covers [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) and every framework integration, including the frameworks' own [configure()](../reference/configure.md#chameleon_rs.configure) calls made afterwards.
+- **For the whole process:** `chameleon_rs.configure(template_folder='templates', strict_tags=True)`. That covers [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) and every framework integration, including the frameworks' own [configure()](../reference/configure.md#chameleon_rs.configure) calls made afterwards. It doesn't cover Starlette's [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) or Litestar's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) when you give them a directory. Leave the directory out, and they use this configuration.
 - **Without changing code:** set the environment variable `CHAMELEON_STRICT_TAGS=1`. This is handy in development and in tests. Together with `CHAMELEON_EAGER=1`, a test that loads every template catches these mistakes before they ship.
 - **Per template or loader:** `PageTemplate(source, strict_tags=True)`, `PageTemplateFile(path, strict_tags=True)` or `PageTemplateLoader(folder, strict_tags=True)`.
 

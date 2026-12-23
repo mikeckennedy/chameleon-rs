@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-06">v0.4.61</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -346,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -419,7 +425,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import Flask. Only <code>import chameleon_rs.flask</code> does.</p>
 <section id="a-first-view" class="level1">
 <h1>A first view</h1>
-<div id="451f86b0" class="cell" data-execution_count="2">
+<div id="35f92eb0" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> flask</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.flask <span class="im">as</span> chameleon</span>
@@ -434,7 +440,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'message'</span>: <span class="st">'Hello'</span>, <span class="st">'videos'</span>: [<span class="st">'intro'</span>, <span class="st">'partials'</span>]}</span></code></pre></div>
 </div>
 <p>The view returns the template’s model, and <code>@template</code> renders it into a <code>flask.Response</code>:</p>
-<div id="73cd2b25" class="cell" data-execution_count="3">
+<div id="ffcd5a77" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>client <span class="op">=</span> app.test_client()</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(client.get(<span class="st">'/'</span>).text)</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
@@ -443,22 +449,23 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 &lt;li&gt;&lt;a href="/videos/partials"&gt;partials&lt;/a&gt;&lt;/li&gt;&lt;/ul&gt;</code></pre>
 </div>
 </div>
-<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here is the same call as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a>, so it also tells <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> where templates live.</p>
+<p><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> here sets the folder for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> too. Strict checks, Markdown and <code>partial_search</code> are set with <a href="../user-guide/configuration.html"><code>chameleon_rs.configure()</code></a>, and a call here keeps them.</p>
 </section>
 <section id="decorator-order" class="level1">
 <h1>Decorator order</h1>
 <p><code>@template</code> goes below the route decorator. Written above it, Flask registers the bare view, the template never renders and the route quietly returns the view’s dict as JSON. Give the app to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> and it checks before its first request (Quart: when it starts serving):</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder, app<span class="op">=</span>app)</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>chameleon.configure(app<span class="op">=</span>app)</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)   <span class="co"># wrong: above the route</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">'/about'</span>)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> about():</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'message'</span>: <span class="st">'About'</span>, <span class="st">'videos'</span>: []}</span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># The first request raises chameleon_rs.web.DecoratorOrderError:</span></span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># @template must be placed below the route decorator (@app.route, @app.get,</span></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># @blueprint.route, ...) on about() at app.py:12 (route GET /about): ...</span></span></code></pre></div>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)   <span class="co"># wrong: above the route</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="at">@app.get</span>(<span class="st">'/about'</span>)</span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> about():</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'message'</span>: <span class="st">'About'</span>, <span class="st">'videos'</span>: []}</span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="co"># The first request raises chameleon_rs.web.DecoratorOrderError:</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="co"># @template must be placed below the route decorator (@app.route, @app.get,</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="co"># @blueprint.route, ...) on about() at app.py:12 (route GET /about): ...</span></span></code></pre></div>
 <p>Flask has no startup hook, so the check runs on the first request. Blueprints are included. <code>chameleon.check_views(app)</code> runs the same check on demand, for example in a test. Once the check passes, the app runs without it.</p>
 <p>One pattern can’t be told from the mistake: a function routed raw on this app whose <code>@template</code> wrapper is used somewhere else (called from another view, or routed on another app). For such an app, pass <code>check_order=False</code> to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> and keep the check in a test with <code>chameleon.check_views(app, ignore=[that_function])</code>.</p>
 </section>
@@ -468,7 +475,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>A model:</strong> a <code>dict</code>, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable <code>model_dump()</code>).</li>
 <li><strong>A response:</strong> a <code>flask.Response</code>, a Quart response or a werkzeug response passes through unchanged. Use it for redirects.</li>
 </ul>
-<p>Anything else raises <code>chameleon_rs.flask.FlaskChameleonException</code>.</p>
+<p>Anything else raises <a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="gdls-link gdls-code">chameleon_rs.flask.FlaskChameleonException</a>.</p>
 </section>
 <section id="the-template-decorator" class="level1">
 <h1>The <code>@template</code> decorator</h1>
@@ -483,7 +490,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="error-pages" class="level1">
 <h1>Error pages</h1>
 <p>Inside a decorated view, <code>not_found()</code> and <code>error()</code> stop the view and render an error page:</p>
-<div id="9fdb1495" class="cell" data-execution_count="4">
+<div id="b39dd417" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> flask.Flask(<span class="va">__name__</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -517,7 +524,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code>, <code>not_found()</code> / <code>error()</code> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a>, the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> always refuses them.</p>
 </div>
 </div>
 </section>
@@ -525,12 +532,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>Rendering without the decorator</h1>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>html <span class="op">=</span> chameleon.render(<span class="st">'emails/welcome.pt'</span>, user<span class="op">=</span>user)            <span class="co"># a str</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>resp <span class="op">=</span> chameleon.response(<span class="st">'feed.pt'</span>, content_type<span class="op">=</span><span class="st">'application/xml'</span>, items<span class="op">=</span>items)</span></code></pre></div>
-<p><code>render()</code> and <code>response()</code> work anywhere, such as in a view that builds its own response or in a background job. Both raise <code>FlaskChameleonException</code> if nothing has been configured.</p>
+<p><code>render()</code> and <code>response()</code> work anywhere, such as in a view that builds its own response or in a background job. Both raise <a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="gdls-link gdls-code">FlaskChameleonException</a> if nothing has been configured.</p>
 </section>
 <section id="one-configuration-per-app" class="level1">
 <h1>One configuration per app</h1>
-<p>Pass <code>app=</code> to give one Flask or Quart app its own template folder. It’s stored in <code>app.extensions['chameleon_rs']</code> and used while that app handles a request. Other apps, and code outside a request, use the process-wide configuration. It also turns on the decorator-order check for that app.</p>
+<p>With only <code>app=</code>, the app uses the process-wide configuration and gets the decorator-order check. With a folder or another setting too, it gets a configuration of its own:</p>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span><span class="st">'admin/templates'</span>, app<span class="op">=</span>admin_app)</span></code></pre></div>
+<p>It’s stored in <code>app.extensions['chameleon_rs']</code> and used for the pages that app renders while it handles a request. Everything else uses the process-wide configuration: other apps, code outside a request, and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">chameleon_rs.render_partial()</a> called from Python. A later <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a> doesn’t change the app’s own. So if you have one app, set the folder without <code>app=</code>.</p>
 </section>
 <section id="names-in-every-template" class="level1">
 <h1>Names in every template</h1>
@@ -586,7 +594,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <td><code>error()</code>, any status code.</td>
 </tr>
 <tr class="even">
-<td><code>FlaskChameleonException</code>, <code>FlaskChameleonNotFoundException</code></td>
+<td><a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="gdls-link gdls-code">FlaskChameleonException</a>, <a href="../reference/flask.FlaskChameleonNotFoundException.html#chameleon_rs.flask.FlaskChameleonNotFoundException" class="gdls-link gdls-code">FlaskChameleonNotFoundException</a></td>
 <td>Same, now subclasses of <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> and <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>. <code>except chameleon_rs.web.TemplateError</code> catches them all.</td>
 </tr>
 <tr class="odd">
