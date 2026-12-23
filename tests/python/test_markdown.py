@@ -321,6 +321,24 @@ def test_invalid_settings(markdown: Any, error: type[Exception], message: str) -
         chameleon_rs.configure(markdown=markdown)
 
 
+def test_markdown_longer_than_the_profiles_limit_is_refused() -> None:
+    chameleon_rs.configure(markdown={'markdown': True, 'md-short': {'max_length': 10}, 'md-any': {'max_length': None}})
+    try:
+        page = PageTemplate('${markdown: t}')
+        assert page(t='*hi*') == '<p><em>hi</em></p>\n'
+        # The default limit: 100,000 characters converts, one more is refused.
+        assert page(t='x' * 100_000) == '<p>' + 'x' * 100_000 + '</p>\n'
+        with pytest.raises(ValueError, match='max_length of 100000'):
+            page(t='x' * 100_001)
+        with pytest.raises(ValueError, match='max_length of 10'):
+            PageTemplate('${md-short: t}')(t='x' * 11)
+        assert len(PageTemplate('${md-any: t}')(t='x' * 1_000_001)) > 1_000_000
+        with pytest.raises(TypeError, match='max_length'):
+            chameleon_rs.configure(markdown={'markdown': {'max_length': -1}})
+    finally:
+        chameleon_rs._settings.clear()
+
+
 def test_an_invalid_call_changes_nothing(tmp_path: Any) -> None:
     chameleon_rs.configure(template_folder=str(tmp_path), markdown={'md': True})
     with pytest.raises(ValueError):

@@ -19,6 +19,7 @@ import chameleon
 import chameleon_rs
 import pytest
 from chameleon_rs import exc
+from outcomes import canon_ids
 from test_builder import chameleon_inventory, fixture_options, our_inventory
 
 
@@ -197,8 +198,6 @@ def render_corpus(stand_in: Any) -> tuple[int, int, list[str]]:
     """Renders each template with both engines, every name it needs bound to `stand_in` (found by
     rendering until no `NameError` is left). Returns the number of identical renders, the number of
     same errors, and the hashes of the templates that differ."""
-    from test_errors import canon
-
     rendered = failed = 0
     differences = []
     for path in FILES:
@@ -213,7 +212,7 @@ def render_corpus(stand_in: Any) -> tuple[int, int, list[str]]:
                     outcomes.append(('ok', template(**variables)))
                 except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
                     outcomes.append(
-                        ('raise', type(e).__name__, STAND_IN_ARGUMENT.sub(r'\1<stand-in>', canon(str(e))), e)
+                        ('raise', type(e).__name__, STAND_IN_ARGUMENT.sub(r'\1<stand-in>', canon_ids(str(e))), e)
                     )
             want, got = outcomes[0][:3], outcomes[1][:3]
             name = outcomes[0][3].args[0] if want[:2] == ('raise', 'NameError') and outcomes[0][3].args else None

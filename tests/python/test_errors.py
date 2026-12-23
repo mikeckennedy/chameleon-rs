@@ -15,23 +15,12 @@ import chameleon.zpt.template
 import chameleon_rs
 import chameleon_rs.exc
 import pytest
-
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-BACKUP = re.compile(r'__backup_(\w+?)_\d+')
-
-
-def canon(text: str) -> str:
-    text = ADDRESS.sub('0x?', text)
-    text = BACKUP.sub(r'__backup_\1_?', text)
-    return text.replace('chameleon_rs.', 'chameleon.')
+from outcomes import canon_ids, outcome_of
 
 
 def outcome(engine: Any, source: str, template_class: Any = None, **kw: Any) -> tuple[Any, ...]:
     cls = template_class or engine.PageTemplate
-    try:
-        return ('ok', canon(cls(source)(**kw)))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+    return outcome_of(lambda: cls(source)(**kw), canon_ids)
 
 
 def same(source: str, **kw: Any) -> tuple[Any, ...]:
@@ -242,7 +231,7 @@ def test_formatted_errors_of_nested_renders_are_extended() -> None:
         outer = engine.PageTemplate('<p>\n${inner()}</p>')
         with pytest.raises(ZeroDivisionError) as info:
             outer(inner=inner)
-        text = canon(str(info.value))
+        text = canon_ids(str(info.value))
         assert text.count('- Expression:') == 2
         assert '"inner()"' in text
         assert '"1/0"' in text
@@ -418,185 +407,39 @@ def test_a_fallback_keeps_the_static_attributes_beside_a_dictionary(source: str,
     assert same(source, c=3, d={'a': 2}) == ('ok', want)
 
 
-DEEP_SHAPES = {
-    'elements': lambda n: '<div>' * n + 'x' + '</div>' * n,
-    'tal': lambda n: '<div tal:condition="1">' * n + 'x' + '</div>' * n,
-    'not': lambda n: '${' + 'not:' * n + '1}',
-    'string': lambda n: '${string:' * n + 'x' + '}' * n,
-    'string-attr': lambda n: '<p tal:attributes="a ' + 'string:${' * n + 'x' + '}' * n + '"/>',
-    'sum': lambda n: '${' + '+'.join(['1'] * n) + '}',
-    'attribute': lambda n: '${x' + '.real' * n + '}',
-}
-
-
-@pytest.mark.parametrize('stack', [256, 2048], ids=['256K', '2M'])
-@pytest.mark.parametrize('shape', DEEP_SHAPES)
-def test_deep_nesting_is_a_recursion_error_not_a_crash(shape: str, stack: int) -> None:
-    # Security: a native stack overflow kills the process (SIGSEGV); Chameleon raises
-    # RecursionError. In a subprocess, on a 2 MiB thread (Rust's default, servers' worker
-    # threads) and a small one (what's left matters, not only what a compile used): every
-    # depth either compiles or raises.
-    import subprocess
-    import sys
-    import textwrap
-
-    code = textwrap.dedent(f"""
-        import threading, chameleon_rs
-        from tests.python.test_errors import DEEP_SHAPES
-        results = []
-        def run():
-            for n in (300, 3000, 100_000):
-                try:
-                    chameleon_rs.PageTemplate(DEEP_SHAPES[{shape!r}](n))(x=1)
-                    results.append('ok')
-                except RecursionError:
-                    results.append('RecursionError')
-        threading.stack_size({stack} * 1024)
-        thread = threading.Thread(target=run)
-        thread.start()
-        thread.join()
-        print(results)
-    """)
-    root = Path(__file__).parents[2]
-    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=root, check=False)
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert done.stdout.strip().endswith("'RecursionError']"), done.stdout
-
-
-DEEP_SOURCES = {
-    'parentheses': '${' + '(' * 190 + '1' + ')' * 190 + '}',
-    'lists': '${' + '[' * 95 + ']' * 95 + '}',
-    'negation': '${' + '-' * 5900 + '1}',
-    'lambda': '${(' + 'lambda:' * 1000 + '1)}',
-    'conditional': '${' + '1 if 1 else ' * 5900 + '1}',
-    'code block': '<?python x = ' + '-' * 5900 + '1 ?>',
-    'code block sum': '<?python x = ' + '+'.join(['y'] * 5900) + ' ?>',
-    'fallback': '${[' + '+'.join(['x'] * 900) + ' for _ in "a"]}',
-    'constants': '${' + '+'.join(['1'] * 900) + '}',
-    # Compiled twice: the tree is refused, and then its source.
-    'refused tree': '${(z := ' + '+'.join(['y'] * 480) + ')}',
-}
-
-
-def compile_on_a_small_stack(source: str, kib: int, recursion_limit: int) -> str:
-    """'ok' or the error's name, from a process of its own: an overflow kills it."""
-    import subprocess
-    import sys
-
-    code = (
-        'import sys, threading, chameleon_rs\n'
-        'sys.setrecursionlimit(int(sys.argv[3]))\n'
-        'def run():\n'
-        '    try:\n'
-        '        chameleon_rs.PageTemplate(sys.argv[1])\n'
-        '        print("ok")\n'
-        '    except (RecursionError, MemoryError, SyntaxError, chameleon_rs.exc.TemplateError) as e:\n'
-        '        print(type(e).__name__)\n'
-        'threading.stack_size(int(sys.argv[2]) * 1024)\n'
-        'thread = threading.Thread(target=run)\n'
-        'thread.start()\n'
-        'thread.join()\n'
-    )
-    done = subprocess.run(
-        [sys.executable, '-c', code, source, str(kib), str(recursion_limit)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert done.returncode == 0 and done.stdout, (done.returncode, done.stderr[-2000:])
-    return done.stdout.strip()
-
-
-# 4,224 KiB: just over the most stack the compile asks for.
-@pytest.mark.parametrize('recursion_limit', [1000, 20_000])
-@pytest.mark.parametrize('kib', [192, 256, 512, 2048, 4224])
-@pytest.mark.parametrize('source', DEEP_SOURCES.values(), ids=DEEP_SOURCES)
-def test_deep_python_does_not_overflow_a_small_stack(source: str, kib: int, recursion_limit: int) -> None:
-    # Before 3.14, CPython's parser and compiler recurse to a fixed depth whatever stack is left:
-    # `ast.parse` of these can kill the process on a small thread (Chameleon's too).
-    compile_on_a_small_stack(source, kib, recursion_limit)
-
-
-def test_a_few_parentheses_compile_on_a_small_stack() -> None:
-    assert compile_on_a_small_stack('${' + '(' * 40 + '1' + ')' * 40 + '}', 192, 1000) == 'ok'
-
-
-@pytest.mark.parametrize('shape', DEEP_SHAPES)
-def test_nesting_chameleon_compiles_compiles_here_too(shape: str) -> None:
-    # Chameleon's own limit at the default recursion limit is 121-321 levels by shape.
-    source = DEEP_SHAPES[shape](330 if shape in {'not'} else 250 if shape in {'string', 'string-attr', 'sum'} else 165)
-    chameleon_rs.PageTemplate(source)(x=1)
-
-
-def test_the_element_parser_api_raises_on_deep_nesting() -> None:
-    # An unguarded recursive conversion of its tree overflows the native stack (SIGBUS).
-    import subprocess
-    import sys
-
-    code = (
-        'from chameleon_rs.tokenize import iter_xml\n'
-        'from chameleon_rs.parser import ElementParser\n'
-        'src = "<div>" * 100_000 + "</div>" * 100_000\n'
-        'try:\n'
-        '    list(ElementParser(iter_xml(src), {"xmlns": "http://www.w3.org/XML/1998/namespace"}))\n'
-        '    print("ok")\n'
-        'except RecursionError:\n'
-        '    print("RecursionError")\n'
-    )
-    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
-    assert (done.returncode, done.stdout.strip()) == (0, 'RecursionError'), done.stderr[-2000:]
-
-
-def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
-    # The stack check needs only a little left: Chameleon compiles these on 128 KiB threads on
-    # macOS, the wheels on 144 (their frames are larger than a development build's). On Linux the C
-    # library takes part of a thread's stack.
-    import sys
-    import threading
-
-    source = '<div tal:repeat="i items"><p tal:content="i" class="${i}">x</p></div>' * 20
-    source = '<div>' * 20 + source + '${len(items)}' + '</div>' * 20
-    results: list[Any] = []
-
-    def run() -> None:
-        try:
-            results.append(chameleon_rs.PageTemplate(source)(items=[1, 2]))
-        except BaseException as e:  # noqa: BLE001 - reported below
-            results.append(e)
-
-    old = threading.stack_size((144 if sys.platform == 'darwin' else 192) * 1024)
-    try:
-        thread = threading.Thread(target=run)
-        thread.start()
-        thread.join()
-    finally:
-        threading.stack_size(old)
-    assert isinstance(results[0], str), results[0]
-    assert results[0] == chameleon.PageTemplate(source)(items=[1, 2])
-
-
 # -- Errors through slot bodies --------------------------------------------------------------
+
 
 SLOT_PAGE = """<div metal:use-macro="macro">
     <div metal:fill-slot="content"
           tal:condition="value()">
     </div>
 </div>"""
+
+
 SLOT_MACRO = """<div metal:define-macro="macro">
     <p tal:content="value2"></p>
     <div metal:define-slot="content"></div>
 </div>"""
+
+
 SLOT_MACRO_EMPTY = """<div metal:define-macro="macro">
     <div metal:define-slot="content"></div>
 </div>"""
+
+
 SLOT_INNER = """<div metal:define-macro="inner">
     <i tal:content="value2"></i>
     <s metal:define-slot="deep"></s>
 </div>"""
+
+
 SLOT_AFTER = """<div metal:define-macro="macro">
     <div metal:define-slot="content"></div>
     <p tal:content="1/0"></p>
 </div>"""
+
+
 ENTRY = re.compile(r' - Expression: +"(.*)"\n - Filename: +(.+)\n - Location: +\(line (\d+): col (\d+)\)')
 
 

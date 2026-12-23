@@ -8,9 +8,6 @@ from __future__ import annotations
 import functools
 import os
 import re
-import subprocess
-import sys
-import textwrap
 import threading
 import time
 from collections import OrderedDict
@@ -36,9 +33,10 @@ import chameleon_rs.tokenize
 import chameleon_rs.utils
 import pytest
 from chameleon_rs import exc
+from fresh_python import run_python
+from outcomes import canon
 
 INPUTS = Path(__file__).parents[1] / 'upstream' / 'chameleon_tests' / 'inputs'
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
 
 
 def outcome(func: Any) -> tuple[str, ...]:
@@ -46,7 +44,7 @@ def outcome(func: Any) -> tuple[str, ...]:
         value = func()
     except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
         # (A nested error's message names its class with the module: ours or Chameleon's.)
-        return ('raise', type(e).__name__, ADDRESS.sub('0x?', str(e)).replace('chameleon_rs.', 'chameleon.'))
+        return ('raise', type(e).__name__, canon(str(e)))
     return ('ok', value if isinstance(value, str | bytes | tuple) else type(value).__name__)
 
 
@@ -557,14 +555,6 @@ def test_many_threads_compile_a_file_template_once(tmp_path: Path) -> None:
 # --- CHAMELEON_* environment settings -------------------------------------------------------
 
 
-def run_python(code: str, **env: str) -> subprocess.CompletedProcess[str]:
-    environ = {k: v for k, v in os.environ.items() if not k.upper().startswith('CHAMELEON_')}
-    environ.update(env)
-    return subprocess.run(
-        [sys.executable, '-c', textwrap.dedent(code)], capture_output=True, text=True, env=environ, check=False
-    )
-
-
 def test_environment_settings(tmp_path: Path) -> None:
     broken = tmp_path / 'broken.pt'
     broken.write_text('<p tal:content="1 +">x</p>')
@@ -592,6 +582,25 @@ def test_environment_settings(tmp_path: Path) -> None:
     assert 'ValueError: Cache directory does not exist' in missing.stderr
     unknown = run_python('import logging; logging.basicConfig(); import chameleon_rs', CHAMELEON_FOO='1')
     assert 'unknown environment variable set: "CHAMELEON_FOO"' in unknown.stderr
+
+
+def test_a_cache_directory_is_never_executed(tmp_path: Path) -> None:
+    # `CHAMELEON_CACHE` makes templates carry Chameleon's `ModuleLoader` (its tests check
+    # that), but chameleon-rs compiles natively and never loads a module from the directory: a
+    # file planted there must not run.
+    cache = tmp_path / 'cache'
+    cache.mkdir()
+    for name in ('__init__.py', 'hello.py', 'f00000.py'):
+        (cache / name).write_text('raise SystemExit("executed")\n')
+    (tmp_path / 'hello.pt').write_text('<p>${1}</p>')
+    code = f"""
+        from chameleon_rs import PageTemplate, PageTemplateFile
+        print(PageTemplateFile({str(tmp_path / 'hello.pt')!r})(), PageTemplate('<i/>', debug=True)())
+    """
+    result = run_python(code, CHAMELEON_CACHE=str(cache), CHAMELEON_DEBUG='1')
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ['<p>1</p>', '<i/>']
+    assert sorted(p.name for p in cache.iterdir()) == ['__init__.py', 'f00000.py', 'hello.py']
 
 
 # --- ExpressionEvaluator -------------------------------------------------------------------

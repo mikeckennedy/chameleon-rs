@@ -8,7 +8,6 @@ CHAMELEON_RS_FUZZ_EXAMPLES raises the example count (default 300).
 from __future__ import annotations
 
 import os
-import re
 from typing import Any, Optional
 
 import chameleon
@@ -16,6 +15,7 @@ import chameleon_rs
 import chameleon_rs.exc
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from outcomes import canon_ids
 
 EXAMPLES = int(os.environ.get('CHAMELEON_RS_FUZZ_EXAMPLES', '300'))
 
@@ -202,15 +202,6 @@ def node(depth: int) -> Any:
     return st.one_of(text, element(depth), switch(depth), guarded(depth))
 
 
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-BACKUP = re.compile(r'__backup_(\w+?)_\d+')
-
-
-def canon(text: str) -> str:
-    text = BACKUP.sub(r'__backup_\1_?', ADDRESS.sub('0x?', text))
-    return text.replace('chameleon_rs.', 'chameleon.')
-
-
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(body=st.lists(node(2), min_size=1, max_size=3).map(''.join))
 def test_generated_templates_render_like_chameleon(body: str) -> None:
@@ -228,10 +219,10 @@ def test_generated_templates_render_like_chameleon(body: str) -> None:
         assert type(got).__name__ in names, (body, want, got)
         if not isinstance(want, chameleon.exc.TemplateError):
             # Render errors: the whole formatted message. Compile errors: only the type.
-            assert canon(str(got)) == canon(str(want)), body
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body
 
 
 # -- The same bodies as partials ---------------------------------------------------------
@@ -270,10 +261,10 @@ def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: b
         names = {c.__name__ for c in type(want).__mro__}
         assert type(got).__name__ in names, (body, want, got)
         if not isinstance(want, chameleon.exc.TemplateError):
-            assert canon(str(got)) == canon(str(want)), body
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body
 
 
 # -- Macros, slots and i18n --------------------------------------------------------------
@@ -304,7 +295,7 @@ def _shorter(msgid: Any, **kwargs: Any) -> Any:
     if not isinstance(text, str):
         return text
     # (The engines' module names in reprs differ in length: cut the normalized text.)
-    text = canon(text)
+    text = canon_ids(text)
     return text[: len(text) // 3]
 
 
@@ -314,7 +305,7 @@ TRANSLATIONS: dict[str, Any] = {
     # left inside them would split a character).
     'empty': lambda msgid, **kwargs: '',
     'short': _shorter,
-    'non-ascii': lambda msgid, **kwargs: 'é€😀' * (len(canon(str(msgid))) % 4),
+    'non-ascii': lambda msgid, **kwargs: 'é€😀' * (len(canon_ids(str(msgid))) % 4),
 }
 
 
@@ -486,7 +477,7 @@ def test_generated_macro_and_i18n_templates_render_like_chameleon(
         # A recursion error's message, and where it stops, depend on the interpreter's stack
         # depth here (Hypothesis's frames vary between calls).
         if not isinstance(want, (chameleon.exc.TemplateError, RecursionError)) and 'recursion' not in str(want):
-            assert canon(str(got)) == canon(str(want)), body
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body

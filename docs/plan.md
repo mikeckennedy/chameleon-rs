@@ -484,7 +484,7 @@ Results:
 - **Tests:** 82 Rust (76 core, 6 `chameleon-py`), 1,211 pytest passed, 3 skipped (deferred
   probes), 1 strict xfail (Phase 4's boolean-attribute gap), the upstream suite on the
   reference engine 227 passed, 6 xfailed; `make lint` clean; corpus variable set.
-- **D4 revisit criterion, re-measured** (`bench/bench_d4.py`, release, two runs,
+- **D4 revisit criterion, re-measured** (`bench/bench_fast_path.py`, release, two runs,
   fallback-only via the private `_fast_path=False` option): a fallback-only build renders the
   listing in 783-845 ns per item and the partial listing in 963-1,067 ns, missing both
   targets (0.6 / 0.8 us); the fast path saves 31-59 ns per expression on the benchmark mix
@@ -1654,7 +1654,7 @@ Details: architecture.md, "Phase 12 amendments".
     now kept aside in the stream's unwind entry and written when the stream closes, or placed
     at its mark when an error abandons the stream, so handlers see what they saw before:
     5.3 ms (4.1 ms without the translation), linear. Scaling test:
-    `test_slot_body_output_moved_before_a_translation_scales_linearly`. The name entry's
+    `test_slot_body_output_before_a_translation_scales_linearly`. The name entry's
     buffer is boxed so unwind entries stay 48 bytes (a test pins it; the unboxed field cost
     the listing about 6 ns).
   - The left-over-fill strict xfail now covers what it is: any later macro call (direct, or

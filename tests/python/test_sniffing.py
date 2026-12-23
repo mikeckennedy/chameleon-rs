@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import codecs
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -144,3 +145,21 @@ def test_meta_charset_without_an_end_is_linear(tail: str) -> None:
     start = time.perf_counter()
     utils.detect_encoding(text, 'ascii')
     assert time.perf_counter() - start < 0.5
+
+
+def test_the_meta_charset_search_is_linear_in_the_number_of_heads() -> None:
+    from chameleon.utils import RE_META
+    from chameleon_rs.utils import _search_meta
+
+    body = '<meta http-equiv=Content-Type content=' * 50_000 + ';x'
+    start = time.perf_counter()
+    assert _search_meta(body) is None
+    assert time.perf_counter() - start < 1  # minutes when quadratic
+    for text in (
+        '<meta http-equiv="Content-Type" content="text/html; charset=latin-1" />',
+        '<META HTTP-EQUIV=Content-Type CONTENT="a<meta http-equiv=Content-Type content=b; charset=x>',
+        "<meta http-equiv='Content-Type' content=';charset=utf-8'>",
+        '<meta http-equiv=Content-Type content=a; charset=b <meta http-equiv=Content-Type content=c; charset=d>',
+    ):
+        match = RE_META.search(text)
+        assert _search_meta(text) == (match.groups() if match else None)

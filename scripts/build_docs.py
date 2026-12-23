@@ -24,9 +24,8 @@ from pathlib import Path
 
 _SCRIPTS = Path(__file__).resolve().parent
 PKG_DIR = _SCRIPTS.parent  # dir holding pyproject.toml + great-docs.yml
-REPO_ROOT = PKG_DIR  # the package lives at the git root (single-tier)
 SITE = PKG_DIR / 'great-docs' / '_site'
-DEST = REPO_ROOT / 'site'
+DEST = PKG_DIR / 'site'
 
 
 def _site_url() -> str:

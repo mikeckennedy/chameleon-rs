@@ -182,6 +182,22 @@ def test_user_supplied_repeat() -> None:
     assert results[0] == results[1]
 
 
+def test_a_loop_length_of_the_smallest_int64_does_not_wrap() -> None:
+    # Chameleon runs `index -= 1; if index > 0` on Python's ints, so the countdown never becomes
+    # positive. An `i64` decremented with wrapping turns `-2**63` into `2**63 - 1`.
+    source = '<ul><li tal:repeat="x xs">${x}</li></ul>'
+
+    def repeat(key: str, iterable: Any) -> Any:
+        return iter(iterable), -(2**63)
+
+    expected = chameleon.PageTemplate(source).render(xs=[1, 2, 3], repeat=repeat)
+    assert (
+        chameleon_rs.PageTemplate(source).render(xs=[1, 2, 3], repeat=repeat)
+        == expected
+        == '<ul><li>1</li><li>2</li><li>3</li></ul>'
+    )
+
+
 ITEM_ATTRIBUTES = '|'.join(f'${{r.{a}}}${{type(r.{a}).__name__}}' for a in ATTRIBUTES)
 
 

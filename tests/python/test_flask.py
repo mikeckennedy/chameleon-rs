@@ -6,11 +6,9 @@ from __future__ import annotations
 
 import asyncio
 import dataclasses
-import functools
 import importlib
 import re
 import sys
-import types
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -23,6 +21,7 @@ flask = pytest.importorskip('flask')
 import chameleon_rs
 import chameleon_rs.flask as ours
 import chameleon_rs.web
+from asyncviews import as_async
 
 ORIGINAL = Path(__file__).resolve().parents[2] / 'temp' / 'chameleon-flask'
 
@@ -449,35 +448,6 @@ def test_text_responses_name_their_charset(folder: Path, given: str, sent: str) 
         return {'a': 1}
 
     assert app.test_client().get('/').content_type == sent
-
-
-def _async_copy(f: Callable[..., Any]) -> Callable[..., Any]:
-    @functools.wraps(f)
-    async def view(*args: Any, **kwargs: Any) -> Any:
-        await asyncio.sleep(0)
-        value = f(*args, **kwargs)
-        return await value if asyncio.iscoroutine(value) else value
-
-    return view
-
-
-def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[[ModuleType], Callable[..., Any]]:
-    """The case with every view the decorator gets made an async view."""
-
-    def make(fc: ModuleType) -> Callable[..., Any]:
-        real = fc.template
-
-        def template(*args: Any, **kwargs: Any) -> Any:
-            if len(args) == 1 and callable(args[0]) and not kwargs:
-                return real(_async_copy(args[0]))
-            decorator = real(*args, **kwargs)
-            return lambda f: decorator(_async_copy(f))
-
-        proxy = types.SimpleNamespace(**{n: getattr(fc, n) for n in dir(fc) if not n.startswith('__')})
-        proxy.template = template
-        return make_view(proxy)  # ty: ignore[invalid-argument-type] - a stand-in module
-
-    return make
 
 
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])

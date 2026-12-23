@@ -20,7 +20,7 @@ PORT = 8098
 ROOT = Path(__file__).resolve().parent.parent / 'site'
 
 
-class H(http.server.SimpleHTTPRequestHandler):
+class SiteHandler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         c = path.split('?', 1)[0].split('#', 1)[0]
         if c.startswith(PREFIX):
@@ -36,14 +36,14 @@ class H(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
 
-class S(socketserver.TCPServer):
+class SiteServer(socketserver.TCPServer):
     allow_reuse_address = True
 
 
 def main():
     if not ROOT.is_dir():
         raise SystemExit(f'Run build_docs.py first; {ROOT} missing')
-    with S(('127.0.0.1', PORT), functools.partial(H, directory=str(ROOT))) as httpd:
+    with SiteServer(('127.0.0.1', PORT), functools.partial(SiteHandler, directory=str(ROOT))) as httpd:
         print(f'-> http://127.0.0.1:{PORT}{PREFIX}/  (Ctrl+C to stop)')
         httpd.serve_forever()
 

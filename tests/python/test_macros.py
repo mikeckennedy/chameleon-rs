@@ -8,7 +8,6 @@ templates, templates used as macros).
 from __future__ import annotations
 
 import asyncio
-import re
 from pathlib import Path
 from typing import Any
 
@@ -16,20 +15,15 @@ import chameleon
 import chameleon.zpt.template
 import chameleon_rs
 import pytest
-
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-
-
-def canon(text: str) -> str:
-    return ADDRESS.sub('0x?', text).replace('chameleon_rs.', 'chameleon.')
+from outcomes import canon, outcome_of
 
 
 def outcome(engine: Any, source: str, others: tuple[str, ...] = (), **kw: Any) -> tuple[Any, ...]:
-    try:
+    def render() -> str:
         templates = [engine.PageTemplate(o) for o in others]
-        return ('ok', canon(engine.PageTemplate(source)(others=templates, **kw)))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+        return engine.PageTemplate(source)(others=templates, **kw)  # type: ignore[no-any-return]
+
+    return outcome_of(render)
 
 
 def same(source: str, others: tuple[str, ...] = (), **kw: Any) -> tuple[Any, ...]:
@@ -795,7 +789,7 @@ def test_slot_body_output_before_its_own_translation_precedes_the_call(source: s
     )
 
 
-def test_slot_body_output_moved_before_a_translation_scales_linearly() -> None:
+def test_slot_body_output_before_a_translation_scales_linearly() -> None:
     """A slot inside `i18n:translate`/`i18n:name` whose body calls a macro per item renders in time
     linear in the items: output must not be moved again for each call. Compared with the same
     page without the translation, in the same process, so the machine's load cancels out."""

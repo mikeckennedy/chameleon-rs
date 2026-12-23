@@ -15,9 +15,7 @@ Run:          venv/bin/python bench/bench_macros.py [--runs 3]
 """
 
 import argparse
-import statistics
 import sys
-import timeit
 from pathlib import Path
 
 import chameleon
@@ -26,6 +24,7 @@ import chameleon_rs
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_render import make_videos
+from timing import per_unit
 
 TEMPLATES = Path(__file__).parent / 'templates'
 
@@ -51,13 +50,6 @@ TRANSLATED = """<div class="container videos listing">
     </p>
 </div>
 """
-
-
-def per_unit(fn, units: int, repeat: int = 7) -> tuple[float, float]:
-    """(min, median) nanoseconds per unit over `repeat` timeit repeats."""
-    number, _ = timeit.Timer(fn).autorange()
-    times = [t / number / units * 1e9 for t in timeit.repeat(fn, number=number, repeat=repeat)]
-    return min(times), statistics.median(times)
 
 
 def main() -> None:

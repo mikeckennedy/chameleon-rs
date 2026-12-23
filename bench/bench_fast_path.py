@@ -8,7 +8,7 @@ rewriting, through the private `_fast_path=False` template option. `render_parti
 native in both.
 
 Build first:  make build-release
-Run:          venv/bin/python bench/bench_d4.py [--runs 3]
+Run:          venv/bin/python bench/bench_fast_path.py [--runs 3]
 
 Per expression: an item renders eight copies of one expression; the time of an item with no
 expressions is subtracted and the rest divided by eight.
@@ -17,7 +17,6 @@ expressions is subtracted and the rest divided by eight.
 import argparse
 import statistics
 import sys
-import timeit
 from pathlib import Path
 
 import chameleon_rs
@@ -25,6 +24,7 @@ import chameleon_rs
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_render import make_videos
 from bench_skeleton import LISTING, PARTIAL_LISTING, TEMPLATES
+from timing import per_unit
 
 N = 500
 
@@ -39,8 +39,8 @@ EXPRESSIONS = [
 
 
 def per_item(fn) -> float:
-    number, _ = timeit.Timer(fn).autorange()
-    return min(timeit.repeat(fn, number=number, repeat=7)) / number / N * 1e9
+    """Nanoseconds per item: the fastest of seven repeats."""
+    return per_unit(fn, N)[0]
 
 
 def listing(fast: bool) -> chameleon_rs.PageTemplate:

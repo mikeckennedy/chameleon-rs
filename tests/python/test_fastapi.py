@@ -26,7 +26,9 @@ pytest.importorskip('httpx')
 import chameleon_rs
 import chameleon_rs.fastapi as ours
 import chameleon_rs.web
+from asyncviews import as_async
 from fastapi import Response  # the type, for the typing checks
+from fresh_python import run_python
 
 # Starlette 1.x warns that its test client should use httpx2; our venvs have httpx.
 with warnings.catch_warnings():
@@ -308,35 +310,6 @@ def test_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType, make_view: 
         assert got[:2] == ('raise', 'FastAPIChameleonException')
     if make_view is missing_template:
         assert got[:2] == ('raise', 'ValueError')
-
-
-def _async_copy(f: Callable[..., Any]) -> Callable[..., Any]:
-    @functools.wraps(f)
-    async def view(*args: Any, **kwargs: Any) -> Any:
-        await asyncio.sleep(0)
-        value = f(*args, **kwargs)
-        return await value if asyncio.iscoroutine(value) else value
-
-    return view
-
-
-def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[[ModuleType], Callable[..., Any]]:
-    """The case with every view the decorator gets made an async view."""
-
-    def make(fc: ModuleType) -> Callable[..., Any]:
-        real = fc.template
-
-        def template(*args: Any, **kwargs: Any) -> Any:
-            if len(args) == 1 and callable(args[0]) and not kwargs:
-                return real(_async_copy(args[0]))
-            decorator = real(*args, **kwargs)
-            return lambda f: decorator(_async_copy(f))
-
-        proxy = types.SimpleNamespace(**{n: getattr(fc, n) for n in dir(fc) if not n.startswith('__')})
-        proxy.template = template
-        return make_view(proxy)  # ty: ignore[invalid-argument-type] - a stand-in module
-
-    return make
 
 
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])
@@ -897,8 +870,6 @@ def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:
 
 
 def test_module_imported_after_configure_knows_the_folder(folder: Path) -> None:
-    import subprocess
-
     code = (
         'import chameleon_rs, chameleon_rs.compat\n'
         f'chameleon_rs.configure({str(folder)!r})\n'
@@ -908,7 +879,7 @@ def test_module_imported_after_configure_knows_the_folder(folder: Path) -> None:
         f'{str(folder)!r})\n'
         'print(fastapi_chameleon.__author__, fastapi_chameleon.__version__ == chameleon_rs.__version__)\n'
     )
-    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
+    result = run_python(code)
     assert result.stdout == 'True\nMichael Kennedy <michael@talkpython.fm> True\n', result.stderr
 
 

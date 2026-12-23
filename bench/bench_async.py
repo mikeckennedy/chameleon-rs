@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
-import os
 import statistics
 import sys
 import time
@@ -37,18 +36,9 @@ import chameleon_rs
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_page import make_model, make_report_model
-from bench_render import make_videos
+from bench_render import ASSETS, ensure_assets, make_videos
 
 TEMPLATES = Path(__file__).parent / 'templates'
-ASSETS = Path(__file__).parent / 'assets'
-
-
-def ensure_assets() -> None:
-    ASSETS.mkdir(exist_ok=True)
-    for name in ('site.css', 'app.js'):
-        f = ASSETS / name
-        if not f.exists():
-            f.write_bytes(os.urandom(512 * 1024))
 
 
 def hash_file(filename: str) -> str:

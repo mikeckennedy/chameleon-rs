@@ -6,9 +6,6 @@ from __future__ import annotations
 
 import os
 import re
-import subprocess
-import sys
-import textwrap
 import threading
 from pathlib import Path
 from typing import Any
@@ -18,17 +15,17 @@ import chameleon_partials
 import chameleon_rs
 import chameleon_rs.partials
 import pytest
+from fresh_python import run_python
+from outcomes import canon, outcome_of
 
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
 # What `econtext['render_partial']` prints: chameleon_partials' function, or our renderer.
 RENDERER = re.compile(r'<function render_partial at 0x\?>|<render_partial of <\w+ [^>]*>>|<render_partial>')
 
 
-def canon(text: str) -> str:
-    text = ADDRESS.sub('0x?', text)
-    text = RENDERER.sub('<render_partial>', text)
-    text = text.replace('chameleon_rs.partials.HTML', 'chameleon_partials.HTML')
-    return text.replace('chameleon_rs.', 'chameleon.')
+def canon_partial(text: str) -> str:
+    """`canon`, also with one name for each engine's `render_partial` and for its markup class."""
+    text = canon(text.replace('chameleon_rs.partials.HTML', 'chameleon_partials.HTML'))
+    return RENDERER.sub('<render_partial>', text)
 
 
 def write(folder: Path, files: dict[str, str]) -> None:
@@ -39,10 +36,7 @@ def write(folder: Path, files: dict[str, str]) -> None:
 
 
 def outcome(fn: Any) -> tuple[Any, ...]:
-    try:
-        return ('ok', canon(fn()))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+    return outcome_of(fn, canon_partial)
 
 
 @pytest.fixture
@@ -645,8 +639,7 @@ LEGACY = """
 
 def test_chameleon_partials_own_function_renders_natively() -> None:
     partials = str(Path(chameleon_partials.__file__).parent.parent)
-    code = textwrap.dedent(LEGACY.format(partials=partials))
-    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
+    result = run_python(LEGACY.format(partials=partials))
     # One `render` call: the page's own; both partial levels were native frames.
     assert result.stdout == '<i><b>0</b>d</i>\n<i><b>1</b>d</i> 1\n', result.stderr
 
@@ -761,3 +754,38 @@ def test_partials_with_the_same_builtins_load_as_registered(configured: Path) ->
     (configured / 'p.pt').write_text('<i>${site}</i>')
     os.utime(configured / 'p.pt', (2**31 - 9, 2**31 - 9))
     assert page() == '<i>S</i>'
+
+
+_MACRO = '<div metal:define-macro="m"><p i18n:translate="">Hi <h1 metal:define-slot="s">def</h1>!</p></div>'
+
+
+_USE = (
+    '<i metal:use-macro="template.macros[\'m\']"><b metal:fill-slot="s"><u tal:on-error="string:ERR">{body}</u></b></i>'
+)
+
+
+# A partial whose own slot body writes a value of several parts.
+_INNER = (
+    '<div metal:define-macro="m2"><h1 metal:define-slot="s2">def</h1></div>'
+    '<i metal:use-macro="template.macros[\'m2\']"><b metal:fill-slot="s2">${1} ${2}</b></i>'
+)
+
+
+def _boom() -> None:
+    raise ValueError('boom')
+
+
+@pytest.mark.parametrize(
+    'body',
+    [
+        '${a} ${render_partial("inner.pt")} ${boom()}',
+        '<a href="${a} ${render_partial(\'inner.pt\')} ${boom()}">x</a>',
+    ],
+)
+def test_a_partial_inside_a_value_of_several_parts_leaves_it_whole(configured: Path, body: str) -> None:
+    # A handler in a slot body takes back a value of several parts that fails, also with a
+    # native partial in one of the parts whose own slot body wrote such a value.
+    (configured / 'page.pt').write_text(_MACRO + _USE.format(body=body))
+    (configured / 'inner.pt').write_text(_INNER)
+    page = chameleon_rs.PageTemplateFile(configured / 'page.pt')
+    assert page(a='A', boom=_boom) == '<div><p>Hi <h1>def</h1>!</p></div><div><p>Hi <b><u>ERR</u></b>!</p></div>'

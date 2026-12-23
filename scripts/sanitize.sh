@@ -64,7 +64,7 @@ ts = [threading.Thread(target=hammer, args=(v,)) for v in (1, 2)]
     symbol=__tsan_ expected='WARNING: ThreadSanitizer: data race'
     # Not pydantic: its extension isn't instrumented, so its synchronization would look like races.
     packages=(pytest hypothesis setuptools mistune)
-    tests=(tests/python/test_threads.py tests/python/test_async.py tests/python/test_markdown.py tests/python/test_partials.py)
+    tests=(tests/python/test_threads.py tests/python/test_async.py tests/python/test_concurrent.py tests/python/test_markdown.py tests/python/test_partials.py)
     # A process each for the slowest.
     for test in test_generated_partials_render_async_like_chameleon_partials test_generated_templates_render_async_like_chameleon \
         test_awaitables_at_every_position_render_like_chameleon; do

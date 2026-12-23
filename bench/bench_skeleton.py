@@ -13,9 +13,7 @@ byte-identical between the engines before anything is timed.
 """
 
 import argparse
-import statistics
 import sys
-import timeit
 from pathlib import Path
 
 import chameleon
@@ -24,6 +22,7 @@ import chameleon_rs
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_render import make_videos
+from timing import per_unit
 
 TEMPLATES = Path(__file__).parent / 'templates'
 N = 500
@@ -39,13 +38,6 @@ PARTIAL_LISTING = """<div class="container videos listing">
 </div>
 """
 PARTIALS = ('shared/partials/video_square.pt', 'shared/partials/video_image.pt')
-
-
-def per_item(fn, repeat: int = 7) -> tuple[float, float]:
-    """(min, median) nanoseconds per item over `repeat` timeit repeats."""
-    number, _ = timeit.Timer(fn).autorange()
-    times = [t / number / N * 1e9 for t in timeit.repeat(fn, number=number, repeat=repeat)]
-    return min(times), statistics.median(times)
 
 
 def main() -> None:
@@ -79,7 +71,7 @@ def main() -> None:
     for run in range(1, args.runs + 1):
         print(f'run {run}')
         for label, fn in scenarios:
-            low, mid = per_item(fn)
+            low, mid = per_unit(fn, N)
             print(f'  {label:<62}{low:9.1f} {mid:9.1f}')
 
 

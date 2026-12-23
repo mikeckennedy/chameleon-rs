@@ -392,7 +392,7 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   with up to two positional arguments, `not`, subscripts, `[]`, the fallback) with a 288-byte
   frame; the rest go to an out-of-line `eval_more`, and the TALES types to a cold `eval_rare`.
   A test pins `Expr` at 56 bytes.
-- **D4 revisit, re-measured with the real expression layer** (`bench/bench_d4.py`): a
+- **D4 revisit, re-measured with the real expression layer** (`bench/bench_fast_path.py`): a
   fallback-only build renders the listing in 783-845 ns per item and the partial listing in
   963-1,067 ns (both targets missed); the fast path saves 31-59 ns per expression (median
   33-38). D4 stands; its criterion is unchanged.
@@ -1356,7 +1356,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   first inserted at its mark with every later mark shifted (`place_before_from`), which is
   exactly where the old in-place move had put it, so the handler's truncation and
   `unfinished_names` see what they saw before. The same page now renders in 5 ms, linear
-  (`test_slot_body_output_moved_before_a_translation_scales_linearly` compares it with the
+  (`test_slot_body_output_before_a_translation_scales_linearly` compares it with the
   page without the translation).
 - **Conversions in a slot body use the render function's i18n settings** (the Phase 8 known
   difference `test_conversion_in_a_slot_body_ignores_its_i18n_context` is gone). Chameleon's
@@ -1664,7 +1664,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
 - **Settings:** `VIEW_SLOTS` gains `litestar`; process-wide, as the others.
 - **litestar-chameleon** (third party) is not mapped by `compat.install()` (there is no
   built-in with its API); its suite runs on the compat alias in `make test-integration`
-  (original mode only, `src/` on the path), and `test_litestar.py` compares `ChameleonEngine`'s
+  (original mode only, `src/` on the path), and `test_litestar_engine.py` compares `ChameleonEngine`'s
   HTML with it on stock Chameleon. It is installed in `venv` with `--no-deps` by `make dev`,
   not in the dev group: `maturin develop` installs the dev group, and the integration venv must
   not get stock Chameleon.

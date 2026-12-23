@@ -5,13 +5,15 @@ measured, so numbers from another day can't be compared.
 
 Build the current tree first:  make build-release
 Run:                           venv/bin/python bench/bench_ab.py <git-ref> [--rounds 8] [--tolerance 5]
-                               [--scenario listing|macro|page] [--keep DIR]
+                               [--scenario listing|macro|page|report|partials] [--keep DIR]
 
 The baseline is built with `maturin build --release` from the ref's files (`git archive`), loaded
 as the package `chameleon_rs_base` (its Python files are rewritten to import themselves under
 that name). Its native code still imports `chameleon_rs.tal`, `chameleon_rs._rewrite` and
 `chameleon_rs.exc` by name, which resolve to the current package: enough for the benchmark
-templates (fast-path expressions only), not a general way to run old builds.
+templates (fast-path expressions only), not a general way to run old builds. A baseline renders
+partials the slow way for the same reason, so `partials` compares only with Chameleon; use
+`bench_wheels.py` there.
 
 Prints both builds' per-item times for each round, Chameleon's time in the same process, and
 the median difference; exits with status 1 if the median regression exceeds the tolerance.
@@ -26,12 +28,12 @@ import statistics
 import subprocess
 import sys
 import tempfile
-import timeit
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bench'))
+from timing import per_unit
 
 N = 500
 LISTING = (ROOT / 'bench' / 'templates' / 'home' / 'listing_loop.pt').read_text()
@@ -70,9 +72,9 @@ def build_baseline(ref: str, into: Path) -> None:
         path.write_text(text)
 
 
-def per_item(fn, units: int = N) -> float:
-    number, _ = timeit.Timer(fn).autorange()
-    return min(timeit.repeat(fn, number=number, repeat=7)) / number / units * 1e9
+def best_ns(fn, units: int) -> float:
+    """Nanoseconds per unit: the fastest of seven repeats."""
+    return per_unit(fn, units)[0]
 
 
 def renders(scenario: str, chameleon, current, base) -> tuple[list, int]:
@@ -155,8 +157,8 @@ def main() -> int:
         (ref, old, new), units = renders(args.scenario, chameleon, chameleon_rs, base)
         assert new() == old() == ref(), 'outputs differ'
 
-        chameleon_ns = per_item(ref, units)
-        rows = [(per_item(old, units), per_item(new, units)) for _ in range(args.rounds)]
+        chameleon_ns = best_ns(ref, units)
+        rows = [(best_ns(old, units), best_ns(new, units)) for _ in range(args.rounds)]
 
     deltas = [b - a for a, b in rows]
     median = statistics.median(deltas)

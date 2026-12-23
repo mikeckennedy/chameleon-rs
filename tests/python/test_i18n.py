@@ -10,18 +10,12 @@ scope).
 
 from __future__ import annotations
 
-import re
 from typing import Any, Optional
 
 import chameleon
 import chameleon_rs
 import pytest
-
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-
-
-def canon(text: str) -> str:
-    return ADDRESS.sub('0x?', text).replace('chameleon_rs.', 'chameleon.')
+from outcomes import outcome_of
 
 
 def shown(
@@ -51,10 +45,7 @@ VARIABLES = {'x': 'X', 'o': Obj(), 'h': Html()}
 
 
 def outcome(engine: Any, source: str, options: dict[str, Any], **kw: Any) -> tuple[Any, ...]:
-    try:
-        return ('ok', canon(engine.PageTemplate(source, **options)(translate=shown, **VARIABLES, **kw)))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+    return outcome_of(lambda: engine.PageTemplate(source, **options)(translate=shown, **VARIABLES, **kw))
 
 
 CASES = [
@@ -216,6 +207,14 @@ def test_fallback_register_set_inside_a_closed_translation(result: Optional[str]
     kw: dict[str, Any] = {} if result is None else {'translate': lambda msgid, **_: result}
     assert chameleon.PageTemplate(source)(**kw) == '<div>abc<div>E</div>'
     assert chameleon_rs.PageTemplate(source)(**kw) == '<div>abc<p><div>E</div>'
+
+
+def test_a_default_inside_i18n_target_reads_the_render_default() -> None:
+    # `default` inside `i18n:target` is `target_language`; with none passed it is the render default
+    # (`None`), as in Chameleon.
+    for source in ('<div i18n:target="x">${default}</div>', '<div i18n:target="x">${python: default}</div>'):
+        assert chameleon_rs.PageTemplate(source)(x=1) == chameleon.PageTemplate(source)(x=1) == '<div></div>'
+        assert chameleon_rs.PageTemplate(source)(x=1, target_language='de') == '<div>de</div>'
 
 
 M_SLOT = '<p metal:define-macro="m"><s metal:define-slot="s"/></p>'
