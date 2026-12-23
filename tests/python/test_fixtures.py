@@ -28,10 +28,6 @@ ROOT = upstream.ROOT
 INPUTS = os.path.join(ROOT, 'inputs')
 OUTPUTS = os.path.join(ROOT, 'outputs')
 
-# Fixtures that need a feature chameleon_rs doesn't support, with the start of its error message.
-# Strict: a listed fixture must still raise `UnsupportedError`.
-LATER: dict[str, str] = {}
-
 
 def fixtures() -> list[tuple[str, Optional[str]]]:
     """`find_files`: each input with every target language its outputs name."""
@@ -92,17 +88,7 @@ def render(engine: str, filename: str, language: Optional[str]) -> Any:
 
 @pytest.mark.parametrize(('filename', 'language'), fixtures(), ids=lambda v: str(v))
 def test_fixture_renders_like_chameleon(filename: str, language: Optional[str]) -> None:
-    if filename in LATER:
-        with pytest.raises(chameleon_rs.exc.UnsupportedError) as unsupported:
-            render('chameleon_rs', filename, language)
-        assert str(unsupported.value).startswith(LATER[filename]), unsupported.value
-        pytest.skip(f'later phase: {LATER[filename]}')
     want = render('chameleon', filename, language)
     got = render('chameleon_rs', filename, language)
     assert type(got) is type(want)
     assert got == want
-
-
-def test_the_skip_list_names_real_fixtures() -> None:
-    names = {f for f, _ in fixtures()}
-    assert set(LATER) <= names

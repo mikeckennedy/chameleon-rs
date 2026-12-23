@@ -816,7 +816,6 @@ class Rewriter(ast.NodeTransformer):
             # A builtin a code block assigned: still `get(name, name)`, its fallback that
             # render-local value (the expression runs in the code blocks' namespace).
             self.uses_locals = True
-            get = ast.Attribute(value=self.econtext(), attr='get', ctx=ast.Load())
             return ast.Call(func=get, args=[ast.Constant(name), node], keywords=[])
         if name in BUILTINS:
             if name in FRAME_BUILTINS and self.scopes[0] and len(self.scopes) == 1:
@@ -1183,13 +1182,3 @@ def namespace(lookup_attr: Callable[[Any, str], Any], defaults: dict[str, Any]) 
         if key in defaults:
             ns[local] = defaults[key]
     return ns
-
-
-def build(
-    tree: ast.Expression,
-    default_is_marker: bool | str,
-    attrs: Optional[dict[str, str]],
-    lookup_attr: Callable[[Any, str], Any],
-) -> Callable[..., Any]:
-    """The function alone. Only old builds, which `bench/bench_ab.py` loads, call this."""
-    return compile_expression(tree, default_is_marker, attrs, lookup_attr)[0]

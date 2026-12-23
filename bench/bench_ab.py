@@ -98,53 +98,36 @@ def renders(scenario: str, chameleon, current, base) -> tuple[list, int]:
     if scenario == 'report':
         import chameleon.zpt.template
         import chameleon_partials
-        from bench_page import REPORT, TEMPLATES, make_report_model
+        from bench_page import TEMPLATES, make_report_model
 
         chameleon_partials.register_extensions(str(TEMPLATES), auto_reload=False, cache_init=False)
         model = make_report_model(1000)
         path = str(TEMPLATES / 'app' / 'report.pt')
         ours = []
         for engine in (base, current):
-            if partial_registry(engine):
-                registry: dict = {}
-                registry[REPORT] = engine.PageTemplate((TEMPLATES / REPORT).read_text(), partials=registry)
-                ours.append(bound(engine.PageTemplateFile(path, partials=registry), model))
-            else:
-                engine.configure(template_folder=str(TEMPLATES))
-                ours.append(bound(engine.PageTemplateFile(path), model))
+            engine.configure(template_folder=str(TEMPLATES))
+            ours.append(bound(engine.PageTemplateFile(path), model))
         ref = chameleon.zpt.template.PageTemplateFile(path)
         return [bound(ref, {**model, 'render_partial': chameleon_partials.render_partial}), *ours], 1
     if scenario == 'partials':
         import chameleon_partials
         from bench_render import make_videos
-        from bench_skeleton import PARTIAL_LISTING, PARTIALS, TEMPLATES
+        from bench_skeleton import PARTIAL_LISTING, TEMPLATES
 
         chameleon_partials.register_extensions(str(TEMPLATES), auto_reload=False, cache_init=False)
         videos = make_videos(N)
         ours = []
         for engine in (base, current):
-            if partial_registry(engine):
-                registry = {}
-                for name in PARTIALS:
-                    registry[name] = engine.PageTemplate((TEMPLATES / name).read_text(), partials=registry)
-                ours.append(bound(engine.PageTemplate(PARTIAL_LISTING, partials=registry), {'videos': videos}))
-            else:
-                engine.configure(template_folder=str(TEMPLATES))
-                ours.append(bound(engine.PageTemplate(PARTIAL_LISTING), {'videos': videos}))
+            engine.configure(template_folder=str(TEMPLATES))
+            ours.append(bound(engine.PageTemplate(PARTIAL_LISTING), {'videos': videos}))
         ref = chameleon.PageTemplate(PARTIAL_LISTING)
         return [bound(ref, {'videos': videos, 'render_partial': chameleon_partials.render_partial}), *ours], N
     raise SystemExit(f'unknown scenario {scenario!r}')
 
 
-def partial_registry(engine) -> bool:
-    """Whether a build takes its partials as `PageTemplate(partials={...})`, as builds without
-    `configure` do."""
-    return not hasattr(engine, 'configure')
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('ref', help='git ref of the baseline build, for example the previous phase commit')
+    parser.add_argument('ref', help='git ref of the baseline build, for example the last release tag')
     parser.add_argument('--rounds', type=int, default=8)
     parser.add_argument('--tolerance', type=float, default=5.0, help='allowed median regression, ns per item')
     parser.add_argument(

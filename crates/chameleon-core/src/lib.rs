@@ -42,7 +42,7 @@ pub use expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext
 pub use options::{Mode, Options};
 pub use output::{Mark, Output};
 pub use pychars::is_space as is_python_space;
-pub use source::{Source, Span, char_offset, location};
+pub use source::{Source, Span};
 pub use tok::{Tok, TokPos};
 pub use vm::{
     Active, AttrKind, Attrs, Call, Countdown, DEFAULT_FRAME_BUDGET, Done, Emitted, ErrorSite, Errors, Eval, Fill, I18n,

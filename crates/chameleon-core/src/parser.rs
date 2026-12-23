@@ -1080,7 +1080,6 @@ mod tests {
             let src = format!("<p a=\"x\"{}/>", " ".repeat(n));
             let start = std::time::Instant::now();
             let tag = first_tag(&src);
-            eprintln!("{n}: {:?}", start.elapsed());
             assert_eq!(tag.attrs.len(), 1);
             assert!(start.elapsed() < std::time::Duration::from_secs(2), "{n}: {:?}", start.elapsed());
         }

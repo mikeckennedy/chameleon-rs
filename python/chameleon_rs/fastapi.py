@@ -64,7 +64,7 @@ from typing import Any, NoReturn, Optional, Protocol, overload
 import fastapi
 
 from chameleon_rs import _settings
-from chameleon_rs.starlette import StarletteIntegration, _FirstRequestCheck, _walk  # noqa: F401 - _FirstRequestCheck, _walk: names kept
+from chameleon_rs.starlette import StarletteIntegration
 from chameleon_rs.web import ErrorPage, NotFound, TemplateError
 
 __all__ = [

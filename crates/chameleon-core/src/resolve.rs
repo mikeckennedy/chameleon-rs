@@ -17,7 +17,7 @@
 use crate::error::{CompileError, ErrorKind};
 use crate::escape::Escape;
 use crate::expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId, FreeVars};
-use crate::interpolate::{Implicit, Part, interpolate_full};
+use crate::interpolate::{Implicit, Part, interpolate};
 use crate::nodes::{Attr, AttrValue, AttrsId, Interp, Node, Translation, Tree, Value, ValueId};
 use crate::options::Options;
 use crate::tok::Tok;
@@ -206,7 +206,7 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
             return Ok(());
         }
         let cx = self.cx(emitted);
-        let resolved = match interpolate_full(&i.source, cx, self.compiler, self.surrogate_base) {
+        let resolved = match interpolate(&i.source, cx, self.compiler, self.surrogate_base) {
             Ok((parts, implicit)) => Resolved::Parts(parts, implicit),
             Err(CompileError::Template { kind: ErrorKind::Expression, message, token }) if !self.strict => {
                 let (text, pos) = token.resolve("");

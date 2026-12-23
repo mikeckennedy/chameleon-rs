@@ -28,11 +28,6 @@ impl Span {
     }
 
     #[must_use]
-    pub fn empty_at(at: usize) -> Self {
-        Self::new(at, at)
-    }
-
-    #[must_use]
     pub fn range(self) -> Range<usize> {
         self.start as usize..self.end as usize
     }
@@ -163,18 +158,6 @@ fn count_chars(b: &[u8]) -> usize {
     b.iter().filter(|&&c| (c & 0xC0) != 0x80).count()
 }
 
-/// Number of code points before byte offset `byte`. For one-off use; [`Source`] amortizes.
-#[must_use]
-pub fn char_offset(src: &str, byte: usize) -> usize {
-    Source::new(src).char_offset(byte)
-}
-
-/// `(line, column)` of a byte offset, like `Token.location`. For one-off use.
-#[must_use]
-pub fn location(src: &str, byte: usize) -> (usize, usize) {
-    Source::new(src).location(byte)
-}
-
 fn floor_char_boundary(src: &str, mut byte: usize) -> usize {
     byte = byte.min(src.len());
     while !src.is_char_boundary(byte) {
@@ -191,12 +174,13 @@ mod tests {
     #[test]
     fn location_counts_code_points() {
         let src = "é\nab€c";
-        assert_eq!(location(src, 0), (1, 0));
-        assert_eq!(location(src, 2), (1, 1));
-        assert_eq!(location(src, 3), (2, 0));
+        let source = Source::new(src);
+        assert_eq!(source.location(0), (1, 0));
+        assert_eq!(source.location(2), (1, 1));
+        assert_eq!(source.location(3), (2, 0));
         // "ab€" is 5 bytes, 3 code points.
-        assert_eq!(location(src, 3 + 5), (2, 3));
-        assert_eq!(char_offset(src, 3 + 5), 5);
+        assert_eq!(source.location(3 + 5), (2, 3));
+        assert_eq!(source.char_offset(3 + 5), 5);
     }
 
     #[test]

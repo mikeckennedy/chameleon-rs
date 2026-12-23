@@ -298,15 +298,6 @@ _settings.listeners[__name__] = _sync
 _sync()  # for a configuration made before this module was imported
 
 
-def _current_settings() -> Optional[_settings.Settings]:
-    """The configuration for this request: its app's, else the process-wide one."""
-    return _flask.settings()
-
-
-def _page(template_file: str) -> Any:
-    return _flask.page(template_file)
-
-
 def render(template_file: str, **template_data: Any) -> str:
     """Renders a template (path relative to the template folder) to a ``str``.
 
