@@ -1,7 +1,9 @@
 ---
 name: chameleon-rs
-description: >
-  Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations. Use when writing Python code that uses the chameleon_rs package.
+description: >-
+  Chameleon templates, modernized: a Rust engine that runs Chameleon templates
+  unchanged, several times faster, with async rendering and built-in framework
+  integrations. Use when writing Python code that uses the chameleon_rs package.
 license: LicenseRef-Chameleon
 compatibility: Requires Python >=3.12.
 ---
@@ -52,20 +54,6 @@ Compile and render templates from strings, files and folders.
 - `PageTextTemplateFile`: File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default)
 - `PageTemplateLoader`: Loads and caches page templates from one or more directories by filename (``loader['page.pt']``)
 
-### PageTemplate Methods
-
-Methods for the PageTemplate class
-
-- `PageTemplate.__getitem__`
-- `PageTemplate.engine`
-- `PageTemplate.expression_parser`
-- `PageTemplate.builtins`
-- `PageTemplate.parse`
-- `PageTemplate.include`
-- `PageTemplate.render`
-- `PageTemplate.render_async`
-- `PageTemplate.digest`
-
 ### Configuration
 
 Process-wide settings for templates loaded by name, partials and Markdown.
@@ -77,7 +65,7 @@ Process-wide settings for templates loaded by name, partials and Markdown.
 
 Opt-in concurrency for render_async. See also PageTemplate.render_async.
 
-- `concurrent`: Marks an async helper so that an asynchronous render awaits its calls concurrently
+- `concurrent`: Marks an async helper so that an asynchronous render awaits its calls concurrently (see the module docs)
 
 ### Partials
 

@@ -6,8 +6,7 @@ chameleon-rs has three layers of configuration:
 2.  **Template options**: keyword arguments to the template classes and [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader), exactly as in Chameleon.
 3.  **Environment variables**: Chameleon's `CHAMELEON_*` variables.
 
-
-# [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure)
+## `chameleon_rs.configure()`
 
 ``` python
 import chameleon_rs
@@ -31,8 +30,8 @@ chameleon_rs.configure(
 | `auto_reload` | `False` | Recompile a template when its file changes. For partials, each file is checked at most once per render. Use it in development only. |
 | `restricted_namespace` | `True` | `False` allows attributes with other namespaces or prefixes, such as Alpine.js's `@click` or Vue's `v-on:click`. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | `True` makes an unclosed element carrying template attributes a `ParseError` that points at it. Recommended. See [Catching unclosed tags](strict-tags.md). |
-| `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, [render](../reference/flask.render.md#chameleon_rs.flask.render), [response](../reference/flask.response.md#chameleon_rs.flask.response), [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage)'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.md#template-names-from-requests). |
-| [builtins](../reference/PageTemplate.builtins.md#chameleon_rs.PageTemplate.builtins) | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
+| `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, `render`, `response`, [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage)'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.md#template-names-from-requests). |
+| [builtins](../reference/chameleon_rs.PageTemplate.builtins.md) | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
 | `partial_search` | `'caller'` | Where [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) looks: `'caller'` searches the template folder, then the calling template's search path and folders. `'registered'` searches the template folder only, as chameleon_partials does. See [Partials](partials.md#how-a-path-is-found). |
 | `markdown` | none | The `markdown:` expression: `True` for the defaults, or a dict of profiles (prefix → options). `False` removes it. See [Markdown](markdown.md). |
 | `markdown_cache` | `1024` | How many Markdown conversions to keep. `0` turns the cache off. |
@@ -42,10 +41,9 @@ How it behaves:
 - **An option you leave out keeps its current value.** So `configure(partial_search='registered')` changes only the search mode.
 - **Every call applies.** There's no `cache_init` as in chameleon_partials, chameleon-flask and fastapi-chameleon, so a second call with a different folder takes effect.
 - **It's safe with threads.** Each configuration is an immutable object that's swapped in whole, so a render running at the same time never sees half of one. Still, call it at startup, not per request.
-- **[builtins](../reference/PageTemplate.builtins.md#chameleon_rs.PageTemplate.builtins) replaces the earlier names whole.** `configure(builtins={})` removes them.
+- **[builtins](../reference/chameleon_rs.PageTemplate.builtins.md) replaces the earlier names whole.** `configure(builtins={})` removes them.
 - **`partial_search` and the Markdown settings don't need a folder.** Every other option needs one, on the first call.
-- It returns the new settings, and raises [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) for a missing folder, or `ValueError` for an unknown `partial_search`, an invalid Markdown setting or an invalid [builtins](../reference/PageTemplate.builtins.md#chameleon_rs.PageTemplate.builtins) name (`TypeError` for a setting of the wrong type). A call that raises changes nothing.
-
+- It returns the new settings, and raises [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) for a missing folder, or `ValueError` for an unknown `partial_search`, an invalid Markdown setting or an invalid [builtins](../reference/chameleon_rs.PageTemplate.builtins.md) name (`TypeError` for a setting of the wrong type). A call that raises changes nothing.
 
 ``` python
 import chameleon_rs
@@ -58,23 +56,18 @@ settings = chameleon_rs.configure(partial_search='registered')
 print(settings.auto_reload)
 ```
 
-
     True True
     True
-
 
 For tests, [chameleon_rs.partials.clear()](../reference/partials.clear.md#chameleon_rs.partials.clear), [chameleon_rs.flask.clear()](../reference/flask.clear.md#chameleon_rs.flask.clear), [chameleon_rs.fastapi.clear()](../reference/fastapi.clear.md#chameleon_rs.fastapi.clear), [chameleon_rs.starlette.clear()](../reference/starlette.clear.md#chameleon_rs.starlette.clear), [chameleon_rs.robyn.clear()](../reference/robyn.clear.md#chameleon_rs.robyn.clear) and [chameleon_rs.litestar.clear()](../reference/litestar.clear.md#chameleon_rs.litestar.clear) forget the configuration again. Starlette's [Templates()](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) and Litestar's [ChameleonEngine()](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) without a directory use this configuration too.
 
 `chameleon_rs.flask.configure(..., app=app)` sets a configuration for one Flask or Quart app only. See [Flask and Quart](flask.md#one-configuration-per-app).
 
+### Names in every template
 
-## Names in every template
-
-Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view's model, give them to [configure()](../reference/configure.md#chameleon_rs.configure) once at startup with [builtins](../reference/PageTemplate.builtins.md#chameleon_rs.PageTemplate.builtins). This is what Jinja's `env.globals` does.
-
+Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view's model, give them to [configure()](../reference/configure.md#chameleon_rs.configure) once at startup with [builtins](../reference/chameleon_rs.PageTemplate.builtins.md). This is what Jinja's `env.globals` does.
 
     97
-
 
 A template in the folder uses it like any other name:
 
@@ -82,7 +75,6 @@ A template in the folder uses it like any other name:
 <link rel="stylesheet"
       href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
 ```
-
 
 ``` python
 import hashlib
@@ -100,20 +92,17 @@ chameleon_rs.configure(template_folder=template_folder, builtins={'cache_id': bu
 print(chameleon_rs.render_partial('page.pt').html_text)
 ```
 
-
     <link rel="stylesheet" href="/static/css/site.css?cache_id=4d5b6e"/>
 
-
-- They reach every template loaded by name from the configured folder: the framework integrations' pages (`@template`, [render](../reference/flask.render.md#chameleon_rs.flask.render), [response](../reference/flask.response.md#chameleon_rs.flask.response)), and the partials those pages call with [render_partial](../reference/render_partial.md#chameleon_rs.render_partial).
+- They reach every template loaded by name from the configured folder: the framework integrations' pages (`@template`, `render`, `response`), and the partials those pages call with [render_partial](../reference/render_partial.md#chameleon_rs.render_partial).
 - A model key of the same name wins over a builtin, as for any template builtin.
-- Names must be Python identifiers. [template](../reference/flask.template.md#chameleon_rs.flask.template), `macros` and `nothing` are refused, since templates rely on their own, and so are `econtext`, `rcontext` and names starting with `__`. [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) may be replaced.
+- Names must be Python identifiers. `template`, `macros` and `nothing` are refused, since templates rely on their own, and so are `econtext`, `rcontext` and names starting with `__`. [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) may be replaced.
 - The dict is copied: change it later and nothing happens. Call `configure(builtins=...)` again instead. Templates compile again with the new names.
 - With `chameleon_rs.flask.configure(app=app, builtins=...)`, the names are that app's only.
 
 For templates you load yourself, the template option `extra_builtins` does the same: `PageTemplateLoader(folder, extra_builtins={'cache_id': build_cache_id})`.
 
-
-# Template options
+## Template options
 
 The template classes take Chameleon's options as keyword arguments, or as class attributes on a subclass. [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) passes any extra keyword arguments on to each template it loads.
 
@@ -157,8 +146,7 @@ templates = PageTemplateLoader(Path(__file__).parent / 'templates', '.pt')
 >
 > Chameleon compiles a template to a Python module, and `template.source` is that module's code. chameleon-rs compiles to a native program instead, so with `keep_source=True`, `source` holds a readable dump of the program. Nothing in Chameleon's own tests depends on it being Python.
 
-
-# Environment variables
+## Environment variables
 
 These are read once, when chameleon-rs is imported, as Chameleon reads them. The values `y`, `yes`, `t`, `true`, `on` and `1` (any case) count as true.
 

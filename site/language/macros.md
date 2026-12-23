@@ -10,12 +10,11 @@ Macros provide a way to define a chunk of presentation in one template, and shar
 
 A single Page Template can accommodate multiple macros.
 
-> **Tip: Tip**
+> **Tip**
 >
 > For a reusable fragment that takes arguments, such as a card or a table row, chameleon-rs's built-in [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) is often simpler than a macro: see [Partials](../user-guide/partials.md). Macros remain the tool for layouts with slots.
 
-
-# Namespace
+## Namespace
 
 The METAL namespace URI and recommended alias are currently defined as:
 
@@ -35,8 +34,7 @@ Note that elements that appear in a template with the METAL namespace are omitte
 
 In the example above the element is named `block` but any name can be used to the same effect as long as it is qualified with the METAL namespace.
 
-
-# Statements
+## Statements
 
 METAL defines a number of statements:
 
@@ -48,13 +46,11 @@ METAL defines a number of statements:
 
 Although METAL does not define the syntax of expression non-terminals, leaving that up to the implementation, a canonical expression syntax for use in METAL arguments is described in the [TALES specification](expressions.md).
 
-
-# `define-macro`
+## `define-macro`
 
 Defines a macro.
 
-
-## Syntax
+### Syntax
 
 `metal:define-macro` syntax:
 
@@ -62,13 +58,11 @@ Defines a macro.
 argument ::= Name
 ```
 
-
-## Description
+### Description
 
 The `metal:define-macro` statement defines a macro. The macro is named by the statement expression, and is defined as the element and its sub-tree.
 
-
-## Examples
+### Examples
 
 Simple macro definition:
 
@@ -78,13 +72,11 @@ Simple macro definition:
 </p>
 ```
 
-
-# `define-slot`
+## `define-slot`
 
 Defines a macro customization point.
 
-
-## Syntax
+### Syntax
 
 `metal:define-slot` syntax:
 
@@ -92,8 +84,7 @@ Defines a macro customization point.
 argument ::= Name
 ```
 
-
-## Description
+### Description
 
 The `metal:define-slot` statement defines a macro customization point or *slot*. When a macro is used, its slots can be replaced, in order to customize the macro. Slot definitions provide default content for the slot. You will get the default slot contents if you decide not to customize the macro when using it.
 
@@ -101,8 +92,7 @@ The `metal:define-slot` statement must be used inside a `metal:define-macro` sta
 
 Slot names must be unique within a macro.
 
-
-## Examples
+### Examples
 
 Simple macro with slot:
 
@@ -114,13 +104,11 @@ Simple macro with slot:
 
 This example defines a macro with one slot named `name`. When you use this macro you can customize the `b` element by filling the `name` slot.
 
-
-# `fill-slot`
+## `fill-slot`
 
 Customize a macro.
 
-
-## Syntax
+### Syntax
 
 `metal:fill-slot` syntax:
 
@@ -128,8 +116,7 @@ Customize a macro.
 argument ::= Name
 ```
 
-
-## Description
+### Description
 
 The `metal:fill-slot` statement customizes a macro by replacing a *slot* in the macro with the statement element (and its content).
 
@@ -139,8 +126,7 @@ Slot names must be unique within a macro.
 
 If the named slot does not exist within the macro, the slot contents will be silently dropped.
 
-
-## Examples
+### Examples
 
 Given this macro:
 
@@ -158,13 +144,11 @@ You can fill the `name` slot like so:
 </p>
 ```
 
-
-# `use-macro`
+## `use-macro`
 
 Use a macro.
 
-
-## Syntax
+### Syntax
 
 `metal:use-macro` syntax:
 
@@ -172,22 +156,19 @@ Use a macro.
 argument ::= expression
 ```
 
-
-## Description
+### Description
 
 The `metal:use-macro` statement replaces the statement element with a macro. The statement expression describes a macro definition. While the macro runs, the `macroname` variable is bound to the name it was called with: the `use-macro` expression as written, after its last `/` (for `container['master.html'].macros.hello` that is the whole expression text).
 
-> **Note: Note**
+> **Note**
 >
 > In Chameleon the expression may point to a template instance; in this case it will be rendered in its entirety.
 
-
-# `extend-macro`
+## `extend-macro`
 
 Extends a macro.
 
-
-## Syntax
+### Syntax
 
 `metal:extend-macro` syntax:
 
@@ -195,19 +176,18 @@ Extends a macro.
 argument ::= expression
 ```
 
-
-## Description
+### Description
 
 To extend an existing macro, choose a name for the macro and add a define-macro attribute to a document element with the name as the argument. Add an extend-macro attribute to the document element with an expression referencing the base macro as the argument. The extend-macro must be used in conjunction with define-macro, and must not be used with use-macro. The element's subtree is the macro body.
 
-
-## Examples
+### Examples
 
 ``` html
-
+<div metal:define-macro="page-header"
+     metal:extend-macro="standard_macros['page-header']">
   <div metal:fill-slot="breadcrumbs">
     You are here:
     <div metal:define-slot="breadcrumbs"/>
   </div>
-
+</div>
 ```

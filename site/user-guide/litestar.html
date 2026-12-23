@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/litestar.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="chameleon_rs.litestar renders templates from Litestar route handlers, two ways:">
 
-<title>Litestar – chameleon-rs | chameleon-rs</title>
+<title>Litestar | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/litestar.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/litestar.html">
+<link rel="alternate" type="text/markdown" href="litestar.md">
 
 
-  <meta name="description" content="A test compares it with Litestar’s Jinja engine request by request (status, headers, cookies, background tasks, the callables, CSRF, errors), and its...">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Litestar – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="A test compares it with Litestar’s Jinja engine request by request (status, headers, cookies, background tasks, the callables, CSRF, errors), and its...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/litestar.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Litestar – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="A test compares it with Litestar’s Jinja engine request by request (status, headers, cookies, background tasks, the callables, CSRF, errors), and its...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Litestar | chameleon-rs">
+<meta property="og:description" content="chameleon_rs.litestar renders templates from Litestar route handlers, two ways:">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Litestar | chameleon-rs">
+<meta name="twitter:description" content="chameleon_rs.litestar renders templates from Litestar route handlers, two ways:">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -409,12 +419,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>chameleon_rs.litestar</code> renders templates from Litestar route handlers, two ways:</p>
 <ul>
 <li><a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a>, Litestar’s own template engine interface (<code>TemplateEngineProtocol</code>), for <code>TemplateConfig(engine=...)</code> and <code>Template(...)</code> responses.</li>
-<li>The decorator API of the <a href="../user-guide/flask.html">Flask</a>, <a href="../user-guide/fastapi.html">FastAPI</a>, <a href="../user-guide/starlette.html">Starlette</a> and <a href="../user-guide/robyn.html">Robyn</a> modules: a handler returns its model and <code>@template</code> renders it, with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> for an <code>async def</code> handler.</li>
+<li>The decorator API of the <a href="../user-guide/flask.html">Flask</a>, <a href="../user-guide/fastapi.html">FastAPI</a>, <a href="../user-guide/starlette.html">Starlette</a> and <a href="../user-guide/robyn.html">Robyn</a> modules: a handler returns its model and <code>@template</code> renders it, with <code>render_async</code> for an <code>async def</code> handler.</li>
 </ul>
 <p><code>import chameleon_rs</code> doesn’t import Litestar. Only <code>import chameleon_rs.litestar</code> does, and it uses the Litestar your app already has (2.x; tested with 2.25).</p>
 <section id="chameleonengine-litestars-templating" class="level1">
 <h1>ChameleonEngine: Litestar’s templating</h1>
-<div id="8ed9bab0" class="cell" data-execution_count="2">
+<div id="4825b3a0" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar <span class="im">import</span> Litestar, Request, get</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.template <span class="im">import</span> TemplateConfig</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.testing <span class="im">import</span> TestClient</span>
@@ -442,7 +452,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(response.headers[<span class="st">'content-type'</span>])</span>
 <span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(response.text)</span></code></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-06 08:16:54,739 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"</code></pre>
+<pre><code>INFO - 2026-12-22 18:37:15,069 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>text/html; charset=utf-8
@@ -457,15 +467,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><code>directory</code> is a folder or a list of folders, searched in order. <code>engine_instance</code> (or <code>ChameleonEngine.from_loader(loader)</code>) uses a <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">chameleon_rs.PageTemplateLoader</a> of your own. With neither, the engine uses the process-wide configuration, looked up at each render: <code>TemplateConfig(engine=ChameleonEngine())</code> after <code>chameleon_rs.configure(template_folder=...)</code>. To set the loader options, pass an instance: <code>TemplateConfig(engine=ChameleonEngine('templates', auto_reload=dev_mode))</code>.</li>
 <li>A template gets Litestar’s context: what you pass in <code>context</code>, plus <code>request</code> and <code>csrf_input</code> (a hidden form field; write <code>${structure: csrf_input}</code>).</li>
 <li>It also gets the template callables: <code>url_for(route_name, **path_params)</code>, <code>csrf_token()</code>, <code>url_for_static_asset(name, file_path)</code>, and any you register with <code>engine.register_template_callable(key, fn)</code> (in <code>TemplateConfig(engine_callback=...)</code>, as for Jinja). A callable receives the template’s context first, so it is written <code>fn(context, ...)</code> and called <code>${fn(...)}</code>. A context key of the same name wins, as over Jinja’s globals.</li>
-<li><code>Template(template_str='&lt;p&gt;${x}&lt;/p&gt;', context=...)</code> works too (<a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine.render_string" class="gdls-link gdls-code">render_string</a>); compiled strings are cached. They compile with the loader’s template options (<code>translate</code>, <code>restricted_namespace</code>, …), as <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.get_template" class="gdls-link gdls-code">get_template</a>’s templates do.</li>
+<li><code>Template(template_str='&lt;p&gt;${x}&lt;/p&gt;', context=...)</code> works too (<a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine.render_string" class="gdls-link gdls-code">render_string</a>); compiled strings are cached. They compile with the loader’s template options (<code>translate</code>, <code>restricted_namespace</code>, …), as <code>get_template</code>’s templates do.</li>
 <li>A missing template raises Litestar’s <code>TemplateNotFoundException</code> (a 500), as for Jinja; the loader’s own lookup decides (its <code>default_extension</code> applies). So does a name that could reach outside the folder (absolute, a <code>..</code> segment, a backslash, a drive letter or a <code>package:</code> spec) or that has surrounding whitespace (Chameleon’s loader would strip it; Jinja looks for that exact file), as Litestar’s Jinja engine refuses it.</li>
-<li><code>engine.get_template(name)</code> returns a <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">ChameleonTemplate</a>; its <code>render(**context)</code> is what Litestar calls, and <code>await render_async(**context)</code> is there for code rendering a template itself.</li>
+<li><code>engine.get_template(name)</code> returns a <code>ChameleonTemplate</code>; its <code>render(**context)</code> is what Litestar calls, and <code>await render_async(**context)</code> is there for code rendering a template itself.</li>
 </ul>
 <p>A test compares it with Litestar’s Jinja engine request by request (status, headers, cookies, background tasks, the callables, CSRF, errors), and its HTML with litestar-chameleon’s on stock Chameleon.</p>
 <section id="pt-and-the-media-type" class="level2">
 <h2 class="anchored" data-anchor-id="pt-and-the-media-type"><code>.pt</code> and the media type</h2>
 <p>Litestar picks a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response’s media type from the template name’s suffix, and Python’s <code>mimetypes</code> doesn’t know <code>.pt</code>: with <code>litestar.response.Template</code>, a <code>.pt</code> page is served as <code>text/plain</code>, and the browser shows its source. <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">chameleon_rs.litestar.Template</a> is a subclass that serves a name Litestar can’t guess as <code>text/html</code>:</p>
-<div id="0e03b034" class="cell" data-execution_count="3">
+<div id="d19b30f8" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.response <span class="im">import</span> Template <span class="im">as</span> LitestarTemplate</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -482,8 +492,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'ours: '</span>, client.get(<span class="st">'/'</span>).headers[<span class="st">'content-type'</span>])</span>
 <span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'stock:'</span>, client.get(<span class="st">'/stock'</span>).headers[<span class="st">'content-type'</span>])</span></code></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-06 08:16:54,750 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
-INFO - 2026-12-06 08:16:54,751 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"</code></pre>
+<pre><code>INFO - 2026-12-22 18:37:15,083 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
+INFO - 2026-12-22 18:37:15,084 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>ours:  text/html; charset=utf-8
@@ -495,12 +505,12 @@ stock: text/plain; charset=utf-8</code></pre>
 </section>
 <section id="synchronous-rendering" class="level2">
 <h2 class="anchored" data-anchor-id="synchronous-rendering">Synchronous rendering</h2>
-<p>Litestar’s template protocol is synchronous: its <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response calls the engine’s <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> while it builds the response, on the event loop. <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> can’t change that, so a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response never awaits anything and a slow page blocks the loop while it renders. For an <code>async def</code> handler that should render without blocking, use the decorator API below, which renders with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a>.</p>
+<p>Litestar’s template protocol is synchronous: its <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response calls the engine’s <code>render()</code> while it builds the response, on the event loop. <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> can’t change that, so a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response never awaits anything and a slow page blocks the loop while it renders. For an <code>async def</code> handler that should render without blocking, use the decorator API below, which renders with <code>render_async</code>.</p>
 </section>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="b12df31b" class="cell" data-execution_count="4">
+<div id="d05152be" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.litestar <span class="im">as</span> chameleon</span>
@@ -535,8 +545,8 @@ stock: text/plain; charset=utf-8</code></pre>
 <span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/latest'</span>).text)</span>
 <span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/v/missing'</span>).status_code)</span></code></pre></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-06 08:16:54,774 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
-INFO - 2026-12-06 08:16:54,775 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"</code></pre>
+<pre><code>INFO - 2026-12-22 18:37:15,109 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
+INFO - 2026-12-22 18:37:15,110 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"</code></pre>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>&lt;h1&gt;Latest&lt;/h1&gt;
@@ -551,9 +561,9 @@ INFO - 2026-12-06 08:16:54,775 - httpx - _client - HTTP Request: GET http://test
 <li><code>configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None, check_order=True)</code>, the same call as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a>; <code>global_init(folder, auto_reload, cache_init)</code> configures the handlers only.</li>
 <li><code>@template</code>, <code>@template()</code>, <code>@template('page.pt', content_type=..., status_code=...)</code> (<code>mimetype=</code> works too). Bare, it renders <code>{module}/{function}.html</code>, or <code>.pt</code>. The handler returns a dict, a mapping, a dataclass or a Pydantic model; a <code>litestar.Response</code> (a <code>Redirect</code>, a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a>, …) passes through (an <code>ASGIResponse</code> or another ASGI app does not: it is an invalid return). Without <code>status_code</code>, the page has the route’s status code, as any Litestar response without one: 200, 201 for <code>@post</code>, or <code>@get(..., status_code=...)</code>. So a <code>@post</code> handler that re-renders a form with errors answers 201 unless you say otherwise: give it <code>@template('form.pt', status_code=200)</code> (or 400). A <code>@delete</code> route defaults to 204, which has no body, and Litestar refuses to start with a handler that returns one: use <code>@delete(..., status_code=200)</code>.</li>
 <li>The template gets what a Litestar template gets: <code>request</code>, <code>csrf_input</code>, <code>url_for</code>, <code>csrf_token</code> and <code>url_for_static_asset</code> (the callables of the app’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> if it has one). Error pages get them too. Two small differences from Litestar’s own <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response: the model’s keys override <code>request</code> and <code>csrf_input</code> (a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response sets those over its context), and the callables are bound to <code>{request, csrf_input}</code>, not to the whole model.</li>
-<li>Functions and <code>Controller</code> methods, sync or async. An <code>async def</code> handler renders with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> on the event loop: awaitable values are awaited where the template uses them. A sync handler renders with <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> where Litestar runs it: in a worker thread with <code>@get(..., sync_to_thread=True)</code>, else on the event loop. <code>concurrent=True</code> renders <code>render_partial(...)</code> calls with awaitable arguments concurrently; <code>offload=True</code> (experimental) renders in a worker thread.</li>
+<li>Functions and <code>Controller</code> methods, sync or async. An <code>async def</code> handler renders with <code>render_async</code> on the event loop: awaitable values are awaited where the template uses them. A sync handler renders with <code>render()</code> where Litestar runs it: in a worker thread with <code>@get(..., sync_to_thread=True)</code>, else on the event loop. <code>concurrent=True</code> renders <code>render_partial(...)</code> calls with awaitable arguments concurrently; <code>offload=True</code> (experimental) renders in a worker thread.</li>
 <li><code>not_found(template_file='errors/404.pt', **data)</code>, <code>error(template_file, status_code=500, **data)</code> and <code>generic_error(template_file, status_code, template_data)</code> end a decorated handler with an error page.</li>
-<li><a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a>, <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response()</a>, <a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="gdls-link gdls-code">response_async()</a> (a <code>litestar.Response</code>), <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">clear()</a>, <code>check_views(app)</code>.</li>
+<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code> (a <code>litestar.Response</code>), <code>clear()</code>, <code>check_views(app)</code>.</li>
 </ul>
 <section id="the-handlers-signature" class="level2">
 <h2 class="anchored" data-anchor-id="the-handlers-signature">The handler’s signature</h2>
@@ -574,7 +584,7 @@ INFO - 2026-12-06 08:16:54,775 - httpx - _client - HTTP Request: GET http://test
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response()</a>, <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found()</a> / <a href="../reference/flask.error.html#chameleon_rs.flask.error" class="gdls-link gdls-code">error()</a> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> refuses names that reach outside its folder, as Litestar’s Jinja engine does.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code>, <code>not_found()</code> / <code>error()</code> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> refuses names that reach outside its folder, as Litestar’s Jinja engine does.</p>
 </div>
 </div>
 </section>
@@ -1021,28 +1031,36 @@ INFO - 2026-12-06 08:16:54,775 - httpx - _client - HTTP Request: GET http://test
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

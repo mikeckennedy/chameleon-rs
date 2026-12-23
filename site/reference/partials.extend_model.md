@@ -1,14 +1,11 @@
-## partials.extend_model()
+# partials.extend_model()
 
-
-Adds [render_partial](render_partial.md#chameleon_rs.render_partial) to a view model (chameleon_partials' helper; not needed with the
-
+Adds [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) to a view model (chameleon_partials' helper; not needed with the built-in, which every template has). Returns the model (a new dict for `None`).
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L139-L148)
 
 ``` python
 partials.extend_model(model)
 ```
-
-
-built-in, which every template has). Returns the model (a new dict for `None`).

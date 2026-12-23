@@ -2,8 +2,7 @@
 
 chameleon-rs compiles a template to a native program and runs it in Rust. The template's own work (the loops, conditions, escaping, macro and slot calls, partials and output assembly) happens without Python bytecode. Python only runs where the template calls into your code: an attribute lookup, a method call, a helper.
 
-
-# Synthetic benchmarks
+## Synthetic benchmarks
 
 Times per render, or per item for listings. Both engines ran in the same process, interleaved, on a release build of chameleon-rs without profile-guided optimization.
 
@@ -21,8 +20,7 @@ Profile-guided builds (`make build-pgo`) are about 10% faster again. The publish
 
 The pages that gain least spend their time in the application's Python: the report page's rows call property getters and formatting helpers, which cost the same on both engines.
 
-
-# Compile time and the first request
+## Compile time and the first request
 
 |  | chameleon-rs | Chameleon | Speedup |
 |----|----|----|----|
@@ -32,8 +30,7 @@ The pages that gain least spend their time in the application's Python: the repo
 
 This matters after every deploy, every worker restart and every `auto_reload` change.
 
-
-# Real applications
+## Real applications
 
 On real pages, the template engine is only part of the work. In a production Quart site, measured page by page with both engines on the same data:
 
@@ -43,16 +40,14 @@ On real pages, the template engine is only part of the work. In a production Qua
 
 The HTML was identical on every page. In chameleon-rs's renders there, the engine's own code was only 3-6% of the time. The rest was CPython work the templates trigger: attribute lookups, small helpers and properties, and conversions.
 
-
-# Getting the most out of it
+## Getting the most out of it
 
 - **Keep templates loaded.** Reuse [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) instances and template objects. Building a template per request recompiles it every time.
 - **Leave `auto_reload` off in production.** It checks the file's modification time on every render.
 - **Write partials as a whole expression:** `${render_partial('card.pt', item=item)}`. Then the partial renders natively, without a Python call.
 - **Prepare data in the view.** Expensive properties and helpers called inside a loop cost the same on either engine.
 
-
-# Reproduce the numbers
+## Reproduce the numbers
 
 The benchmarks are in the repository's `bench/` folder. Build a release first:
 

@@ -13,7 +13,7 @@ The layout, `shared/_layout.pt` (the underscore marks it as not a page of its ow
   <tal:head metal:define-slot="head"></tal:head>
 </head>
 <body>
-  <nav>[Home](/) <span tal:condition="user">Hi, ${user}</span></nav>
+  <nav><a href="/">Home</a> <span tal:condition="user">Hi, ${user}</span></nav>
   <main metal:define-slot="content"></main>
   <tal:scripts metal:define-slot="scripts"></tal:scripts>
 </body>
@@ -32,14 +32,12 @@ A page, `home/index.pt`, loads the layout relative to itself with `load:` and fi
 </html>
 ```
 
-
 ``` python
 from chameleon_rs import PageTemplateLoader
 
 templates = PageTemplateLoader([template_folder])
 print(templates['home/index.pt'](user='Ada'))
 ```
-
 
     <!DOCTYPE html>
     <html lang="en">
@@ -49,14 +47,13 @@ print(templates['home/index.pt'](user='Ada'))
       
     </head>
     <body>
-      <nav>[Home](/) <span>Hi, Ada</span></nav>
+      <nav><a href="/">Home</a> <span>Hi, Ada</span></nav>
       <main>
         <h1>Welcome</h1>
       </main>
       <script src="/static/home.js"></script>
     </body>
     </html>
-
 
 A few things to note:
 

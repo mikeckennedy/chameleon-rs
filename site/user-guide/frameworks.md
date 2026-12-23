@@ -13,8 +13,7 @@ chameleon-rs works with the Python web frameworks you're likely to use, with not
 
 Already using one of the libraries in the third column? [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install) makes its import give the built-in, so the app runs unchanged. See [Switching from Chameleon](switching-from-chameleon.md).
 
-
-# The same page in each framework
+## The same page in each framework
 
 Each example renders `templates/home/index.pt`:
 
@@ -23,15 +22,7 @@ Each example renders `templates/home/index.pt`:
 <ul><li tal:repeat="v videos">${v}</li></ul>
 ```
 
-
-- <a href="" id="tabset-1-1-tab" class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabset-1-1" role="tab" aria-controls="tabset-1-1" aria-selected="true">Flask</a>
-- <a href="" id="tabset-1-2-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-2" role="tab" aria-controls="tabset-1-2" aria-selected="false">Quart</a>
-- <a href="" id="tabset-1-3-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-3" role="tab" aria-controls="tabset-1-3" aria-selected="false">FastAPI</a>
-- <a href="" id="tabset-1-4-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-4" role="tab" aria-controls="tabset-1-4" aria-selected="false">Starlette</a>
-- <a href="" id="tabset-1-5-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-5" role="tab" aria-controls="tabset-1-5" aria-selected="false">Robyn</a>
-- <a href="" id="tabset-1-6-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-6" role="tab" aria-controls="tabset-1-6" aria-selected="false">Litestar</a>
-- <a href="" id="tabset-1-7-tab" class="nav-link" data-bs-toggle="tab" data-bs-target="#tabset-1-7" role="tab" aria-controls="tabset-1-7" aria-selected="false">Pyramid</a>
-
+**Flask**
 
 ``` python
 import flask
@@ -48,6 +39,7 @@ def index():
     return {'title': 'Latest videos', 'videos': ['intro', 'partials']}
 ```
 
+**Quart**
 
 ``` python
 import quart
@@ -64,6 +56,7 @@ async def index():
     return {'title': 'Latest videos', 'videos': await load_videos()}
 ```
 
+**FastAPI**
 
 ``` python
 import fastapi
@@ -80,6 +73,7 @@ async def index():
     return {'title': 'Latest videos', 'videos': await load_videos()}
 ```
 
+**Starlette**
 
 ``` python
 from starlette.applications import Starlette
@@ -98,6 +92,7 @@ async def index(request):
 app = Starlette(routes=[Route('/', index)])
 ```
 
+**Robyn**
 
 ``` python
 from robyn import Robyn
@@ -114,6 +109,7 @@ async def index():
     return {'title': 'Latest videos', 'videos': await load_videos()}
 ```
 
+**Litestar**
 
 ``` python
 from litestar import Litestar, get
@@ -131,6 +127,7 @@ app = Litestar([index])
 chameleon.configure(template_folder='templates', app=app)
 ```
 
+**Pyramid**
 
 ``` python
 import chameleon_rs.compat
@@ -154,25 +151,22 @@ def main(global_config, **settings):
     return config.make_wsgi_app()
 ```
 
-
-# What the integrations share
+## What the integrations share
 
 Flask, FastAPI, Starlette, Robyn and Litestar have the same decorator API, so what you learn on one carries over:
 
 - **`configure(template_folder=..., auto_reload=..., app=app)`** is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure): one setup for views, partials and Markdown. Every call applies. `global_init(...)` is the original libraries' name and still works.
 - **`@template('page.pt')`** renders what the view returns: a `dict`, any mapping, a dataclass or a Pydantic model. A framework response passes through unchanged, for redirects. `status_code=` and `content_type=` set the response; bare `@template` picks `{module}/{function}.html` or `.pt`.
-- **[not_found()](../reference/flask.not_found.md#chameleon_rs.flask.not_found) and `error(template_file, status_code=500)`** end a view with an error page.
-- **[render()](../reference/flask.render.md#chameleon_rs.flask.render) and [response()](../reference/flask.response.md#chameleon_rs.flask.response)**, with [render_async()](../reference/robyn.render_async.md#chameleon_rs.robyn.render_async) and [response_async()](../reference/robyn.response_async.md#chameleon_rs.robyn.response_async), render without the decorator: an email body, a feed, an HTMX fragment.
-- **`check_views(app)`** and **[clear()](../reference/flask.clear.md#chameleon_rs.flask.clear)** for tests.
+- **`not_found()` and `error(template_file, status_code=500)`** end a view with an error page.
+- **`render()` and `response()`**, with `render_async()` and `response_async()`, render without the decorator: an email body, a feed, an HTMX fragment.
+- **`check_views(app)`** and **`clear()`** for tests.
 - **Errors** share one base class, [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), whichever module raised them.
 
+### Async views
 
-## Async views
+An `async def` view renders with `render_async`: a model value that is awaitable is awaited where the template uses it, and the render doesn't block the event loop while it waits. A plain `def` view renders with `render()`, where the framework runs it. See [Async rendering](async.md) for the details and the opt-in concurrency settings.
 
-An `async def` view renders with [render_async](../reference/robyn.render_async.md#chameleon_rs.robyn.render_async): a model value that is awaitable is awaited where the template uses it, and the render doesn't block the event loop while it waits. A plain `def` view renders with [render()](../reference/flask.render.md#chameleon_rs.flask.render), where the framework runs it. See [Async rendering](async.md) for the details and the opt-in concurrency settings.
-
-
-## What a template gets
+### What a template gets
 
 | Integration | Besides the model |
 |----|----|
@@ -183,8 +177,7 @@ An `async def` view renders with [render_async](../reference/robyn.render_async.
 
 Every template also has [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) built in, and `markdown:` once it's turned on. For names every page needs, such as a cache-busting helper, pass `builtins={'cache_id': fn}` to [configure()](../reference/configure.md#chameleon_rs.configure) instead of returning them from every view. See [Names in every template](configuration.md#names-in-every-template).
 
-
-## Decorator order
+### Decorator order
 
 `@template` goes below the route decorator:
 
@@ -198,4 +191,4 @@ Written the other way round, the router registers the bare view, the template ne
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, [render()](../reference/flask.render.md#chameleon_rs.flask.render), [response()](../reference/flask.response.md#chameleon_rs.flask.response), the error pages and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). Starlette's [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) and Litestar's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) refuse names that reach outside their folder, as Jinja does.
+> The names given to `@template`, `render()`, `response()`, the error pages and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). Starlette's [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) and Litestar's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) refuse names that reach outside their folder, as Jinja does.

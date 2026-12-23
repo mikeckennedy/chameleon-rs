@@ -1,10 +1,10 @@
-## starlette.generic_error()
+# starlette.generic_error()
 
-
-fastapi-chameleon's name and signature for [error()](flask.error.md#chameleon_rs.flask.error).
-
+fastapi-chameleon's name and signature for `error()`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L674-L676)
 
 ``` python
 starlette.generic_error(

@@ -2,13 +2,11 @@
 
 A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs can catch it where it happens with one setting: `strict_tags`.
 
-
-# The problem
+## The problem
 
 When Chameleon finds a start tag with no matching end tag, it treats the tag as an empty element and carries on. Any `tal:`, `metal:` or `i18n:` attribute on that tag then applies to the tag alone, not to the content you meant it to cover. The template compiles without complaint, and one of two things happens.
 
 **It renders the wrong thing, with no error.** Here the missing `</div>` means `tal:condition` hides an empty `<div>`, and the "secret" paragraph shows anyway:
-
 
 ``` python
 from chameleon_rs import PageTemplate
@@ -26,15 +24,12 @@ class User:
 print(page(user=User()))
 ```
 
-
     <section>
       
         <p>Admin tools</p>
     </section>
 
-
 **Or it fails somewhere else.** Here the missing `</ul>` is on line 3, but the error names a variable on line 4. In a real page the symptom can be dozens of lines from the cause.
-
 
 ``` python
 page = PageTemplate("""
@@ -50,17 +45,14 @@ except NameError as e:
     print('NameError:', '\n'.join(str(e).splitlines()[:4]))
 ```
 
-
     NameError: episode
 
      - Expression: "episode"
      - Filename:   <string>
 
-
-# The fix: `strict_tags`
+## The fix: `strict_tags`
 
 With `strict_tags=True`, the unclosed tag is a `ParseError` when the template compiles. The error points at the tag that's missing its end tag, and says what to add:
-
 
 ``` python
 from chameleon_rs.exc import ParseError
@@ -78,7 +70,6 @@ except ParseError as e:
     print(e)
 ```
 
-
     Unclosed element <ul>: its tal:repeat applies to the start tag only, not to the content after it. Add the missing </ul>, or end the tag with "/>" if it is meant to be empty.
 
      - String:     "ul"
@@ -87,8 +78,7 @@ except ParseError as e:
      - Source:     <ul tal:repeat="episode episodes">
                     ^^
 
-
-# Turning it on
+## Turning it on
 
 It's off by default, because Chameleon accepts these templates and chameleon-rs matches Chameleon unless you ask otherwise. Turn it on in whichever way suits you:
 
@@ -98,8 +88,7 @@ It's off by default, because Chameleon accepts these templates and chameleon-rs 
 
 It's also safe to leave on in production. It only adds a check at compile time, so rendering speed doesn't change. All 229 templates of two production sites compile with it on.
 
-
-# What it checks
+## What it checks
 
 An element is reported when it has no end tag, isn't self-closed with `/>`, and either:
 

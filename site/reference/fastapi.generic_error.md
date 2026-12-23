@@ -1,10 +1,10 @@
-## fastapi.generic_error()
+# fastapi.generic_error()
 
-
-fastapi-chameleon's name and signature for [error()](flask.error.md#chameleon_rs.flask.error).
-
+fastapi-chameleon's name and signature for `error()`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L353-L356)
 
 ``` python
 fastapi.generic_error(

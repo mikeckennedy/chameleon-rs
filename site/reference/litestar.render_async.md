@@ -1,10 +1,10 @@
-## litestar.render_async()
+# litestar.render_async()
 
-
-[render](flask.render.md#chameleon_rs.flask.render) as a coroutine: the template's [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async), which awaits awaitable
-
+`render` as a coroutine: the template's `render_async`, which awaits awaitable values where the template uses them (see [PageTemplate.render_async](../reference/chameleon_rs.PageTemplate.render_async.md)).
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L668-L671)
 
 ``` python
 litestar.render_async(
@@ -12,6 +12,3 @@ litestar.render_async(
     **template_data,
 )
 ```
-
-
-values where the template uses them (see [PageTemplate.render_async](PageTemplate.render_async.md#chameleon_rs.PageTemplate.render_async)).

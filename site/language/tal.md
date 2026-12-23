@@ -6,8 +6,7 @@
 
 The *template attribute language* is used to create dynamic XML-like content. It allows elements of a document to be replaced, repeated, or omitted.
 
-
-# Statements
+## Statements
 
 These are the available statements:
 
@@ -44,7 +43,7 @@ When there is only one TAL statement per element, the order in which they are ex
 
 Any combination of statements may appear on the same element, except that the `tal:content` and `tal:replace` statements may not be used on the same element.
 
-> **Note: Note**
+> **Note**
 >
 > The `tal:case` and `tal:switch` statements are available in Chameleon only.
 
@@ -54,12 +53,11 @@ There is a reasoning behind this ordering. Because users often want to set up va
 
 A consequence: `tal:condition` runs before `tal:repeat` on the same element, so it can't use the repeat variable. Put the condition on a child element instead.
 
-> **Note: Note**
+> **Note**
 >
 > *TALES* is used as the expression language for the "stuff in the quotes". The default syntax is simply Python, but other inputs are possible; see the section on [expressions](expressions.md).
 
-
-# `tal:attributes`
+## `tal:attributes`
 
 Removes, updates or inserts element attributes.
 
@@ -67,8 +65,7 @@ Removes, updates or inserts element attributes.
 tal:attributes="href request.url"
 ```
 
-
-## Syntax
+### Syntax
 
 `tal:attributes` syntax:
 
@@ -79,12 +76,11 @@ attribute_name       ::= [namespace-prefix ':'] Name
 namespace-prefix     ::= Name
 ```
 
-
-## Description
+### Description
 
 The `tal:attributes` statement replaces the value of an attribute (or drops, or creates an attribute) with a dynamic value. The value of each expression is converted to a string, if necessary.
 
-> **Note: Note**
+> **Note**
 >
 > You can qualify an attribute name with a namespace prefix, for example `html:table`, if you are generating an XML document with multiple namespaces.
 
@@ -98,17 +94,21 @@ If you use `tal:attributes` on an element with an active `tal:replace` command, 
 
 If you use `tal:attributes` on an element with a `tal:repeat` statement, the replacement is made on each repetition of the element, and the replacement expression is evaluated fresh for each repetition.
 
-> **Note: Note**
+> **Note**
 >
-> If you want to include a semicolon (";") in an expression, it must be escaped by doubling it (";;"). Similarly, you can escape expression interpolation using the "\\" symbol by doubling it ("\\\$").
+> If you want to include a semicolon (";") in an expression, it must be escaped by doubling it (";;"). Similarly, you can escape expression interpolation using the "$`" symbol by doubling
+> it ("`$\$").
 
-
-## Examples
+### Examples
 
 Replacing a link:
 
 ``` html
-[...](/sample/link.html)
+<a href="/sample/link.html"
+   tal:attributes="href context.url()"
+   >
+   ...
+</a>
 ```
 
 Replacing two attributes:
@@ -125,7 +125,7 @@ Inserting several attributes from a dict:
 <a tal:attributes="{'href': '/x', 'class': 'c'}">x</a>
 ```
 
-which renders as `[x](/x)`.
+which renders as `<a href="/x" class="c">x</a>`.
 
 A checkbox input:
 
@@ -155,19 +155,17 @@ class MyTemplate(PageTemplate):
     boolean_attributes = HTML5_BOOLEAN_ATTRIBUTES
 ```
 
-
-# `tal:condition`
+## `tal:condition`
 
 Conditionally includes or omits an element:
 
 ``` html
-
+<div tal:condition="comments">
   ...
-
+</div>
 ```
 
-
-## Syntax
+### Syntax
 
 `tal:condition` syntax:
 
@@ -175,21 +173,19 @@ Conditionally includes or omits an element:
 argument ::= expression
 ```
 
-
-## Description
+### Description
 
 The `tal:condition` statement includes the statement element in the template only if the condition is met, and omits it otherwise. If its expression evaluates to a *true* value, then normal processing of the element continues, otherwise the statement element is immediately removed from the template. For these purposes, the value `nothing` is false.
 
-> **Note: Note**
+> **Note**
 >
 > Like Python itself, ZPT considers `None`, zero, empty strings, empty sequences, empty dictionaries, and instances which return zero from `__len__` or false from `__bool__` to be false; all other values are true.
 
-> **Note: Note**
+> **Note**
 >
 > `default` is defined only where a statement has a default to fall back on (`tal:attributes`, `tal:content`, `tal:replace`, `tal:case`). In `tal:condition`, `tal:define` and `tal:repeat` it raises `NameError`, in Chameleon as in chameleon-rs.
 
-
-## Examples
+### Examples
 
 Test a variable before inserting it:
 
@@ -200,19 +196,17 @@ Test a variable before inserting it:
 Testing for odd/even in a repeat-loop:
 
 ``` html
-
+<div tal:repeat="item range(10)">
   <p tal:condition="repeat.item.even">Even</p>
   <p tal:condition="repeat.item.odd">Odd</p>
-
+</div>
 ```
 
-
-# `tal:content`
+## `tal:content`
 
 Replaces the content of an element.
 
-
-## Syntax
+### Syntax
 
 `tal:content` syntax:
 
@@ -220,19 +214,17 @@ Replaces the content of an element.
 argument ::= (['text'] | 'structure') expression
 ```
 
-
-## Description
+### Description
 
 Rather than replacing an entire element, you can insert text or structure in place of its children with the `tal:content` statement. The statement argument is exactly like that of `tal:replace`, and is interpreted in the same fashion. If the expression evaluates to `nothing` (or `None`), the statement element is left childless. If the expression evaluates to `default`, then the element's contents are evaluated.
 
 The default replacement behavior is `text`, which replaces angle-brackets and ampersands with their HTML entity equivalents. The `structure` keyword passes the replacement text through unchanged, allowing HTML/XML markup to be inserted. This can break your page if the text contains unanticipated markup (eg. text submitted via a web form), which is the reason that it is not the default.
 
-> **Note: Note**
+> **Note**
 >
 > The `structure` keyword exists to provide backwards compatibility. In Chameleon, the `structure:` expression type provides the same functionality (also for inline expressions).
 
-
-## Examples
+### Examples
 
 Inserting the user name:
 
@@ -248,13 +240,11 @@ Inserting HTML/XML:
 </p>
 ```
 
-
-# `tal:define`
+## `tal:define`
 
 Defines local variables.
 
-
-## Syntax
+### Syntax
 
 `tal:define` syntax:
 
@@ -265,8 +255,7 @@ define_scope   ::= (['local'] | 'global') define_var
 argument       ::= define_scope [';' define_scope]*
 ```
 
-
-## Description
+### Description
 
 The `tal:define` statement defines variables. When you define a local variable in a statement element, you can use that variable in that element and the elements it contains. If you redefine a variable in a contained element, the new definition hides the outer element's definition within the inner element.
 
@@ -274,7 +263,7 @@ Note that valid variable names are any Python identifier string including unders
 
 Variable names support basic iterable unpacking when surrounded by parenthesis. This also applies to the variable established by `tal:repeat`.
 
-> **Note: Note**
+> **Note**
 >
 > This is a Chameleon-specific [language extension](extensions.md).
 
@@ -286,7 +275,7 @@ If the expression associated with a variable evaluates to `nothing`, then that v
 
 You can define two different kinds of variables: *local* and *global*. When you define a local variable in a statement element, you can only use that variable in that element and the elements it contains. If you redefine a local variable in a contained element, the new definition hides the outer element's definition within the inner element. When you define a global variable, you can use it in any element processed after the defining element. If you redefine a global variable, you replace its definition for the rest of the template.
 
-> **Tip: Tip**
+> **Tip**
 >
 > Global variables may be changed by the execution of a macro if that macro also declares the variable to be global.
 
@@ -294,12 +283,11 @@ A local variable can have the same name as a global one, and hides it in its ele
 
 To set the definition scope of a variable, use the keywords `local` or `global` in front of the assignment. The default setting is `local`; thus, in practice, only the `global` keyword is used.
 
-> **Note: Note**
+> **Note**
 >
 > If you want to include a semicolon (";") in an expression, it must be escaped by doubling it (";;").
 
-
-## Examples
+### Examples
 
 Defining a variable:
 
@@ -325,8 +313,7 @@ Unpacking a sequence:
 tal:define="(key,value) ('a', 42)"
 ```
 
-
-# `tal:switch` and `tal:case`
+## `tal:switch` and `tal:case`
 
 Defines a switch clause.
 
@@ -337,8 +324,7 @@ Defines a switch clause.
 </ul>
 ```
 
-
-## Syntax
+### Syntax
 
 `tal:case` and `tal:switch` syntax:
 
@@ -346,8 +332,7 @@ Defines a switch clause.
 argument ::= expression
 ```
 
-
-## Description
+### Description
 
 The *switch* and *case* construct is a short-hand syntax for matching a set of expressions against a single parent.
 
@@ -355,12 +340,11 @@ The `tal:switch` statement is used to set a new parent expression and the contai
 
 Note that the symbol `default` affirms the case precisely when no previous case has been successful. It should therefore be placed last.
 
-> **Note: Note**
+> **Note**
 >
 > These statements are only available in Chameleon (2.x and later) and are not part of the ZPT specification.
 
-
-## Examples
+### Examples
 
 ``` html
 <ul tal:switch="item.type">
@@ -376,13 +360,11 @@ Note that the symbol `default` affirms the case precisely when no previous case 
 </ul>
 ```
 
-
-# `tal:omit-tag`
+## `tal:omit-tag`
 
 Removes an element, leaving its contents.
 
-
-## Syntax
+### Syntax
 
 `tal:omit-tag` syntax:
 
@@ -390,26 +372,24 @@ Removes an element, leaving its contents.
 argument ::= [ expression ]
 ```
 
-
-## Description
+### Description
 
 The `tal:omit-tag` statement leaves the contents of an element in place while omitting the surrounding start and end tags.
 
 If the expression evaluates to a *false* value, then normal processing of the element continues and the tags are not omitted. If the expression evaluates to a *true* value, or no expression is provided, the statement element is replaced with its contents.
 
-> **Note: Note**
+> **Note**
 >
 > Like Python itself, ZPT considers `None`, zero, empty strings, empty sequences, empty dictionaries, and instances which return zero from `__len__` or false from `__bool__` to be false; all other values are true.
 
-
-## Examples
+### Examples
 
 Unconditionally omitting a tag:
 
 ``` html
-
+<div tal:omit-tag="" comment="This tag will be removed">
   <i>...but this text will remain.</i>
-
+</div>
 ```
 
 Conditionally omitting a tag:
@@ -429,13 +409,11 @@ Creating ten paragraph tags, with no enclosing tag:
 </span>
 ```
 
-
-# `tal:repeat`
+## `tal:repeat`
 
 Repeats an element.
 
-
-## Syntax
+### Syntax
 
 `tal:repeat` syntax:
 
@@ -444,15 +422,13 @@ argument      ::= variable_name expression
 variable_name ::= Name
 ```
 
-
-## Description
+### Description
 
 The `tal:repeat` statement replicates a sub-tree of your document once for each item in a sequence. The expression should evaluate to a sequence. If the sequence is empty, then the statement element is deleted, otherwise it is repeated for each value in the sequence.
 
 The `variable_name` is used to define a local variable and a repeat variable. For each repetition, the local variable is set to the current sequence element, and the repeat variable is set to an iteration object.
 
-
-## Repeat variables
+### Repeat variables
 
 You use repeat variables to access information about the current repetition (such as the repeat index). The repeat variable has the same name as the local variable, but is only accessible through the built-in variable named `repeat`.
 
@@ -479,27 +455,25 @@ You can access the contents of the repeat variable using either dictionary- or a
 
 A loop inside a loop of the same name, such as the loop in a recursive macro that renders a tree, has its own repeat variable. When the inner loop ends, `repeat.item` is the outer loop's again. In Chameleon, it stays the inner loop's ([malthe/chameleon#177](https://github.com/malthe/chameleon/issues/177)).
 
-> **Note: Note**
+> **Note**
 >
 > For legacy compatibility, the attributes `odd`, `even`, `number`, `letter`, `Letter`, `roman`, and `Roman` are callable (returning `self`).
 
-
-## Grouping a sorted sequence: `first` and `last`
+### Grouping a sorted sequence: `first` and `last`
 
 chameleon-rs adds Zope's `first(name)` and `last(name)` methods, which Chameleon never implemented ([malthe/chameleon#144](https://github.com/malthe/chameleon/issues/144)). `repeat.item.first('kind')` is true when the item starts a run of items with the same `kind`, because it is the first item or its `kind` differs from the item before. `last('kind')` is true when the item ends such a run. For a mapping item, `name` is a key; for any other item, it is an attribute. Without a name, whole items are compared. A part missing from either item counts as different.
 
 ``` html
-
+<div tal:repeat="object objects">
   <h2 tal:condition="repeat.object.first('meta_type')" tal:content="object.meta_type">Meta Type</h2>
   <p tal:content="object.id">Object ID</p>
   <hr tal:condition="repeat.object.last('meta_type')" />
-
+</div>
 ```
 
 They are methods: call them. A bare `repeat.object.first` is always true. Templates that must also run on Chameleon can use `itertools.groupby` instead, as in the last example below.
 
-
-## Examples
+### Examples
 
 Iterating over a sequence of strings:
 
@@ -539,25 +513,24 @@ Nested repeats:
 Grouping objects by type, drawing a rule between elements of different types:
 
 ``` html
-
+<div tal:repeat="(type,objects) list(map(lambda g: (g[0], list(g[1])), itertools.groupby(objects, key=lambda o: o.meta_type)))"
+     tal:define="itertools import:itertools">
   <h2 tal:content="type">Meta Type</h2>
   <p tal:repeat="object objects"
      tal:content="object.id">Object ID</p>
   <hr />
-
+</div>
 ```
 
-> **Caution: Caution**
+> **Caution**
 >
 > It is important to fully realize the iterator produced by `itertools.groupby`, as well as the iterator produced for each group, in the expression passed to `tal:repeat`. This is because the implementation of certain repeat variables, such as `length` and `end` requires Chameleon to look ahead in the iterator, consuming it faster than is visible. The iterator returned by `itertools.groupby` is shared among all of its subgroups, so without the full reification of all the iterators, incorrect results will be produced.
 
-
-# `tal:replace`
+## `tal:replace`
 
 Replaces an element.
 
-
-## Syntax
+### Syntax
 
 `tal:replace` syntax:
 
@@ -565,19 +538,17 @@ Replaces an element.
 argument ::= ['structure'] expression
 ```
 
+### Description
 
-## Description
+The `tal:replace` statement replaces an element with dynamic content. It replaces the statement element with either text or a structure (unescaped markup). The body of the statement is an expression with an optional type prefix. The value of the expression is converted into an escaped string unless you provide the 'structure' prefix. Escaping consists of converting `&` to `&amp;`, `<` to `&lt;`, and `>` to `&gt;`.
 
-The `tal:replace` statement replaces an element with dynamic content. It replaces the statement element with either text or a structure (unescaped markup). The body of the statement is an expression with an optional type prefix. The value of the expression is converted into an escaped string unless you provide the 'structure' prefix. Escaping consists of converting `&` to `&`, `<` to `<`, and `>` to `>`.
-
-> **Note: Note**
+> **Note**
 >
 > If the inserted object provides an `__html__` method, that method is called with the result inserted as structure. This feature is not implemented by ZPT.
 
 If the expression evaluates to `None`, the element is simply removed. If the value is `default`, then the element is left unchanged.
 
-
-## Examples
+### Examples
 
 Inserting a title:
 
@@ -588,11 +559,10 @@ Inserting a title:
 Inserting HTML/XML:
 
 ``` html
-
+<div tal:replace="structure table" />
 ```
 
-
-# `tal:on-error`
+## `tal:on-error`
 
 Substitutes the content of an element if processing it raises an exception. The argument is an expression, like that of `tal:content`:
 
