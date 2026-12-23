@@ -7,8 +7,8 @@ Great Docs renders the site to ``great-docs/_site/``, an ephemeral, git-ignored 
 directory that is regenerated on every build. For git-push static hosting we keep a
 committed copy of the site at the repo root in ``site/`` (which nginx serves at the
 subpath; ``docs/`` holds the design documents). This script runs the build, mirrors
-``_site/`` into ``site/`` (full replace), then applies two small post-processing fixes (see
-``_postprocess`` below).
+``_site/`` into ``site/`` (full replace), then completes ``llms.txt`` and adds redirects from
+old addresses (see ``_postprocess`` below).
 
 Run it with the project's virtualenv interpreter, after ``make build`` (the examples in the
 pages import chameleon_rs), e.g.::
@@ -19,7 +19,6 @@ pages import chameleon_rs), e.g.::
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import shutil
@@ -55,8 +54,7 @@ def _md_title(md_file: Path, fallback: str) -> str:
 def _append_llms_sections(dest: Path, base: str) -> None:
     """Append User Guide, Language Reference, Recipes and skill links to ``llms.txt``.
 
-    great-docs 0.13.0 generates ``llms.txt`` before adding the User Guide and custom
-    sections to ``_quarto.yml``, so ``llms.txt`` only lists ``### API Reference``.
+    Great Docs (0.18.0) lists only ``### API Reference`` there.
     """
     llms = dest / 'llms.txt'
     quarto_yml = PKG_DIR / 'great-docs' / '_quarto.yml'
@@ -72,19 +70,19 @@ def _append_llms_sections(dest: Path, base: str) -> None:
     ug_match = re.search(r'(?ms)^\s*-\s+id:\s+user-guide\b(.*?)(?=^\s*-\s+id:|\Z)', qtext)
     if ug_match:
         extra.extend(['### User Guide', ''])
-        for token in re.finditer(
-            r'^\s*-\s+section:\s*(.+?)\s*$|^\s*-\s+(user-guide/\S+?)\.qmd\s*$',
+        for sec, title, rel in re.findall(
+            r'^\s*-\s+section:\s*(.+?)\s*$|^\s*-\s+text:\s*(.+?)\s*\n\s*href:\s*(user-guide/\S+?)\.qmd\s*$',
             ug_match.group(1),
             re.MULTILINE,
         ):
-            sec, rel = token.group(1), token.group(2)
             if sec:
                 if extra[-1] != '':
                     extra.append('')
-                extra.extend([f'#### {sec.strip()}', ''])
-            elif rel:
-                title = _md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
-                extra.append(f'- [{title}]({base}{rel}.html)')
+                extra.extend([f'#### {sec}', ''])
+            else:
+                extra.append(f'- [{title.strip(chr(34) + chr(39))}]({base}{rel}.html)')
+        if not any('user-guide/' in line for line in extra):
+            raise SystemExit('llms.txt: no User Guide pages found in _quarto.yml: has its format changed?')
         extra.append('')
 
     for sec_id, heading in (('language', 'Language Reference'), ('recipes', 'Recipes')):
@@ -122,62 +120,29 @@ def _append_llms_sections(dest: Path, base: str) -> None:
 
 
 def _postprocess(dest: Path) -> None:
-    """Work around great-docs 0.13.0 issues in the mirrored site.
+    """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses.
 
-    All steps fix generated files, so they must run on every build (a hand-edit to site/ would be
-    overwritten). Each step is guarded and idempotent.
-
-    1. Prune dead entries from search.json. great-docs indexes a "skill" page as
-       ``skill.html`` but only emits ``skill.md`` / ``skills.html``, so those search results
-       404. We drop any entry whose target file does not exist under site/.
-    2. Inject ``<link rel="canonical">``. great-docs' canonical-injection guard
-       false-positives on a JS string containing ``rel="canonical"`` and so emits no real
-       canonical element. We add one per page, taking the exact URL from sitemap.xml so it
-       matches the sitemap (and skipping any page that already has a canonical link, which
-       keeps this forward-compatible once great-docs fixes the bug).
-    3. Append User Guide, Language Reference, Recipes and skill links to ``llms.txt``.
+    Both write generated files, so they must run on every build (a hand-edit to site/ would be
+    overwritten).
     """
-    # 1) Prune search.json entries that point at missing files.
-    search = dest / 'search.json'
-    if search.is_file():
-        try:
-            entries = json.loads(search.read_text(encoding='utf-8'))
-            kept = [
-                e for e in entries if not (href := str(e.get('href', '')).split('#', 1)[0]) or (dest / href).exists()
-            ]
-            dropped = len(entries) - len(kept)
-            if dropped:
-                search.write_text(json.dumps(kept), encoding='utf-8')
-                print(f'  search.json: pruned {dropped} dead entr{"y" if dropped == 1 else "ies"}')
-        except (ValueError, OSError) as exc:  # pragma: no cover - defensive
-            print(f'  search.json prune skipped: {exc}', file=sys.stderr)
+    _append_llms_sections(dest, _site_url())
 
-    # 2) Inject canonical links derived from sitemap.xml.
-    base = _site_url()
-    sitemap = dest / 'sitemap.xml'
-    if base and sitemap.is_file():
-        injected = 0
-        for loc in re.findall(r'<loc>([^<]+)</loc>', sitemap.read_text(encoding='utf-8')):
-            if not loc.startswith(base):
-                continue
-            rel = loc[len(base) :]
-            if rel == '' or rel.endswith('/'):
-                rel += 'index.html'
-            page = dest / rel
-            if not page.is_file():
-                continue
-            html = page.read_text(encoding='utf-8')
-            if re.search(r'<link[^>]*\brel="canonical"', html):
-                continue
-            new = html.replace('<head>', f'<head>\n<link rel="canonical" href="{loc}">', 1)
-            if new != html:
-                page.write_text(new, encoding='utf-8')
-                injected += 1
-        if injected:
-            print(f'  canonical: injected <link rel=canonical> into {injected} page(s)')
-
-    # 3) Append User Guide, Language Reference, Recipes and skill links to llms.txt.
-    _append_llms_sections(dest, base)
+    # Great Docs named a class's member pages `PageTemplate.render.html` up to 0.13 and
+    # `chameleon_rs.PageTemplate.render.html` since: keep links to the old ones working.
+    redirects = 0
+    for page in (dest / 'reference').glob('chameleon_rs.*.html'):
+        old = page.with_name(page.name.removeprefix('chameleon_rs.'))
+        if old.exists():
+            continue
+        old.write_text(
+            f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>\n'
+            f'<link rel="canonical" href="{_site_url()}reference/{page.name}">\n'
+            f'<meta http-equiv="refresh" content="0; url={page.name}">\n'
+            f'</head><body><p>This page is now <a href="{page.name}">{page.name}</a>.</p></body></html>\n',
+            encoding='utf-8',
+        )
+        redirects += 1
+    print(f'  reference: {redirects} redirects from old addresses')
 
 
 def main() -> int:

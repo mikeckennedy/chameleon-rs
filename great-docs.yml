@@ -22,7 +22,7 @@ hero:
   logo_height: 220px
 
 social_cards:
-  # Absolute: with a relative path, great-docs 0.13.0 points og:image at the site root, where
+  # Absolute: with a relative path, great-docs (still in 0.18.0) points og:image at the site root, where
   # the image is never published (404).
   image: https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png
 
