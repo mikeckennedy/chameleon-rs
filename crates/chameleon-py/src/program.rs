@@ -29,6 +29,15 @@ pub(crate) struct DefaultMarker;
 
 #[pymethods]
 impl DefaultMarker {
+    /// There is one marker, so a copy is the object itself.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
     #[allow(clippy::unused_self)] // Python's protocol method takes self
     fn __repr__(&self) -> &'static str {
         // As Chameleon's marker (an `ImportableMarker` named `DEFAULT`): a template writes its
@@ -127,6 +136,15 @@ impl Program {
 
 #[pymethods]
 impl Program {
+    /// Immutable, so a copy is the object itself, as a function's is.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
     /// Compiles `source`. The keywords are Chameleon's template-level settings that change
     /// the program (see [`options`]), plus the expression configuration: `expression_types`
     /// (what `chameleon_rs.tales.native_types` returns), `default_expression`, `builtins`
