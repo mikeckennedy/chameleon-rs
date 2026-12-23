@@ -11,45 +11,41 @@ CHAMELEON_COMMIT := 40f8403ba45c1a0b3a652e91122f536c5e0b1eaf
 PARTIALS_REPO := https://github.com/mikeckennedy/chameleon_partials
 PARTIALS_COMMIT := a3a95fd2c1c13f75882bed0f918bcd8555877f2c
 
-# Integration suites (level 4): projects written for Chameleon, run on chameleon-rs through
-# the compat alias (tests/integration/chameleon_compat_plugin.py) in a scratch venv that has
-# their dependencies but not stock Chameleon. Python 3.14: robyn has no 3.15 wheels yet.
+# Integration suites: projects written for Chameleon, run on chameleon-rs through the compat
+# alias (tests/integration/chameleon_compat_plugin.py) in a scratch venv that has their
+# dependencies but not stock Chameleon. Python 3.14, because Robyn has no 3.15 wheel.
 FASTAPI_REPO := https://github.com/mikeckennedy/fastapi-chameleon
 FASTAPI_COMMIT := 4d070f27a09f0e6fdb6b55c82d490d041dbf5112
 FLASK_REPO := https://github.com/mikeckennedy/chameleon-flask
 FLASK_COMMIT := 326644f1d55b51c3681104ab10c571c8ca8f8a3a
 ROBYN_REPO := https://github.com/mikeckennedy/chameleon-robyn
 ROBYN_COMMIT := ab4f6e83f50cf1b6d808645b34ff966a4483c048
-# H. Turgut Uyar's Litestar engine for Chameleon (third party, no built-in replacement): its
-# suite runs on the compat alias only (src/ layout, put on the path: installing it would pull in
-# stock Chameleon). The same pinned clone is what `make dev` installs into venv (one pin).
+# The next three are third party with no built-in replacement, so their suites run on the compat
+# alias only. They are put on the path, not installed: that would pull in stock Chameleon.
+# H. Turgut Uyar's Litestar engine for Chameleon. `make dev` installs the same clone into venv.
 LITESTAR_CHAMELEON_REPO := https://github.com/uyar/litestar-chameleon
 LITESTAR_CHAMELEON_COMMIT := da0652d3b3b32f42af5ae806242779e8df21ba09
-# Pyramid's Chameleon bindings (third party, no built-in replacement): like litestar-chameleon,
-# on the compat alias only and put on the path, not installed (it depends on stock Chameleon).
-# Its tests live in the package (pyramid_chameleon/tests), and it imports pkg_resources.
+# Pyramid's Chameleon bindings. The tests live in the package (pyramid_chameleon/tests), and it
+# imports pkg_resources.
 PYRAMID_CHAMELEON_REPO := https://github.com/Pylons/pyramid_chameleon
 PYRAMID_CHAMELEON_COMMIT := e11b8947cd06a5913af2ec8d4aa5ebcd3c774994
-# z3c.pt, the page template bridge of Zope and Plone (third party): it subclasses Chameleon's
-# expression types, which the other suites don't. Like the two above it is put on the path,
-# not installed; its zope.* dependencies are installed. Its suite runs with zope-testrunner,
-# the alias installed at startup by tests/integration/child_alias.
+# z3c.pt, the page template bridge of Zope and Plone: it subclasses Chameleon's expression
+# types, which the other suites don't. Its suite runs with zope-testrunner, the alias installed
+# at startup by tests/integration/child_alias.
 Z3C_PT_REPO := https://github.com/zopefoundation/z3c.pt
 Z3C_PT_COMMIT := a942d676a9d6af3a39febb7e3ac3934dc4551fb0
 INTEGRATION_PYTHON ?= 3.14
 INTEGRATION_VENV := $(CURDIR)/temp/venv-integration
 INTEGRATION_SUITES := fastapi-chameleon chameleon-flask chameleon-robyn chameleon_partials litestar-chameleon
 
-# Checks out a pinned commit in a clone; a checkout without .git (sources fetched as a
-# tarball of that commit, as in a sandboxed worktree) is used as it is.
+# Checks out a pinned commit in a clone; sources without .git (a tarball of that commit) are
+# used as they are.
 checkout = if [ -d $(1)/.git ]; then git -C $(1) checkout -q $(2); else echo "$(1): not a git clone, used as is"; fi
 
-# Robyn ships wheels for CPython 3.10-3.14 only (no 3.15, no free-threaded build, no Linux arm64, no sdist), so
-# it is not in the dev group: `make dev` installs it where a wheel exists, and the pinned
-# version's sources are unpacked into temp/robyn-typing, where ty finds them (pyproject.toml,
-# `extra-paths`). Where venv has no robyn, `test-robyn` runs the robyn tests in a 3.14 venv.
-# One pin for all of them (dev, test-robyn, integration, the typing snapshot): bump it
-# deliberately, and delete temp/robyn-typing to refresh the snapshot.
+# Robyn ships wheels for CPython 3.10-3.14 only (no 3.15, no free-threaded build, no Linux
+# arm64, no sdist), so it is not in the dev group: `make dev` installs it where a wheel exists,
+# and unpacks its sources into temp/robyn-typing for ty (pyproject.toml, `extra-paths`). After
+# bumping the pin, delete temp/robyn-typing to refresh it.
 ROBYN_VERSION := 0.88.0
 ROBYN_VENV := $(CURDIR)/temp/venv-robyn
 
@@ -61,18 +57,15 @@ DEV_GROUPS ?= --group dev --group docs
 
 dev: reference temp/litestar-chameleon
 	uv pip install --python $(PY) $(DEV_GROUPS) -e temp/chameleon -e temp/chameleon_partials
-	@# litestar-chameleon (test_litestar compares with it; `test-python` fails without it) depends
-	@# on stock Chameleon, which venv has (editable, above). From the pinned clone, with
-	@# --no-deps; not in the dev group: `maturin develop` installs that group into the
-	@# integration venv, which must not have stock Chameleon.
+	@# test_litestar compares with litestar-chameleon. It depends on stock Chameleon, so it can't
+	@# be in the dev group: `maturin develop` installs that group into the integration venv,
+	@# which must not have stock Chameleon.
 	$(call checkout,temp/litestar-chameleon,$(LITESTAR_CHAMELEON_COMMIT))
 	uv pip install -q --python $(PY) --no-deps ./temp/litestar-chameleon
 	uv pip install -q --python $(PY) --only-binary robyn robyn==$(ROBYN_VERSION) \
 		|| echo "robyn has no wheel for this Python: test-robyn runs its tests on $(INTEGRATION_PYTHON)"
 	$(MAKE) temp/robyn-typing build
 
-# Robyn's .py/.pyi files from one of the pinned release's wheels (standard library only, any
-# Python: no 3.14 interpreter needed).
 temp/robyn-typing:
 	$(PY) scripts/fetch_robyn_typing.py $(ROBYN_VERSION) $@
 
@@ -86,7 +79,7 @@ temp/chameleon:
 temp/chameleon_partials:
 	git clone -q $(PARTIALS_REPO) $@
 
-# The original packages, which our own tests compare with too (they skip where these are missing).
+# The original packages. Our own tests compare with them too, and skip where they are missing.
 originals: reference temp/fastapi-chameleon temp/chameleon-flask temp/chameleon-robyn temp/litestar-chameleon temp/pyramid_chameleon temp/z3c.pt
 	$(call checkout,temp/fastapi-chameleon,$(FASTAPI_COMMIT))
 	$(call checkout,temp/chameleon-flask,$(FLASK_COMMIT))
@@ -131,11 +124,10 @@ build-release:
 build-profiling:
 	$(MATURIN) develop --profile profiling
 
-# Profile-guided release build (Phase 10): an instrumented build runs the deterministic
-# training workload (bench/pgo_train.py), llvm-profdata merges the counts, and the release
-# build uses them. Separate target directories keep the plain release build's cache intact.
-# RUSTFLAGS here replaces any rustflags from .cargo/config.toml (none are set today): add them
-# to these lines if some are ever configured.
+# Profile-guided release build: an instrumented build runs the deterministic training workload
+# (bench/pgo_train.py), llvm-profdata merges the counts, and the release build uses them.
+# Separate target directories keep the plain release build's cache intact. RUSTFLAGS here
+# replaces any rustflags from .cargo/config.toml: if some are ever set there, repeat them here.
 PGO_DIR := $(CURDIR)/target/pgo
 LLVM_PROFDATA = $(shell rustc --print sysroot)/lib/rustlib/$(shell rustc -vV | sed -n 's/^host: //p')/bin/llvm-profdata
 
@@ -151,19 +143,18 @@ build-pgo:
 	@# A profile that no longer matches the code would silently lose the optimisation.
 	! grep -E "profile data may be out of date|control flow change detected|hash mismatch" $(PGO_DIR)/use.log
 
-# Release artifacts (Phase 12b) into dist/: a profile-guided wheel per interpreter
-# (scripts/pgo_wheel.py, the steps of build-pgo with a training venv per interpreter, found by
-# uv), and the sdist. The release build (.github/workflows/release-build.yml) runs the same script.
+# A profile-guided wheel per interpreter into dist/, by the script the release build
+# (.github/workflows/release-build.yml) runs too.
 WHEEL_PYTHONS ?= 3.12 3.13 3.14 3.14t 3.15 3.15t
 
 wheels: reference
 	$(PY) scripts/pgo_wheel.py $(foreach p,$(WHEEL_PYTHONS),--python $(p)) --maturin venv/bin/maturin --out dist
 
 # win_amd64 wheels into dist/, on a Windows machine (GNU make there: winget install
-# ezwinports.make), as 0.2.57's were built: the same script, with the hash-pinned maturin of
-# the release build in a tools venv. Only `uv` is run by name, so it works from cmd,
-# PowerShell or sh. Build from a clone at a neutral path (C:\build\chameleon-rs): maturin
-# writes the checkout's path into each wheel's SBOM. Then check and upload from there:
+# ezwinports.make), with the hash-pinned maturin of the release build. Only `uv` is run by name,
+# so it works from cmd, PowerShell or sh. Build from a clone at a neutral path
+# (C:\build\chameleon-rs): maturin writes the checkout's path into each wheel's SBOM. Then check
+# and upload from there:
 #   uv run --no-project --python 3.13 scripts/check_wheel.py --all dist
 #   uv publish dist/*.whl
 wheels-windows:
@@ -174,13 +165,12 @@ wheels-windows:
 sdist:
 	$(MATURIN) sdist --out dist
 
-# A local release (not GitHub's): dist/ emptied, then macOS and manylinux wheels and the sdist built
-# from a clone of HEAD at /tmp/chameleon-rs (scripts/local_release.sh), ready for `uv publish`.
+# A local release (not GitHub's): macOS and manylinux wheels and the sdist, ready for `uv publish`.
+# Empties dist/ first.
 release-local:
 	scripts/local_release.sh
 
-# Each wheel in dist/ this machine can run, in a fresh venv with nothing else installed: a
-# smoke render, the upstream suite on chameleon_rs and test_typing (scripts/check_wheel.py).
+# Tests each wheel in dist/ that this machine can run, in a fresh venv.
 check-wheels:
 	$(PY) scripts/check_wheel.py --all dist
 
@@ -189,8 +179,8 @@ test: test-rust test-python test-upstream test-upstream-rust test-robyn
 test-rust:
 	cargo test --workspace
 
-# The litestar-chameleon comparisons skip where it is not installed (a scratch venv), but
-# not here: a venv rebuilt without `make dev` would otherwise skip them silently.
+# The litestar-chameleon comparisons skip where it is not installed. Here that is an error:
+# a venv rebuilt without `make dev` would otherwise skip them silently.
 test-python: build
 	CHAMELEON_RS_REQUIRE_LITESTAR_CHAMELEON=1 $(PYTEST)
 
@@ -200,11 +190,9 @@ test-upstream:
 test-upstream-rust: build
 	CHAMELEON_ENGINE=rust $(PYTEST) tests/upstream
 
-# chameleon_rs.robyn's tests where venv cannot install Robyn (Python 3.15, free-threaded): in a
-# $(INTEGRATION_PYTHON) venv with the dev tools, stock Chameleon (the differential tests) and
-# Robyn. Where venv has Robyn, test-python already ran them. The extension is built into that
-# venv (target/robyn) only when crates/, Cargo.* or pyproject.toml changed since the last build
-# there (the Python sources are an editable install): the first run costs a full build.
+# chameleon_rs.robyn's tests where venv cannot install Robyn, in a $(INTEGRATION_PYTHON) venv.
+# The Python sources are an editable install there, so the extension is rebuilt only when
+# crates/, Cargo.* or pyproject.toml changed.
 ROBYN_TESTS := tests/python/test_robyn.py tests/python/test_typing.py tests/python/test_public_api.py tests/python/test_api.py::test_no_runtime_dependencies
 
 test-robyn: reference
@@ -223,7 +211,7 @@ test-robyn: reference
 	fi
 
 # Our suite and Chameleon's on all six Pythons, on macOS and in Linux containers, from a clean
-# clone of REF: what `make test` can't cover. On the Mac mini; see the script for its settings.
+# clone of REF. See the script for its settings.
 REF ?= HEAD
 test-matrix:
 	scripts/test_matrix.sh $(REF)
@@ -273,10 +261,8 @@ msrv:
 	rustup toolchain install $(MSRV) --profile minimal
 	CARGO_TARGET_DIR=$(CURDIR)/target/msrv cargo +$(MSRV) check --locked --workspace --all-features
 
-# Everything to run before a release (docs/releasing.md), since no GitHub workflow runs tests on
-# a push or a pull request: `make lint test`, the integration suites, the oldest Rust, the docs
-# with their examples, then both suites on a profile-guided build. `make test-matrix`, on the
-# mini, covers the other Pythons and Linux. Leaves the profile-guided build in venv.
+# Everything to run before a release (docs/releasing.md): GitHub tests only the release's wheels.
+# `make test-matrix` covers the other Pythons and Linux. Leaves the profile-guided build in venv.
 release-check: lint test test-integration msrv docs-check
 	$(MAKE) build-pgo
 	$(PYTEST)
@@ -286,8 +272,8 @@ lint: temp/robyn-typing
 	cargo fmt --all -- --check
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
 	cargo deny check -A license-not-encountered
-	@# fancy-regex (a fixed backtracking stack that once failed silently on 1 MB tokens) is a
-	@# test reference only: never in what the wheel links.
+	@# fancy-regex has a fixed backtracking stack and can fail silently on a 1 MB token, so it is
+	@# a test reference only: never in what the wheel links.
 	@if cargo tree -q -e normal,build -p chameleon-py | grep -q fancy-regex; then \
 		echo "lint: fancy-regex is a normal dependency of the extension"; exit 1; fi
 	ruff check python tests/python tests/upstream/conftest.py tests/integration bench scripts
@@ -304,8 +290,7 @@ bench: build-release
 	$(PY) bench/bench_compile.py
 	$(PY) bench/bench_skeleton.py
 
-# The docs site (docs/docs-site-plan.md), with the latest Great Docs. Its examples import
-# chameleon_rs, so build first.
+# The docs site, with the latest Great Docs. Its examples import chameleon_rs, so build first.
 # Needs Quarto on PATH. The site is mirrored into site/ (committed), served at
 # https://mkennedy.codes/docs/chameleon-rs/.
 docs: build

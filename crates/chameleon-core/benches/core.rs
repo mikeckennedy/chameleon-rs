@@ -1,8 +1,8 @@
-//! Micro-benchmarks of the core's hot paths (plan.md, "How speed is measured"): escaping,
-//! the tokenizer, and the VM loop over a toy runtime (no Python: the cost of the VM's own
-//! dispatch, text, attribute and loop instructions).
+//! Micro-benchmarks of the core's hot paths: escaping, the tokenizer, and the VM loop over a
+//! toy runtime (no Python: the cost of the VM's own dispatch, text, attribute and loop
+//! instructions).
 //!
-//! Run: `cargo bench -p chameleon-core` (numbers recorded in plan.md, Phase 6a).
+//! Run: `cargo bench -p chameleon-core`.
 
 use std::hint::black_box;
 use std::sync::Arc;

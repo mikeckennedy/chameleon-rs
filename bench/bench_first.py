@@ -1,8 +1,8 @@
 """
-First request after a reload (docs/vision.md, section 5): in a fresh interpreter, the time to
-import the engine, then to load, compile and render the app page of `bench_page.py` once (its
-layout macro through `load:`, its partial through the loader), then the steady-state render.
-Each figure is the median of several fresh processes, for Chameleon and chameleon_rs.
+First request after a reload: in a fresh interpreter, the time to import the engine, then to load,
+compile and render the inline app page of `bench_page.py` once (its layout macro through `load:`),
+then a second render. Each figure is the median of several fresh processes, for Chameleon and
+chameleon_rs.
 
 Build first:  make build-release
 Run:          venv/bin/python bench/bench_first.py [--processes 7]

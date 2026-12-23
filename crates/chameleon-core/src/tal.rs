@@ -240,10 +240,10 @@ pub(crate) struct Prepared {
 /// `prepare_attributes`. `drop` holds the names of the attributes to leave out (computed by
 /// the caller from Chameleon's positional pairing of attributes and namespaced keys).
 ///
-/// Chameleon records a new `tal:attributes` name at index `len(attributes) - 1` *before*
-/// inserting it at `len(attributes)`, so a later name that differs only in case replaces the
-/// attribute before it (`tal:attributes="title 1; Title 2" a="x" b="y"` renders
-/// `a="x" Title="2" title="1"`). That is reproduced.
+/// As in Chameleon, a new `tal:attributes` name is recorded at index `len(attributes) - 1`
+/// *before* it is inserted at `len(attributes)`, so a later name that differs only in case
+/// replaces the attribute before it (`tal:attributes="title 1; Title 2" a="x" b="y"` renders
+/// `a="x" Title="2" title="1"`).
 pub(crate) fn prepare_attributes(
     attrs: &[RawAttr],
     dynamic: Vec<(Option<Tok>, Tok)>,
@@ -251,7 +251,7 @@ pub(crate) fn prepare_attributes(
     drop: &[String],
 ) -> Vec<Prepared> {
     let mut attributes: Vec<Prepared> = Vec::new();
-    // `normalized`: lower-cased name to a Python list index (which may be -1, see above).
+    // Lower-cased name to a Python list index, which may be -1.
     let mut normalized: Vec<(String, isize)> = Vec::new();
     let set = |normalized: &mut Vec<(String, isize)>, key: String, index: isize| match normalized
         .iter_mut()
@@ -296,7 +296,7 @@ pub(crate) fn prepare_attributes(
             }
         } else {
             if let Some(n) = &name {
-                // `len(attributes) - 1`, recorded before the insert (see above).
+                // One less than the index it is about to get, as Chameleon records it.
                 set(&mut normalized, n.text.to_lowercase(), len(&attributes) - 1);
             }
             attributes.push(Prepared {

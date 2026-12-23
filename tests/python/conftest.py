@@ -1,7 +1,6 @@
-"""Test-wide setup: Chameleon's (and chameleon_rs's) `CHAMELEON_*` settings are read from the
-environment when `chameleon.config` is imported, so a developer's shell (for example
-`CHAMELEON_EAGER=1`) would change what the tests see. They are cleared before anything imports
-either engine; tests that need one set it in a subprocess (`test_api.test_environment_settings`)."""
+"""Test-wide setup. Both engines read their `CHAMELEON_*` settings from the environment when they are
+imported, so a developer's shell could change what the tests see: the settings are cleared before
+anything imports either engine. A test that needs one sets it in a subprocess."""
 
 import os
 
@@ -13,8 +12,7 @@ import pytest
 
 
 def name_process(title: str) -> None:
-    """Names this process for Activity Monitor and `ps` (see bench/procname.py); a no-op without
-    the dev tool `setproctitle`."""
+    """Names this process for Activity Monitor and `ps`, where the dev tool `setproctitle` is installed."""
     try:
         import setproctitle
     except ImportError:
@@ -24,8 +22,6 @@ def name_process(title: str) -> None:
 
 @pytest.fixture(autouse=True, scope='module')
 def process_title(request):
-    """The process is named for what it is running: `chameleon-rs-race` during the thread tests,
-    `chameleon-rs-fuzz` during the hypothesis suites, `chameleon-rs-test` otherwise."""
     module = request.module.__name__.rpartition('.')[2]
     role = 'race' if module == 'test_threads' else 'fuzz' if module.endswith('_fuzz') else 'test'
     name_process(f'chameleon-rs-{role}')
@@ -33,8 +29,7 @@ def process_title(request):
 
 @pytest.fixture
 def configured(tmp_path):
-    """`tmp_path` as the template folder for `render_partial` (built-in partials resolve against
-    the configured folder, as chameleon_partials does); cleared afterwards."""
+    """`tmp_path`, configured as the template folder for the test."""
     import chameleon_rs
     import chameleon_rs._settings
 

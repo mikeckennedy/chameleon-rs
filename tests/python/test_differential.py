@@ -1,8 +1,5 @@
-"""Differential tests: chameleon_rs.PageTemplate against the reference chameleon.PageTemplate.
-
-Every case renders the same template with the same variables through both engines and
-requires byte-identical output, or the same exception type when the reference raises.
-"""
+"""The same template with the same variables through both engines: byte-identical output, or the
+same exception type when Chameleon raises."""
 
 from __future__ import annotations
 
@@ -347,7 +344,7 @@ def test_error_positions_are_code_points(source: str) -> None:
 
 
 def test_repeat_backup_happens_before_the_iterable() -> None:
-    # The iterable sees the outer binding (backup first, None assigned after evaluation).
+    # The iterable is evaluated while the name still has its outer value.
     source = '<p tal:repeat="i [i, i]">${i}</p>${i}'
     want, got = render_both(source, {'i': 'outer'})
     assert got == want == '<p>outer</p>\n<p>outer</p>outer'
@@ -365,8 +362,7 @@ def test_template_is_reusable_and_isolated() -> None:
 @pytest.mark.parametrize('first', range(0, 6000, 500))
 def test_generated_code_blocks_render_like_chameleon(first: int) -> None:
     # The name rewriting of blocks and expressions (`chameleon_rs._rewrite`), over shapes both
-    # engines render: 0.2.57 changed it for class bodies and broke a template builtin read
-    # inside a lambda (`KeyError: '__rs_tpl'`) and a `def`'s type parameters, which no test saw.
+    # engines render, such as a template builtin read inside a lambda and a `def`'s type parameters.
     import warnings
 
     import blockgen

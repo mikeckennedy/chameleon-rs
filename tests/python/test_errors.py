@@ -1,7 +1,7 @@
-"""Render-time errors (Phase 6a): `tal:on-error`, Chameleon's error tracking
-(`rcontext['__error__']`) and the formatted `RenderError`, global `tal:repeat`, and
-`<?python ?>` code blocks, each rendered by both engines and compared: the output, or the
-exception's type and its whole message (object addresses and generated ids normalized).
+"""Render-time errors: `tal:on-error`, Chameleon's error tracking (`rcontext['__error__']`) and the
+formatted `RenderError`, global `tal:repeat`, and `<?python ?>` code blocks, each rendered by both
+engines and compared: the output, or the exception's type and its whole message (object addresses
+and generated ids normalized).
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def same(source: str, **kw: Any) -> tuple[Any, ...]:
 
 
 def test_on_error_leaks_a_failed_bodys_defines_and_loop_names() -> None:
-    # Chameleon's generated code has no try/finally: dropping, not restoring (plan.md).
+    # Chameleon's generated code has no try/finally: names a failed body defined are not restored.
     source = '<div tal:on-error="x"><p tal:define="x 2"><b tal:repeat="i [7]">${i}${1/0}</b></p></div>|${x}|${i}'
     assert same(source) == ('ok', '<div>2</div>|2|7')
 
@@ -264,7 +264,7 @@ def test_recursion_errors_are_not_formatted(tmp_path: Path, configured: Path) ->
     with pytest.raises(RecursionError) as info:
         chameleon_rs.PageTemplateFile(str(tmp_path / 'me.pt'))()
     assert '- Expression:' not in str(info.value)
-    # An on-error handler doesn't catch it (Chameleon's #462).
+    # An on-error handler doesn't catch it.
     (tmp_path / 'page.pt').write_text('<p tal:on-error="string:deep">${render_partial("me.pt")}</p>')
     with pytest.raises(RecursionError):
         chameleon_rs.PageTemplateFile(str(tmp_path / 'page.pt'))()
@@ -361,8 +361,8 @@ def test_deferred_syntax_errors_report_their_own_token() -> None:
 
 
 def test_caught_errors_cost_does_not_grow_with_the_template() -> None:
-    # The error path resolves its token from a table built at compile time; it once rebuilt
-    # the line index and scanned the source per caught error (287x Chameleon on 421 KB).
+    # The error path resolves its token from a table built at compile time: it must not scan the
+    # source per caught error.
     import timeit
 
     body = (
@@ -379,10 +379,6 @@ def test_caught_errors_cost_does_not_grow_with_the_template() -> None:
     assert times['chameleon_rs'] < 5 * times['chameleon'] + 0.005, times
 
 
-# An `on-error` fallback whose static attribute has a filter from `tal:attributes` makes
-# Chameleon's compiler use `None` as an AST node, which fails (`AttributeError`) only when the
-# generated code is processed, after every expression of the template compiled: an invalid
-# expression anywhere in the template is reported instead (found by the async render fuzzer).
 FALLBACK_FILTER_ERRORS = [
     ('<p a="1" tal:on-error="string:E" tal:attributes="x; v | 1/z"></p>', 'ExpressionError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x; v | "></p>', 'ExpressionError'),
@@ -417,8 +413,8 @@ def test_an_expression_error_beside_a_fallback_with_static_attributes(source: st
     ],
 )
 def test_a_fallback_keeps_the_static_attributes_beside_a_dictionary(source: str, want: str) -> None:
-    # Chameleon's #449: the fallback kept filters on dictionaries it never evaluates, and the
-    # template didn't compile (`AttributeError: 'NoneType' object has no attribute '_fields'`).
+    # The fallback never evaluates the dictionary, so a key of it doesn't replace a static
+    # attribute.
     assert same(source, c=3, d={'a': 2}) == ('ok', want)
 
 
@@ -517,7 +513,7 @@ def compile_on_a_small_stack(source: str, kib: int, recursion_limit: int) -> str
 @pytest.mark.parametrize('source', DEEP_SOURCES.values(), ids=DEEP_SOURCES)
 def test_deep_python_does_not_overflow_a_small_stack(source: str, kib: int, recursion_limit: int) -> None:
     # Before 3.14, CPython's parser and compiler recurse to a fixed depth whatever stack is left:
-    # `ast.parse` of these killed the process on a small thread (Chameleon's too).
+    # `ast.parse` of these can kill the process on a small thread (Chameleon's too).
     compile_on_a_small_stack(source, kib, recursion_limit)
 
 
@@ -533,7 +529,7 @@ def test_nesting_chameleon_compiles_compiles_here_too(shape: str) -> None:
 
 
 def test_the_element_parser_api_raises_on_deep_nesting() -> None:
-    # `chameleon_rs.parser.ElementParser` converted its tree recursively, unguarded (SIGBUS).
+    # An unguarded recursive conversion of its tree overflows the native stack (SIGBUS).
     import subprocess
     import sys
 
@@ -579,7 +575,7 @@ def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
     assert results[0] == chameleon.PageTemplate(source)(items=[1, 2])
 
 
-# -- Errors through slot bodies (malthe/chameleon#447, #291, #259) --------------------------
+# -- Errors through slot bodies --------------------------------------------------------------
 
 SLOT_PAGE = """<div metal:use-macro="macro">
     <div metal:fill-slot="content"
@@ -630,7 +626,7 @@ USE_MACRO = ('macro', 'page.pt', '1', '22')
 @pytest.mark.parametrize(
     ('page', 'macro', 'kw', 'chameleons', 'ours'),
     [
-        # #447's first experiment: the macro has no expression before the slot.
+        # The macro has no expression before the slot.
         pytest.param(
             SLOT_PAGE,
             SLOT_MACRO_EMPTY,
@@ -639,7 +635,7 @@ USE_MACRO = ('macro', 'page.pt', '1', '22')
             [('value()', 'page.pt', '3', '25'), USE_MACRO],
             id='fill-condition',
         ),
-        # #447's second: Chameleon names the macro's last expression, which didn't fail.
+        # Chameleon names the macro's last expression, which didn't fail.
         pytest.param(
             SLOT_PAGE,
             SLOT_MACRO,
@@ -711,8 +707,8 @@ def test_error_in_a_slot_body_from_a_file(tmp_path: Path) -> None:
 
 
 def test_a_global_definition_that_fails_to_unpack_defines_nothing() -> None:
-    # The local assignment comes first: `rcontext` got the whole row under each name before
-    # it, which the next macro copied into the scope.
+    # The local assignment comes first, and fails: `rcontext` must not get the whole row under each
+    # name, which the next macro would copy into the scope.
     source = (
         '<i tal:on-error="string:bad row" tal:define="global (x,y) row"/>'
         """<b metal:use-macro="layout"/>${x | 'missing'}"""
@@ -728,7 +724,7 @@ def test_a_global_definition_that_fails_to_unpack_defines_nothing() -> None:
 @pytest.mark.parametrize('source', ['<i tal:repeat="(x,y) rows">${x}</i>', '<i tal:define="(x,y) rows[0]">${x}</i>'])
 @pytest.mark.parametrize('count', [1, 2, 3])
 def test_unpacking_raises_the_iterators_own_error(source: str, count: int) -> None:
-    # `next()` raised it: reported before a count that would have been one too many.
+    # Raised by `next()`, it is reported before a count that would have been one too many.
     def rows() -> Any:
         def row() -> Any:
             yield from range(count)

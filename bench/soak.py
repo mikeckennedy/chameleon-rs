@@ -177,7 +177,7 @@ class Soak:
             builtins={'site': 'S'},
             markdown=True,
             strict_tags=bool(n % 3),
-            # Setting it empties the cache, so seldom: it must fill up and evict too.
+            # Setting it empties the cache, so only seldom: it must fill up and evict too.
             markdown_cache=64 if n % 100 == 0 else None,
         )
 
@@ -489,7 +489,7 @@ def main() -> int:
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     grow = args.grow or (8.0 if args.minutes >= 30 else 32.0)
-    # A cancelled or failed render leaves the coroutines it hadn't come to: that's what stopping does.
+    # A cancelled or failed render never awaits the coroutines it hadn't come to yet.
     warnings.filterwarnings('ignore', message='.*was never awaited')
     if args.out:
         args.out.mkdir(parents=True, exist_ok=True)

@@ -1,5 +1,5 @@
-"""Real-site verification (plan.md, Phase 8): render every page of a web application with stock
-Chameleon and with chameleon-rs, and compare the HTML byte for byte.
+"""Real-site verification: render every page of a web application with stock Chameleon and with
+chameleon-rs, and compare the HTML byte for byte.
 
 The application is described by an *adapter*, a Python file given by path (it lives outside
 this repository, with the application). It defines:

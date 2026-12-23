@@ -1,11 +1,11 @@
-//! `render_async` (D9): a render that suspends on awaitable values.
+//! `render_async`: a render that suspends on awaitable values.
 //!
 //! [`RenderAwaitable`] is what `PageTemplate.render_async` awaits (through an `async def`, since
-//! `asyncio.create_task` takes only coroutines). It drives the resumable VM: when an
-//! expression's final value is awaitable, the VM suspends and the render delegates to the
-//! value's `__await__()` iterator as `yield from` does (`send`, `throw`, `close`), then resumes
-//! with its result, or raises its error at the suspended instruction (so `tal:on-error` sees
-//! it; cancellation is not an `Exception` and passes through).
+//! `asyncio.create_task` takes only coroutines). When an expression's final value is awaitable,
+//! the VM suspends and the render delegates to the value's `__await__()` iterator as
+//! `yield from` does, then resumes with its result, or raises its error at the suspended
+//! instruction (so `tal:on-error` sees it; cancellation is not an `Exception` and passes
+//! through).
 //!
 //! Between the calls that drive it, everything the render holds is kept without the GIL
 //! lifetime: the VM state (`Py` values), and the render-wide state ([`SavedRender`]: `rcontext`,
@@ -43,16 +43,14 @@ pub(crate) fn is_awaitable(value: &Bound<'_, PyAny>) -> PyResult<bool> {
 }
 
 /// Types checked in a render, with whether they define `__await__` (a render asks for every
-/// value; a type lookup costs ~50 ns). Not kept across a suspension.
+/// value). Not kept across a suspension.
 pub(crate) type AwaitTypes<'py> = std::cell::RefCell<Vec<(Bound<'py, PyType>, bool)>>;
 
 /// How many types [`AwaitTypes`] remembers.
 const AWAIT_TYPES: usize = 16;
 
 /// Whether `value` is `None` or an exact `str`, `int`, `bool`, `float`, `list`, `tuple`,
-/// `dict` or `bytes`, none of which `await` accepts: type pointer compares, inlined where a
-/// render checks each value (as an out-of-line call, the check cost a served 64 KiB page about
-/// 1.2 µs, nearly all of it the call). Anything else gets the full check.
+/// `dict` or `bytes`, none of which `await` accepts. Anything else gets the full check.
 #[allow(clippy::inline_always)] // the point: a call per value is the cost
 #[inline(always)]
 pub(crate) fn plainly_not_awaitable(value: &Bound<'_, PyAny>) -> bool {
@@ -139,14 +137,11 @@ fn await_iter<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
 
 /// A render in progress.
 struct Running {
-    /// The VM's state, moved to `drive`'s stack frame while the VM runs (`None` meanwhile), as
-    /// a synchronous render keeps it. Left in the box, its distance from the VM's own stack
-    /// variables depended on the caller's stack depth and on the process's address layout
-    /// (ASLR), and in many layouts the VM's stores to it and its loads from the stack falsely
-    /// aliased: served by a web framework (Linux arm64, 3.14), the VM loop itself took ~28%
-    /// longer under `await` than driven by `send(None)`, 4.6 to 7.2 µs a 64 KiB page, varying
-    /// by process. On the stack that cost was gone (1.0 to 2.8 µs over a hand render, as the
-    /// synchronous render costs).
+    /// The VM's state, moved to `drive`'s stack frame while the VM runs (`None` meanwhile).
+    /// Running the VM on it here in the box is slower: its distance from the VM's own stack
+    /// variables then depends on the caller's stack depth and on ASLR, and in many layouts
+    /// stores to it and loads from the stack falsely alias (the VM loop took about 28% longer
+    /// on Linux arm64).
     st: Option<VmState<Py<PyAny>>>,
     render: Option<SavedRender>,
     program: Py<Program>,
@@ -156,10 +151,9 @@ struct Running {
     inner: Option<Py<PyAny>>,
     started: bool,
     phase: Phase,
-    /// A native partial's render started for a concurrent placeholder: the coroutines in its
-    /// scope are the arguments its caller's expressions made for it, so a render that does not
-    /// end with its result closes those never started (else each is warned about as never
-    /// awaited when the page is cancelled or fails).
+    /// A native partial's render started for a concurrent placeholder. Its caller's expressions
+    /// made the coroutines in its scope for it, so a render that does not end with its result
+    /// closes those never started (see [`close_unstarted`]).
     owns_args: bool,
     /// The render returned its result.
     returned: bool,
@@ -170,15 +164,14 @@ enum Phase {
     /// The value the VM suspended on.
     Vm,
     /// The VM finished; the tasks started for placeholders (`crate::deferred`) are awaited
-    /// until each is done or one fails or is cancelled (`crate::deferred::wait_first_failure`,
-    /// so a failure ends the render at once, not once the tasks before it in the document are
-    /// done). `filled` holds the text of each entry done.
+    /// until each is done or one fails or is cancelled. A failure ends the render at once, not
+    /// once the tasks before it in the document are done. `filled` holds the text of each entry
+    /// done.
     Fill { entries: Vec<Deferred>, filled: Vec<Option<(Vec<u8>, bool)>> },
     /// The render failed (or was cancelled) with `error` while tasks it started were running:
-    /// they were cancelled and are awaited (`asyncio.gather(..., return_exceptions=True)`), so
-    /// their `finally` blocks have run when the error is raised, as a `TaskGroup` does. (The
-    /// exception object, not a `PyErr`: `__traverse__` visits it, since its traceback's frames
-    /// may refer back to this render.)
+    /// they were cancelled and are awaited, so their `finally` blocks have run when the error
+    /// is raised, as a `TaskGroup` does. `error` is the exception object, not a `PyErr`, so that
+    /// `__traverse__` can visit it: its traceback's frames may refer back to this render.
     Joining { error: Option<Py<PyBaseException>> },
 }
 
@@ -262,10 +255,10 @@ enum Outcome {
 
 /// The error a render raises once the tasks it cancelled are done: its own, unless the join
 /// itself was interrupted by something that is not an `Exception` (the render's task
-/// cancelled, a `KeyboardInterrupt`), or by any exception thrown in (`throw()`): that passes
-/// through, with the render's error as its context, so cancellation is never lost
-/// (`asyncio.timeout`, `TaskGroup` and a client disconnect rely on the `CancelledError` coming
-/// back) and a thrown exception surfaces where the render waits, as in a coroutine.
+/// cancelled, a `KeyboardInterrupt`) or by any exception thrown in (`throw()`). That passes
+/// through, with the render's error as its context: `asyncio.timeout`, `TaskGroup` and a
+/// client disconnect rely on the `CancelledError` coming back, and a coroutine raises a thrown
+/// exception where it waits.
 fn joined(py: Python<'_>, error: Option<Py<PyBaseException>>, event: Event, thrown: bool) -> PyErr {
     let error = error.map(|e| PyErr::from_value(e.into_bound(py).into_any()));
     if let Event::Awaited(Err(interrupt)) = event
@@ -427,9 +420,8 @@ impl Running {
             // The wait itself interrupted (the render's task cancelled), an exception thrown
             // in, or the wait failing with every task still pending (a driver that resumed the
             // render before its task was done: awaiting the task again would fail the same
-            // way, forever): raised as it is (the tasks are then cancelled and joined).
+            // way, forever). Raised as it is; the tasks are then cancelled and joined.
             Event::Awaited(Err(error)) => Err(Outcome::Raise(error)),
-            // The wait ended: the results of the tasks done.
             Event::Awaited(Ok(_)) => self.fill_done(py),
         }
     }
@@ -698,9 +690,9 @@ pub(crate) fn is_coroutine(value: &Bound<'_, PyAny>) -> PyResult<bool> {
 }
 
 /// Closes each coroutine in `scope`'s own dict that never started (`inspect.getcoroutinestate`
-/// is `CORO_CREATED`), as dropping one the render would have awaited (see `Running::owns_args`).
-/// Only one that nothing else holds: a coroutine from the model may be awaited by the template
-/// that passed it, or by the next partial.
+/// is `CORO_CREATED`): the arguments of a partial that will not await them, which Python would
+/// otherwise warn were never awaited. Only one that nothing else holds: a coroutine from the
+/// model may be awaited by the template that passed it, or by the next partial.
 pub(crate) fn close_unstarted(py: Python<'_>, scope: &Bound<'_, Scope>) {
     // The references `sys.getrefcount` counts for a value the scope alone holds: its dict, the
     // list of values, the item, the call's argument.
@@ -821,9 +813,8 @@ impl RenderAwaitable {
 
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         let Some(running) = &self.running else { return Ok(()) };
-        // `st` is `None` only while `drive` runs the VM, when PyO3 skips `__traverse__` (the
-        // object is mutably borrowed), so the `None` case is not reached. Keep the check anyway:
-        // it is defence in depth should that ever change.
+        // `st` is `None` only while `drive` runs the VM, and PyO3 skips `__traverse__` then (the
+        // object is mutably borrowed).
         if let Some(st) = &running.st {
             let mut result = Ok(());
             st.for_each_value(|v| {
@@ -892,9 +883,8 @@ fn step(slf: &Bound<'_, RenderAwaitable>, input: Input) -> PyResult<Py<PyAny>> {
 }
 
 /// PEP 479, as a coroutine: a `StopIteration` raised by the render (an expression calling
-/// `next()` on an exhausted iterator) must not end it as if it returned, so it becomes
-/// `RuntimeError`, caused by it. (Raised out of `__next__`, the awaiting coroutine would take
-/// it for the render's result, its args.)
+/// `next()` on an exhausted iterator) becomes a `RuntimeError` caused by it. Unchanged, it
+/// would leave `__next__` and the awaiting coroutine would take it for the render's result.
 fn stop_iteration_raised(py: Python<'_>, e: PyErr) -> PyErr {
     if !is_stop_iteration(py, &e) {
         return e;

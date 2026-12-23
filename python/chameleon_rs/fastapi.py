@@ -28,8 +28,8 @@ round, the route registers the bare view and the template never renders. An app 
   process-wide configuration (the same as ``chameleon_rs.configure``, so it also tells
   ``render_partial`` where templates live); ``app`` adds the startup check (settings stay
   process-wide: a FastAPI view has no app context to find per-app settings in). ``global_init``
-  is fastapi-chameleon's call: it configures the views only, as it always did, and its
-  ``cache_init=True`` ignores a second call.
+  is fastapi-chameleon's call: it configures the views only, and its ``cache_init=True`` ignores
+  a second call.
 - ``@template``, ``@template()``, ``@template('home/index.pt', mimetype=..., status_code=...)``
   (``content_type=`` is accepted too): renders what the view returns (a ``dict``, any
   ``Mapping``, a dataclass or a Pydantic-like model) and builds a ``fastapi.Response``; a
@@ -85,8 +85,8 @@ __all__ = [
     'template',
 ]
 
-# fastapi-chameleon's module state: the configured folder (or 'templates', which a bare
-# `@template` falls back to when nothing was configured before the view was decorated).
+# fastapi-chameleon's module state, the folder a bare `@template` looks in: the configured one, or
+# 'templates' when a view was decorated before anything was configured.
 template_path: Optional[str] = None
 
 
@@ -113,8 +113,6 @@ class FastAPIChameleonGenericException(ErrorPage, FastAPIChameleonException):
 
 
 class _FastAPI(StarletteIntegration):
-    # Starlette's part (responses, routes, the startup hooks), with fastapi-chameleon's names
-    # and response class.
     name = 'fastapi'
     module = __name__
     error = FastAPIChameleonException
@@ -152,8 +150,8 @@ def configure(
     ``@template`` wrapped it (``@template`` written above ``@app.get``) raises
     ``chameleon_rs.web.DecoratorOrderError``. Sub-routers and mounted apps are included. With
     only ``app`` given, the settings are left as they are. ``check_order=False`` turns the check
-    off, for an app whose routes call a function raw that is also used through a ``@template``
-    wrapper not routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
+    off, for an app that routes an undecorated function on purpose while its ``@template``
+    wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
 
     ``builtins``: names every template can use without the view passing them (pages and
     partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
@@ -222,13 +220,13 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
 
 
 def _sync() -> None:
-    # Called by `_settings.install`: fastapi-chameleon's `template_path` module state.
+    # `_settings.install` calls this after every change.
     global template_path
     template_path = _fastapi.template_path()
 
 
 _settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the legacy global already says so
+_sync()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -249,7 +247,7 @@ def response(
     template_file: str, mimetype: str = 'text/html', status_code: int = 200, **template_data: Any
 ) -> fastapi.Response:
     """Renders a template to a ``fastapi.Response``. (As in fastapi-chameleon, every keyword
-    but ``mimetype`` and ``status_code`` is the model.)"""
+    but ``mimetype`` and ``status_code`` goes to the model.)"""
     html = render(template_file, **template_data)
     return fastapi.Response(content=html, media_type=mimetype, status_code=status_code)
 
@@ -356,8 +354,7 @@ def generic_error(template_file: str, status_code: int, template_data: Optional[
     raise FastAPIChameleonGenericException(template_file, status_code, msg, template_data=template_data)
 
 
-# fastapi-chameleon's submodules (`fastapi_chameleon.engine`, `fastapi_chameleon.exceptions`)
-# are this module (`chameleon_rs.compat.install()` maps their names here).
+# `fastapi_chameleon.engine` and `fastapi_chameleon.exceptions` are this module (`compat.INTEGRATIONS`).
 engine = exceptions = sys.modules[__name__]
 
 __author__ = 'Michael Kennedy <michael@talkpython.fm>'

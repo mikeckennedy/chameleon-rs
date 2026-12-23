@@ -39,9 +39,8 @@ pub(crate) enum Resolved {
 #[derive(Debug, Default)]
 pub(crate) struct Table {
     pub(crate) values: Vec<Option<Resolved>>,
-    /// The names each expression site reads and writes (D9): an interpolation's is the union
-    /// of its parts'. Kept here, by site, for the analyses that need them (concurrent
-    /// evaluation, last use), not in the tree.
+    /// The names each expression site reads and writes: an interpolation's are the union of its
+    /// parts'.
     pub(crate) free: Vec<Option<FreeVars>>,
     /// The sites whose code makes their function a generator (see
     /// [`ExprCompiler::is_generator`]).
@@ -62,8 +61,8 @@ impl Table {
     }
 }
 
-/// The engine of `${...}` interpolation with escape `escape` (`char_escape` is empty for
-/// CDATA and text mode).
+/// The [`Engine::escape`] of a `${...}` interpolation: `None` for CDATA and text mode, where
+/// Chameleon's `char_escape` is empty.
 fn interp_escape(escape: Escape) -> Option<Escape> {
     (escape != Escape::Structure).then_some(escape)
 }

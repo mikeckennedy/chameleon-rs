@@ -6,7 +6,7 @@
 //! Expressions are parsed by an injected [`ExprCompiler`] at compile time and evaluated by
 //! an injected [`Runtime`] at render time; `chameleon-py` implements both over Python.
 //!
-//! See `docs/architecture.md` (D1-D3, D6) for the decisions behind this split.
+//! See `docs/architecture.md` for the decisions behind this split.
 
 mod compile;
 mod entities;
@@ -65,7 +65,7 @@ pub mod testing {
     pub use crate::source::check_len;
     pub use crate::tokenize::{pattern, tokenize, tokenize_text};
 
-    /// [`parse`] with its error converted the way [`crate::compile`] converts it.
+    /// [`parse`] with its error converted the way [`crate::compile()`] converts it.
     pub fn parse_tokens<E>(
         src: &str,
         tokens: &[crate::Span],

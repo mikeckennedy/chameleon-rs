@@ -42,7 +42,7 @@ re_continuation = re.compile(r'\\\s*$', re.MULTILINE)
 # Chameleon's base class for TALES expression types, vendored for custom types that subclass
 # it (z3c.pt does): a subclass's `translate(expression, target)` returns statements for one
 # pipe alternative; `__call__` chains the alternatives with `try`/`except`, which the AST
-# bridge (D11) compiles.
+# bridge compiles.
 
 
 def resolve_global(value):
@@ -178,9 +178,8 @@ class _NativeExpr:
 
 
 # The types below compile natively when a template names them. Their methods are Chameleon's,
-# for the code that calls them from Python instead: a subclass (z3c.pt's `PythonExpr` calls
-# `translate`, its `ExistsExpr` prefixes `nocall:`) or a custom type that delegates to one.
-# Those calls go through the AST bridge.
+# for a subclass (z3c.pt has some) or a custom type that calls them from Python, through the
+# AST bridge.
 
 
 class PythonExpr(TalesExpr):
@@ -428,7 +427,6 @@ class ExpressionParser:
         try:
             factory = self.factories[prefix]
         except KeyError as exc:
-            # An error of the expression since Chameleon's #460 (it was a `LookupError`).
             raise ExpressionError(f'Unknown expression type: {exc!s}.', source) from None
 
         return factory(expression)

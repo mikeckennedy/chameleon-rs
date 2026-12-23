@@ -1,6 +1,4 @@
-"""The `markdown:` expression type (Phase 11b): `configure(markdown=...)`, each profile option,
-the escaping default, fallbacks and empty values, macros, `render_async`, the cache, and
-concurrent renders. The CommonMark and GFM spec examples run in Rust
+"""The `markdown:` expression type. The CommonMark and GFM spec examples run in Rust
 (`crates/chameleon-core/tests/markdown_spec.rs`)."""
 
 from __future__ import annotations
@@ -184,8 +182,7 @@ def test_render_async() -> None:
 
 
 def test_render_async_awaits_the_text() -> None:
-    # An awaitable `markdown:` value is awaited, then converted (as `structure:`'s, D9): its
-    # repr was once converted instead, and the coroutine never ran.
+    # An awaitable value is awaited, then converted, as `structure:`'s is: not its repr.
     chameleon_rs.configure(markdown=True)
 
     async def body() -> str:
@@ -441,7 +438,7 @@ def test_the_cache_limits_bytes() -> None:
 
 
 def test_the_cache_counts_the_html_strs_real_size() -> None:
-    # One astral character makes the whole `str` 4 bytes a character: counting its UTF-8 let
+    # One astral character makes the whole `str` 4 bytes a character: counting its UTF-8 would let
     # the cache hold up to 4 times its byte limit.
     import sys
 

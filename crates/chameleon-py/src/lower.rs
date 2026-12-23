@@ -2,10 +2,8 @@
 // the attribute rule from tales.py (`transform_attribute`, `lookup_attr`), modified: CPython's
 // `ast` is lowered to the native fast-path tree instead of being rewritten and compiled.
 
-//! Lowering CPython's `ast` to the fast-path tree (D4): the census's node types, in its order
-//! (`Name`, `Attribute`, `Constant`, `Call`, `not`, `Subscript`, `Compare`, `IfExp`, `BoolOp`,
-//! then arithmetic, literals and slices). Anything else returns `None` and the whole
-//! expression takes the exact fallback.
+//! Lowering CPython's `ast` to the fast-path tree. Anything it does not handle returns `None`,
+//! and the whole expression takes the exact fallback.
 
 use pyo3::intern;
 use pyo3::prelude::*;
@@ -17,8 +15,9 @@ use chameleon_core::{DefaultAlias, ExprContext};
 use crate::compiler::PyExprCompiler;
 use crate::expr::{BinaryOp, CmpOp, Expr, UnaryOp, lookup_attr};
 
-/// Builtins that read the frame they are called from (with no argument, or always): not
-/// called natively, where there is no Python frame of the expression's.
+/// Builtins that read the frame they are called from (with no argument, or always). A native
+/// call has no Python frame for them; the fallback's function has one, whose locals hold
+/// `econtext` as Chameleon's render function's do.
 const FRAME_BUILTINS: [&str; 6] = ["locals", "vars", "dir", "globals", "eval", "exec"];
 
 impl<'py> PyExprCompiler<'_, 'py> {
@@ -102,7 +101,8 @@ impl<'py> PyExprCompiler<'_, 'py> {
 
     /// A part of a `render_partial` call (its path, an argument, the call itself). Once a
     /// code block has defined names, each part goes through the fallback, whose rewriter
-    /// knows them: lowered, `v=helper(21)` looked `helper` up in the scope, a `NameError`.
+    /// knows them: lowered, a block's `helper` would be looked up in the scope and raise
+    /// `NameError`.
     fn part(&mut self, node: &Bound<'py, PyAny>, cx: ExprContext<'_>) -> PyResult<Option<Expr>> {
         if self.local_names.as_ref().is_none_or(PySetMethods::is_empty) {
             return self.lower(node, cx);
@@ -134,8 +134,7 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 node.getattr(intern!(py, $name))?
             };
         }
-        // An operand CPython's compiler may fold with: a literal constant (not an alias such
-        // as `attrs` or the default marker, which are constants of ours, not of the code).
+        // An operand CPython's compiler may fold with.
         let literal = |e: &Expr| matches!(e, Expr::Const(c) if is_literal(c.bind(py)));
         let kind = kind(node)?;
         Ok(Some(match kind.as_str() {
@@ -174,8 +173,6 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 if self::kind(&callee)? == "Name"
                     && FRAME_BUILTINS.contains(&callee.getattr(intern!(py, "id"))?.extract::<String>()?.as_str())
                 {
-                    // They read the frame that calls them: the fallback's function, whose
-                    // locals hold `econtext` as Chameleon's render function's do.
                     return Ok(None);
                 }
                 let func = sub!(callee);
@@ -210,7 +207,7 @@ impl<'py> PyExprCompiler<'_, 'py> {
                     "Invert" => UnaryOp::Invert,
                     _ => return Ok(None),
                 };
-                // `-1.5` is one constant if CPython's compiler folds it (see `fold`).
+                // `-1.5` is one constant if CPython's compiler folds it.
                 if literal(&operand)
                     && let Some(folded) = self.fold(node)?
                 {

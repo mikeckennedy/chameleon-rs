@@ -1,9 +1,8 @@
-"""Shared pieces of the web framework integrations (``chameleon_rs.flask``,
-``chameleon_rs.fastapi``, ``chameleon_rs.starlette``, ``chameleon_rs.robyn``): the exceptions
-every integration raises, and the conversion of a view's return value to a template model.
-Imports only the standard library.
+"""Shared pieces of the web framework integrations: the exceptions every integration raises,
+and the conversion of a view's return value to a template model. Imports only the standard
+library.
 
-Each integration's old exception names (``FlaskChameleonException``, ...) are subclasses of
+The original libraries' exception names (``FlaskChameleonException``, ...) are subclasses of
 these, so ``except chameleon_rs.web.TemplateError`` catches all of them and old ``except``
 clauses keep working.
 """
@@ -58,8 +57,8 @@ class TemplateNotFound(TemplateError, ValueError, LookupError):
     ``chameleon_rs.robyn.ChameleonTemplate`` (the ``JinjaTemplate`` drop-in), with the message
     ``Template not found: {name}.``; code moving from Jinja catches it where it caught
     ``jinja2.TemplateNotFound``. A ``ValueError`` (as Chameleon's loader raises) and a
-    ``LookupError``. ``PageTemplateLoader`` and the other integrations raise Chameleon's plain
-    ``ValueError``, unchanged."""
+    ``LookupError``. ``PageTemplateLoader`` and the decorator APIs raise Chameleon's plain
+    ``ValueError``."""
 
 
 class DecoratorOrderError(TemplateError):

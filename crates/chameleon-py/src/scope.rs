@@ -1,5 +1,5 @@
 // Ported from Chameleon's src/chameleon/utils.py (`Scope`), modified: a native dict subclass
-// whose root dict is a Rust field (D5).
+// whose root dict is a Rust field.
 
 //! The template scope: a two-level mapping, the local dict first, then a shared root.
 
@@ -111,12 +111,10 @@ impl Scope {
     pub(crate) fn copy<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, Self>> {
         let root = Self::root_or_self(slf).unbind();
         let copy = Bound::new(slf.py(), Self { root: Some(root) })?;
-        // `Scope(self)`: `dict.__init__` on a dict subclass with its own `__iter__` takes the
-        // slow path, `self[key]` for each local key in order, which (local first) is the
-        // local value: the same as copying the local items directly.
-        // (A snapshot of the local items, `PyDict_Items`: PyO3's dict iterator panics if the
-        // dict changes size, which a key's `__hash__` or another thread can do; `dict.update`
-        // would take the subclass's `__iter__`, and copy the root's keys too.)
+        // The local items only, as Chameleon's `Scope(self)` copies them: `dict.__init__` reads
+        // `self[key]` for each local key, which is the local value. Over a snapshot
+        // (`PyDict_Items`): PyO3's dict iterator panics if the dict changes size, which a key's
+        // `__hash__` or another thread can do.
         let target = copy.as_super();
         for item in slf.as_super().items().iter() {
             let (key, value): (Bound<'py, PyAny>, Bound<'py, PyAny>) = item.extract()?;

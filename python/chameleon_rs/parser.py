@@ -1,6 +1,6 @@
 # Ported from Chameleon's src/chameleon/parser.py, modified: the regexes and helper functions
 # are verbatim (pure Python utilities); `ElementParser` runs the Rust parser (an exact port of
-# Chameleon's, D7) over the token stream and builds Chameleon's items from its result.
+# Chameleon's) over the token stream and builds Chameleon's items from its result.
 """The element parser: a token stream (``iter_xml``) becomes ``(kind, args)`` items with
 start and end tags matched, as Chameleon's ``ElementParser`` yields them."""
 

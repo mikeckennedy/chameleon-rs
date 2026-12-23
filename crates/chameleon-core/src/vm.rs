@@ -8,13 +8,13 @@
 // `visit_Target`, and `ExpressionTransform.visit_Translate`), modified: implemented as
 // bytecode run by a resumable VM.
 
-//! The program, its bytecode, and the VM that runs it (D2, D3).
+//! The program, its bytecode, and the VM that runs it.
 //!
 //! The VM is generic over a [`Runtime`] that owns values and their semantics (Python objects
 //! in `chameleon-py`). All per-render state lives in [`VmState`], which holds only runtime
-//! values, so a render can stop at any instruction and resume later (D9): an instruction
-//! either completes or leaves no trace, and a value delivered by [`VmState::resume_with`]
-//! takes the place of the expression the instruction was evaluating.
+//! values, so a render can stop at any instruction and resume later: an instruction either
+//! completes or leaves no trace, and a value delivered by [`VmState::resume_with`] takes the
+//! place of the expression the instruction was evaluating.
 //!
 //! A program holds several functions, as Chameleon's generated module does: the main render
 //! function, one per `metal:define-macro`, and one per `metal:fill-slot` body (a closure of
@@ -40,7 +40,7 @@ pub struct TextRef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct NameId(pub u32);
 
-/// How a value reaches the output (Chameleon converts in different steps for each, D6).
+/// How a value reaches the output (Chameleon converts in different steps for each).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
     /// `tal:content` / `tal:replace`: converted once and appended; a non-`str` result is an
@@ -96,8 +96,8 @@ pub(crate) struct AttrInfo {
     pub(crate) suffix: TextRef,
     /// What the `default` marker converts to (`None` drops the attribute).
     pub(crate) default: Option<TextRef>,
-    /// What the `default` marker writes instead of `prefix default suffix`: a valueless
-    /// attribute (`checked`) as written, for `Op::AttrValue`.
+    /// What the `default` marker writes instead of `prefix default suffix`, for
+    /// `Op::AttrValue`: a valueless or unquoted attribute (`checked`, `href=old`) as written.
     pub(crate) as_written: Option<TextRef>,
     /// `(start, len)` in [`Tables::filters`].
     pub(crate) filters: (u32, u32),
@@ -149,7 +149,8 @@ pub(crate) enum TrValue {
     /// value the attribute's name, anything else `None`.
     Boolean { expr: ExprId, name: TextRef, default: Option<TextRef> },
     /// A lone `${...}` in a translated attribute: quoted, then `emit_convert`; for a boolean
-    /// attribute (`boolean` is its name) a false value is `None` and a true result the name.
+    /// attribute (`boolean` is its name) a false value or result is `None` and a true result
+    /// the name.
     Lone { expr: ExprId, esc: Escape, boolean: Option<TextRef> },
     /// One `${name}` of an implicitly translated interpolation: quoted (`assign_text`), the
     /// mapping's value.
@@ -488,7 +489,7 @@ pub struct Program {
     /// The entries (sorted) of the functions that may run with their caller's scope instead
     /// of a copy of it (see [`Program::mark_scope_sharing`]).
     shares_scope: Vec<u32>,
-    /// The last render's output size, used as the next buffer's capacity (D6).
+    /// See [`Program::record_size`].
     capacity: AtomicUsize,
 }
 
@@ -525,14 +526,12 @@ impl Program {
         }
     }
 
-    /// Finds the functions (macros, slot bodies) that cannot tell whether they run with a
-    /// copy of their caller's scope (Chameleon's `econtext.copy()`) or with that scope itself:
-    /// no instruction writes the scope (no `tal:define`, `tal:repeat`, `tal:on-error`, code
-    /// block, macro call or slot fill) and every expression only reads names
-    /// (`expr_reads_only`: its free variables are known and it assigns none; `econtext` used
-    /// as a value or a custom expression type is not). Then the copy holds the same names,
-    /// lookups give the same values, and nothing is written to either, so a call can skip
-    /// the copy (Phase 10).
+    /// Finds the functions (macros, slot bodies) that can run with their caller's scope itself
+    /// instead of a copy of it (Chameleon's `econtext.copy()`), because nothing in them writes
+    /// to it: no instruction does (`tal:define`, `tal:repeat`, `tal:on-error`, a code block, a
+    /// macro call, a slot fill), and every expression only reads names. `expr_reads_only` must
+    /// be false for an expression whose names are not known (`econtext` used as a value, a
+    /// custom expression type).
     pub fn mark_scope_sharing(&mut self, expr_reads_only: impl Fn(ExprId) -> bool) {
         let mut sharing = Vec::new();
         let mut start = 0usize;
@@ -836,9 +835,9 @@ impl Program {
 #[derive(Debug)]
 pub enum Step<V> {
     Ready(V),
-    /// The value must be awaited; the render suspends and resumes with the result (D9).
+    /// The value must be awaited; the render suspends and resumes with the result.
     Suspend(V),
-    /// Run another program in a new frame writing into this output (a native partial, D3).
+    /// Run another program in a new frame writing into this output (a native partial).
     /// Only returned where [`Eval::eval`] was asked for an emitted value.
     Call(Call<V>),
 }
@@ -881,11 +880,11 @@ pub struct Fill<V> {
     /// (see [`Extra::helpers`]). `None` for a fill defined in a render function (main or
     /// macro): its helpers use `i18n`.
     pub helpers: Option<Box<I18n<V>>>,
-    /// What the function that defines it keeps for its code blocks (their namespace), which
-    /// each run of the body starts from: Chameleon's fill is a closure of that
-    /// function, so it reads the `def`s and imports of a `<?python ?>` block there, and what
-    /// it binds itself is its own. Set by the runtime when the fill is
-    /// registered ([`Macros::fill_slot`]); `None` when that function has none yet.
+    /// The code-block namespace of the function that defines it, which each run of the body
+    /// starts from: Chameleon's fill is a closure of that function, so it reads the `def`s and
+    /// imports of a `<?python ?>` block there, while what it binds is its own. Set by the
+    /// runtime when the fill is registered ([`Macros::fill_slot`]); `None` when that function
+    /// has made none by then.
     pub names: Option<V>,
 }
 
@@ -1000,8 +999,7 @@ pub enum NameValue {
     Pieces(Vec<Wtf8Buf>),
 }
 
-/// The values a runtime works with (D2). The VM is generic over the sub-traits below; a
-/// runtime implements them all and gets [`Runtime`] through the blanket impl.
+/// The values a runtime works with, and the base of the traits [`Runtime`] combines.
 pub trait Values {
     type Value;
     type Error;
@@ -1034,8 +1032,8 @@ pub trait Eval: Values {
     /// A native partial's frame returned.
     fn partial_returned(&mut self) {}
     /// Whether the native partial just returned as [`Step::Call`] should render on its own,
-    /// concurrently, instead of in a frame (opt-in concurrency, D9). Asked for every partial
-    /// call, so it must be cheap.
+    /// concurrently, instead of in a frame (opt-in). Asked for every partial call, so it must
+    /// be cheap.
     fn wants_defer(&mut self) -> bool {
         false
     }
@@ -1050,7 +1048,7 @@ pub trait Eval: Values {
     /// final: the embedding may start awaiting it concurrently instead and return the
     /// placeholder to write (it converts the result for `esc` and `stage` and fills it in when
     /// the render ends; `at` is where an error of the value is reported), or give the value
-    /// back to suspend on (opt-in, D9).
+    /// back to suspend on (opt-in).
     fn defer_value(
         &mut self,
         value: Self::Value,
@@ -1121,7 +1119,7 @@ pub trait Loops: Values {
 /// Errors: `tal:on-error` and Chameleon's per-function error records. The defaults suit
 /// runtimes without error tracking (every error is catchable, nothing is recorded).
 pub trait Errors: Values {
-    /// Whether `tal:on-error` catches the error (`except Exception`).
+    /// Whether `tal:on-error` catches the error (an `Exception`, but not `RecursionError`).
     fn is_catchable(&mut self, error: &Self::Error) -> bool {
         let _ = error;
         true
@@ -1154,10 +1152,10 @@ pub trait Errors: Values {
     }
     /// The error for too many nested frames (`RecursionError`).
     fn recursion_error(&mut self) -> Self::Error;
-    /// How deep calls may nest, in [`Call::cost`] units, before [`Errors::recursion_error`]:
-    /// asked once per render, when nesting first gets deep. Chameleon's macros are Python
-    /// functions, so its limit is the interpreter's recursion limit minus the frames already
-    /// on the stack.
+    /// How deep calls may nest, in [`MacroStep::Frame`]'s `cost` units, before
+    /// [`Errors::recursion_error`]: asked once per render, when nesting first gets deep.
+    /// Chameleon's macros are Python functions, so its limit is the interpreter's recursion
+    /// limit minus the frames already on the stack.
     fn frame_budget(&mut self) -> usize {
         DEFAULT_FRAME_BUDGET
     }
@@ -1240,12 +1238,12 @@ pub trait Translate: Values {
     fn convert_value(&mut self, value: Self::Value) -> Result<Self::Value, Self::Error>;
 }
 
-/// Everything the VM needs from its embedding (D2).
+/// Everything the VM needs from its embedding: a runtime implements each trait, and the
+/// blanket impl gives it this one.
 pub trait Runtime: Eval + Names + Loops + Errors + Attrs + Macros + Translate {}
 
 impl<T: Eval + Names + Loops + Errors + Attrs + Macros + Translate> Runtime for T {}
 
-/// A runtime's value and error types.
 type Val<R> = <R as Values>::Value;
 type Err<R> = <R as Values>::Error;
 
@@ -1349,12 +1347,11 @@ struct Extra<V> {
     /// For a slot body: the i18n settings its conversion helpers use, when they may differ
     /// from its own. Chameleon's `__convert` and `__quote` are closures of the render function
     /// (main or macro) the body belongs to, so a value they translate gets that function's
-    /// `__i18n_domain`, `__i18n_context` and `target_language`, while the body's inline
-    /// conversion and its `translate` calls use the body's own (which its `i18n:domain`,
-    /// `i18n:context` and `i18n:target` change). The body starts with that function's settings
-    /// as they were where the fill was defined (the function is suspended in the call that
-    /// runs the body), so this is `None` until the body changes its own
-    /// ([`VmState::keep_helpers`]), or set from the fill for a fill defined in a slot body.
+    /// settings, while the body's inline conversion and its `translate` calls use the body's
+    /// own (which its `i18n:domain`, `i18n:context` and `i18n:target` change). The body starts
+    /// with that function's settings, which cannot change while it runs (the function is
+    /// suspended in the call that runs the body), so this is `None` until the body changes its
+    /// own ([`VmState::keep_helpers`]), or set from the fill for a fill defined in a slot body.
     helpers: Option<Box<I18n<V>>>,
     /// For a slot body: its fill's [`Fill::names`].
     names: Option<V>,
@@ -1393,7 +1390,8 @@ fn is_plain<V>(i18n: &I18n<V>) -> bool {
     i18n.domain.is_none() && i18n.context.is_none() && i18n.target_language.is_none()
 }
 
-/// The single unwind stack (D3): everything a frame has entered and must leave.
+/// An entry of the unwind stack, which holds everything the frames have entered and must
+/// leave.
 #[derive(Debug)]
 enum Unwind<V> {
     Loop {
@@ -1424,11 +1422,10 @@ enum Unwind<V> {
     },
     /// An i18n setting's previous value.
     I18n(Backup<V>),
-    /// An `i18n:translate` stream: where it starts, which translation of which program, and
-    /// the value of each of its names so far.
+    /// An `i18n:translate` stream and where it starts.
     Translate {
         mark: Mark,
-        /// Boxed: the unwind stack's entries stay small (they are moved on every push).
+        /// Boxed so the unwind stack's entries, which are moved on every push, stay small.
         translation: Box<OpenTranslation>,
     },
     /// An `i18n:name` stream: where it starts, and which name of which program.
@@ -1441,7 +1438,7 @@ enum Unwind<V> {
     Capture(Mark),
 }
 
-/// An open `i18n:translate`: which translation of which program, and its names' values.
+/// An open `i18n:translate`: which translation of which program, and its names' values so far.
 #[derive(Debug)]
 struct OpenTranslation {
     program: Arc<Program>,
@@ -1456,8 +1453,8 @@ enum Backup<V> {
     Target(Option<V>),
 }
 
-/// Per-render state (D2): frames, the unwind stack and the output. Holds only runtime
-/// values, so a suspended render can be stored and resumed.
+/// Per-render state: frames, the unwind stack and the output. Holds only runtime values, so a
+/// suspended render can be stored and resumed.
 #[derive(Debug)]
 pub struct VmState<V> {
     frames: Vec<Frame<V>>,
@@ -1558,8 +1555,8 @@ impl<V> VmState<V> {
         Ok(())
     }
 
-    /// Calls `f` on every runtime value the state holds (for a garbage collector's
-    /// `__traverse__` once suspended renders live in Python objects).
+    /// Calls `f` on every runtime value the state holds (for the `__traverse__` of a Python
+    /// object that holds a suspended render).
     pub fn for_each_value(&self, mut f: impl FnMut(&V)) {
         for frame in &self.frames {
             if let Some(shadowed) = &frame.shadowed {
@@ -1606,7 +1603,7 @@ impl<V> VmState<V> {
     /// Whether output written now is final: no `tal:on-error` body (which may truncate it),
     /// translation or `i18n:name` stream, capture or boolean attribute (which take it back
     /// as text) is open in any frame. A placeholder written then stays in the output, in
-    /// place, until the render ends (slot bodies move text, placeholders with it).
+    /// place, until the render ends.
     #[must_use]
     pub fn can_defer(&self) -> bool {
         !self.unwind.iter().any(|e| {
@@ -1666,8 +1663,8 @@ impl<V> VmState<V> {
 
     /// A translation stream's (or capture's) text: removed from the output after `mark`. The
     /// active frame's fallback mark, if it pointed into the stream, moves to its start: the
-    /// stream's text is gone (Chameleon's register then indexes the inner stream's items in
-    /// the outer stream, which is not modelled: see architecture.md, Phase 6b amendments).
+    /// stream's text is gone. (Chameleon's register then indexes the inner stream's items in
+    /// the outer stream, which is not reproduced: see `docs/architecture.md`.)
     fn take_text<E>(&mut self, mark: Mark) -> Result<Wtf8Buf, VmError<E>> {
         if let Some(frame) = self.frames.last_mut()
             && frame.fallback > mark
@@ -1753,7 +1750,7 @@ struct Pushed<V> {
     on_return: OnReturn,
     kind: Kind,
     slots: Vec<Option<V>>,
-    /// For a slot body: its own i18n settings and helpers' settings.
+    /// For a slot body.
     fill: Option<FillFrame<V>>,
     /// The caller's `__token` is reset before the call (an internal macro call).
     reset_token: bool,
@@ -1823,7 +1820,8 @@ pub fn run<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R) -> Result<Done<Val<
         return Err(VmError::Internal("run on a suspended render without resume_with"));
     }
     // Each program the render runs, held once: cloning a frame's `Arc` at every frame switch
-    // made each partial call update a count every thread rendering that template shares.
+    // would make each partial call update a count shared by every thread rendering that
+    // template.
     let mut programs: Vec<Arc<Program>> = Vec::new();
     loop {
         let Some(frame) = st.frames.last_mut() else { return Ok(Done::Finished) };
@@ -1919,7 +1917,7 @@ fn deep<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, depth: usize) -> Resul
 
 /// An emitted value the render would suspend on: written as a placeholder if the output is
 /// final and the runtime defers it (opt-in concurrency; `None`), else given back to suspend on.
-/// Out of line, so the instruction loop stays as it was.
+/// Out of line to keep the instruction loop small.
 #[cold]
 #[inline(never)]
 fn defer_emitted<R: Runtime>(
@@ -2079,10 +2077,10 @@ fn push_frame<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, pushed: Pushed<V
     Ok(())
 }
 
-/// Resumes a suspended render by raising `error` at the instruction it suspended on (Phase
-/// 11: the awaited value failed, or the task was cancelled through `throw()`). The error
-/// unwinds exactly as if that instruction had raised it: an enclosing `tal:on-error` that
-/// catches it renders its fallback and the render continues; otherwise it is returned.
+/// Resumes a suspended render by raising `error` at the instruction it suspended on (the
+/// awaited value failed, or the task was cancelled through `throw()`). The error unwinds
+/// exactly as if that instruction had raised it: an enclosing `tal:on-error` that catches it
+/// renders its fallback and the render continues; otherwise it is returned.
 pub fn throw<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, error: Err<R>) -> Result<Done<Val<R>>, VmError<Err<R>>> {
     if !st.suspended {
         return Err(VmError::Internal("throw on a render that is not suspended"));
@@ -2097,9 +2095,9 @@ pub fn throw<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, error: Err<R>) ->
     run(st, rt)
 }
 
-/// An error raised in the active frame (D3 item 2): the innermost `tal:on-error` of the frame
-/// that catches it gets it, or the frame ends (recording the error, unless it rendered the
-/// slot body that failed) and its caller is tried.
+/// An error raised in the active frame: the innermost `tal:on-error` of the frame gets it, if
+/// it can be caught, or the frame ends (recording the error, unless it rendered the slot body
+/// that failed) and its caller is tried.
 ///
 /// Catching drops every unwind entry above the handler's own, without restoring anything:
 /// Chameleon's generated code has no `try/finally`, so a failed body's `tal:define` and loop
@@ -2109,8 +2107,8 @@ pub fn throw<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, error: Err<R>) ->
 #[cold]
 #[inline(never)]
 fn unwind_error<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, mut error: Err<R>) -> Result<(), VmError<Err<R>>> {
-    // Whether the frame below was a slot body: its caller stopped at `define-slot`, which has
-    // no expression, so the caller's last token is stale and isn't recorded.
+    // Whether the frame just popped was a slot body: its caller stopped at `define-slot`, which
+    // has no expression, so the caller's last token is stale and isn't recorded.
     let mut from_fill = false;
     let like_chameleon = rt.slot_error_sites_like_chameleon();
     loop {
@@ -2197,7 +2195,7 @@ macro_rules! eval_or_leave {
 #[allow(clippy::cast_possible_truncation)] // instruction indices fit in u32 (checked at build)
 #[allow(clippy::too_many_lines)] // one arm per instruction
 #[inline(always)]
-#[allow(clippy::inline_always)] // one call site (`run`); measured: see docs/plan.md, Phase 4
+#[allow(clippy::inline_always)] // one call site (`run`), which LLVM doesn't inline by itself
 fn execute<R: Runtime>(
     program: &Arc<Program>,
     pc: &mut usize,
@@ -2330,7 +2328,6 @@ fn execute<R: Runtime>(
             }
             Op::Define { info, expr } => {
                 let d = program.tables.defines.get(info as usize).ok_or(VmError::Internal("bad define"))?;
-                // `_enter_assignment` (local only) happens before the expression is evaluated.
                 let mut backups = Vec::new();
                 if d.visibility == Visibility::Local {
                     backups.reserve(d.names.len());
@@ -2404,14 +2401,11 @@ fn execute<R: Runtime>(
                     }
                 };
                 let mark = st.out.mark();
-                // A valueless or unquoted attribute (`checked`, `href=old`) keeps that spelling
-                // for the marker.
                 let as_written = if rt.is_default(&value) { a.as_written } else { None };
                 st.out.push(text(program, as_written.unwrap_or(a.prefix))?);
                 let written = if as_written.is_some() {
                     true
                 } else if rt.is_default(&value) {
-                    // `__quote` / `emit_bool`: the marker means the static value, as written.
                     match a.default {
                         Some(d) => {
                             st.out.push(text(program, d)?);
@@ -2498,7 +2492,6 @@ fn execute<R: Runtime>(
                     *pc = no_match as usize;
                     continue;
                 }
-                // Whether the value is an awaited one (the render suspended for it).
                 let awaited = st.resume.is_some();
                 let value = eval_or_leave!(st, rt, pc, expr, false, no_call);
                 let Some(Unwind::Switch(Some(switch))) = st.unwind.get(at) else {
@@ -2506,9 +2499,8 @@ fn execute<R: Runtime>(
                 };
                 let equal = rt.case_compare(&value, Some(switch)).map_err(rt_err)?;
                 if rt.is_false(&equal) {
-                    // `__condition is False`: try `value == default`, which evaluates the
-                    // expression again (as Chameleon does). An awaited value is awaited once:
-                    // the next instruction (that `CaseDefault`) takes it as its result.
+                    // The next instruction, `CaseDefault`, evaluates the expression again (as
+                    // Chameleon does), but an awaited value is awaited once: it takes this one.
                     if awaited {
                         st.resume = Some(value);
                     }
@@ -2633,10 +2625,9 @@ fn unfinished_names<V>(unwind: &mut [Unwind<V>], from: usize, out: &Output) {
 
 /// What [`execute_rare`] did.
 enum Flow<V> {
-    /// Go on with the next instruction.
     Next,
     /// Go on at this instruction. (`pc` is passed by value: taking its address would keep
-    /// it in memory in [`execute`]'s loop, measured +10 ns per listing item.)
+    /// it in memory in [`execute`]'s loop, which measurably slows the listing benchmark.)
     Jump(usize),
     Leave(Action<V>),
 }
@@ -2652,9 +2643,8 @@ macro_rules! eval_or_leave_rare {
     };
 }
 
-/// The instructions of macros, slots and translation, out of [`execute`]'s loop: with them
-/// inline, the loop's code got worse for every instruction (measured: +6 ns per listing item
-/// on the toy runtime).
+/// The instructions of macros, slots and translation, out of [`execute`]'s loop: inline, they
+/// make the loop's code measurably slower for every instruction.
 #[cold]
 #[inline(never)]
 #[allow(clippy::cast_possible_truncation)] // instruction indices fit in u32 (checked at build)
@@ -2883,8 +2873,6 @@ fn execute_rare<R: Runtime>(
                 }
                 TrValue::Lone { expr, esc, boolean } => {
                     let value = eval_or_leave_rare!(st, rt, pc, expr, false, no_call);
-                    // `literal_false=False` (a boolean attribute): a false value, and a
-                    // false result, are `None`; a true result becomes the name (`Replace`).
                     let boolean_false = |rt: &mut R, v: &Val<R>| -> Result<bool, VmError<Err<R>>> {
                         Ok(boolean.is_some() && !rt.truthy(v).map_err(VmError::Runtime)?)
                     };
@@ -2919,7 +2907,6 @@ fn execute_rare<R: Runtime>(
             };
             let content = st.take_text(mark)?;
             let value = match boolean {
-                // `Replace`: a true (non-empty) result is the attribute's name.
                 Some(name) if !content.is_empty() => rt.text_value(Some(program.text_str(name))),
                 Some(_) => rt.text_value(None),
                 None => rt.stream_value(&content),
@@ -3024,7 +3011,6 @@ fn finish_attr<R: Runtime>(
         return Ok(());
     }
     if finish != Finish::Keep {
-        // `Replace`: a true value becomes the attribute's name.
         st.out.truncate(value);
         st.out.push(text(program, a.name)?);
     }
@@ -3069,7 +3055,7 @@ fn set_index<V>(st: &mut VmState<V>, new: Countdown<V>) {
 /// A resumed value, or a fresh evaluation. Inlined into every instruction that evaluates:
 /// an out-of-line call per expression measurably slows the listing benchmark.
 #[inline(always)]
-#[allow(clippy::inline_always)] // measured: see docs/plan.md, Phase 4
+#[allow(clippy::inline_always)] // measured
 fn value_of<R: Runtime>(
     st: &mut VmState<Val<R>>,
     rt: &mut R,
@@ -3085,8 +3071,8 @@ fn value_of<R: Runtime>(
 }
 
 /// Binds a fetched item and returns `body`, or (no item) ends the loop, restoring the names
-/// in order, and returns `exit`. A global loop has nothing to restore: Chameleon's restore
-/// code refers to backups it never made, a `NameError` for the first name.
+/// in order, and returns `exit`. A global loop has nothing to restore and ends with
+/// [`Loops::missing_backup`].
 fn bind_or_exit<R: Runtime>(
     st: &mut VmState<Val<R>>,
     rt: &mut R,
@@ -3119,8 +3105,6 @@ fn bind_or_exit<R: Runtime>(
 
 #[cfg(test)]
 mod size_tests {
-    /// Unwind entries are moved on every push: kept at 48 bytes (a slot body's kept-aside
-    /// output is boxed for that).
     #[test]
     fn unwind_entries_stay_small() {
         assert_eq!(std::mem::size_of::<super::Unwind<u64>>(), 48);

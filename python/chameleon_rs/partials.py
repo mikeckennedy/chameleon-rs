@@ -4,28 +4,36 @@
 # is in every template without being passed in the model and renders as a native frame of the
 # caller's render; paths not in the registered folder also resolve against the calling
 # template's folders (unless `partial_search='registered'`).
-"""Built-in partials (D10): ``render_partial(path, **kwargs)`` in any template renders another
+"""Built-in partials: ``render_partial(path, **kwargs)`` in any template renders another
 template file with ``kwargs`` as its model, straight into the page.
 
-A path is looked for in the folder given to ``chameleon_rs.configure(template_folder=...)`` (or
-to the alias ``register_extensions``), as chameleon_partials does; then, by default, on the
-calling template's search path (the folders of the ``PageTemplateLoader`` that loaded it), then
-in its own folder and each folder above it, up to the configured folder (partials' or a framework
-integration's, whatever it is named) or search path entry that holds it (a template in neither: up to the nearest ``templates`` folder of a Python
-package, as a Pyramid app has, else its own folder only). These searches never leave the
-folder searched: a ``..`` or absolute path out of it is not found. Nor, in the registered
-folder, is a package spec (``pkg:path``), as chameleon_partials refuses from 0.2.1. Found nowhere is
-``ValueError('Template not found: <path>.')``. With ``chameleon_rs.configure(
-partial_search='registered')`` only the registered folder is searched, exactly as
-chameleon_partials (and with no folder registered a call raises ``PartialsException``): the
-default differs only where chameleon_partials raises. A renderer with no template (the global
-``chameleon_rs.render_partial``) always uses the registered folder only. Resolutions are cached
-until the configuration changes.
+A path is looked for in these places, in order:
+
+1. The registered folder: the one given to ``chameleon_rs.configure(template_folder=...)`` (or
+   to the alias ``register_extensions``), as chameleon_partials does.
+2. The calling template's search path (the folders of the ``PageTemplateLoader`` that loaded it).
+3. The calling template's own folder and each folder above it, up to the outermost of these that
+   holds it: a configured folder (partials' or a framework integration's), a search path entry,
+   and the nearest folder named ``templates`` in a Python package, as a Pyramid app has. With
+   none of them, its own folder only.
+
+These searches never leave the folder searched: a ``..`` or absolute path out of it is not
+found. Nor, in the registered folder, is a package spec (``pkg:path``), as chameleon_partials
+refuses from 0.2.1. A path found nowhere raises ``ValueError('Template not found: <path>.')``.
+Resolutions are cached until the configuration changes.
+
+With ``chameleon_rs.configure(partial_search='registered')`` only the registered folder is
+searched, exactly as chameleon_partials (and with no folder registered a call raises
+``PartialsException``): the default differs only where chameleon_partials raises. A renderer
+with no template (the global ``chameleon_rs.render_partial``) always uses the registered folder
+only.
 
 The partial sees only its keyword arguments and ``render_partial`` (chameleon_partials'
 semantics), and is rendered as with ``encoding='utf-8'``. Called from Python,
 ``render_partial(path, **kwargs)`` returns an ``HTML`` object (its ``__html__`` gives the
-markup, so a template inserts it unescaped). This module is also chameleon_partials' API: with ``chameleon_rs.compat.install()``,
+markup, so a template inserts it unescaped).
+
+This module is also chameleon_partials' API: with ``chameleon_rs.compat.install()``,
 ``import chameleon_partials`` gives this module, and ``register_extensions``,
 ``extend_model``, ``render_partial``, ``HTML`` and ``PartialsException`` keep working. A
 ``chameleon_partials.render_partial`` from the original package, passed in a model, also
@@ -56,7 +64,7 @@ __all__ = [
 ]
 
 # chameleon_partials' module state: true once a template folder is configured. Code written
-# for chameleon_partials resets it (its test suite does), so it is read on every call.
+# for chameleon_partials resets it by hand, so it is read on every call.
 has_registered_extensions: bool = False
 template_path: Optional[str] = None
 
@@ -118,7 +126,7 @@ class PartialRenderer:
 # A render error lists its arguments as `<{type name} {__name__!r} at ...>`: chameleon_partials'
 # `render_partial` is a function, so the type is named as functions are (as `_native` names
 # `Scope`); `__qualname__` stays `PartialRenderer`.
-# (The class's own name: the `__name__` property above is the instances'.)
+# This is the class's own name; the `__name__` property is the instances'.
 PartialRenderer.__name__ = 'function'  # ty: ignore[invalid-assignment]
 
 render_partial = PartialRenderer()
@@ -181,7 +189,6 @@ def resolve(caller: Any, template_file: str) -> Any:
     if not has_registered_extensions and not search:
         msg = 'You must call register_extensions() before this function can be used.'
         raise PartialsException(msg)
-    # The flag too: code written for chameleon_partials resets it by hand.
     generation = (_settings.generation, has_registered_extensions, search)
     cache = None if caller is None else caller.__dict__.get('_partial_cache')
     if cache is None:
@@ -193,7 +200,7 @@ def resolve(caller: Any, template_file: str) -> Any:
     template, path = _find(caller, template_file)
     if len(cache) >= _CACHE_LIMIT:
         # Spellings that reach one file (`A.pt`, `a.PT` on a case-insensitive filesystem) share
-        # its template, but each would keep an entry here: bounded, for names from requests.
+        # its template, but each keeps an entry here, and names can come from requests.
         cache.clear()
     # A template that reloads is checked against the files on each hit (`_same_file`).
     cache[key] = (generation, template, (path, _file_id(path)) if getattr(template, 'auto_reload', False) else None)
@@ -202,9 +209,8 @@ def resolve(caller: Any, template_file: str) -> Any:
 
 def _same_file(template: Any, path: str, identity: Optional[FileId]) -> bool:
     """Whether ``path`` (the file a name was found as) and ``template``'s own file are still the
-    file ``identity`` they were. Hard links part when a deployment replaces one of them (a new
-    file renamed over it): the name must not keep another name's template, nor the template
-    read the other file."""
+    file ``identity`` they were. Once a deployment replaces one of two hard links, the name must
+    not keep the other name's template, nor the template read the other file."""
     filename = getattr(template, 'filename', None)
     return (
         identity is not None
@@ -225,11 +231,9 @@ _GLOBAL_CACHE: dict[str, tuple[tuple[int, bool, bool], Any, Optional[tuple[str, 
 # every caller that finds the same file with the same template class and (hashable) settings.
 # Weak: a sibling lives as long as a caller's `_partial_cache` holds it. Its key holds plain
 # settings by value and the class and other settings by `id` (`_setting_key`), never the
-# objects themselves: a strong map kept every template ever configured (its `translate`
-# function, say), a sibling for each file a deployment replaced, and, through a setting or a
-# class attribute referring back to its caller, the caller too, for the life of the process.
-# An unhashable setting (a dict, which can change after a sibling compiled with it) is not
-# shared.
+# objects themselves: one that refers back to its caller would keep the caller, and so the
+# sibling, alive for the life of the process. A sibling with an unhashable setting (a dict,
+# which can change after it compiled) is not shared.
 _SIBLINGS: weakref.WeakValueDictionary[Any, Any] = weakref.WeakValueDictionary()
 
 # Settings a sibling's key holds by value; any other is held by `id`.
@@ -281,8 +285,8 @@ def _find(caller: Any, template_file: str) -> tuple[Any, str]:
 
 def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
     """Whether ``caller`` was given ``extra_builtins`` other than the registered folder's own
-    ``builtins`` (``configure(builtins=...)``). Not for a page the registered loader built, nor
-    one whose ``extra_builtins`` is its class's (z3c.pt's): those partials load as before."""
+    ``builtins`` (``configure(builtins=...)``). False for a page the registered loader built, and
+    for one whose ``extra_builtins`` is its class's (z3c.pt's)."""
     if caller is None:
         return False
     names = getattr(caller, '__dict__', {}).get('extra_builtins')
@@ -304,18 +308,17 @@ def _file_id(path: str) -> Optional[FileId]:
 
 
 def stat_identity(path: str, info: os.stat_result) -> FileId:
-    """The identity of the file ``path`` that ``info`` (its ``stat``) describes: device and
-    inode. An inode of 0 is no identity: filesystems without file IDs (FAT, exFAT and some
-    network or FUSE mounts, notably on Windows) report it for every file, and every template
-    there would be taken for the first one loaded. Such a file is known by its resolved path
-    instead (spellings that only differ in case then load it once each).
+    """The identity of the file ``path`` that ``info`` (its ``stat``) describes: device and inode
+    where they can be trusted. Taking one file for another would render the wrong template.
 
-    Nor is an inode alone, for a file with one link: some FUSE, overlay and network mounts give
-    different files the same nonzero inode. Such a file has one name, so every spelling of it
-    resolves to one path, up to case and Unicode form on a filesystem that ignores them: that
-    folded path is part of its identity too. A hard-linked file (several links) is known by
-    device and inode, so its names share a template; filesystems without file IDs don't have
-    hard links."""
+    - An inode of 0 is no identity: filesystems without file IDs (FAT, exFAT and some network or
+      FUSE mounts, notably on Windows) report it for every file. Such a file is known by its
+      resolved path (spellings that only differ in case then load it once each).
+    - Some FUSE, overlay and network mounts give different files the same nonzero inode. A file
+      with one link has one name, so its resolved path is part of its identity too, folded for
+      filesystems that ignore case and Unicode form.
+    - A hard-linked file (several links) is known by device and inode, so its names share a
+      template."""
     if not info.st_ino:
         return (info.st_dev, os.path.normcase(os.path.realpath(path)))
     if info.st_nlink > 1:
@@ -328,10 +331,11 @@ def remembered_spelling(owner: Any, identity: FileId, name: str, current: Callab
     still names that file (``current(first)``); otherwise ``name``, remembered from now on. Two
     names of one file (hard links, or spellings on a case-insensitive filesystem) part when a
     deployment replaces one of them (a new file, atomically renamed over it): the other would
-    otherwise keep loading the replacement. Each replaced file leaves its old identity behind:
-    past ``_CACHE_LIMIT`` entries (or twice those left last time) the ones no file has any more
-    are dropped. The others stay, as the templates the loader keeps for them do: forgetting them
-    made each new spelling of a file compile it again."""
+    otherwise keep loading the replacement.
+
+    Each replaced file leaves its old identity behind: past ``_CACHE_LIMIT`` entries (or twice
+    those left last time) the ones no file has any more are dropped. The others must stay, or
+    each new spelling of a file would compile it again."""
     spellings = owner.__dict__.setdefault('_rs_spellings', {})
     first = spellings.get(identity)
     if first == name:
@@ -370,9 +374,8 @@ def _in_folder(spec: str, folder: str) -> bool:
 def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[str, str]]:
     """``(folder, root)`` pairs: the caller's search path (without its own folder, which comes
     next), each its own root; then its folder and each one above it, up to the outermost root
-    (a configured folder, partials' or an integration's, or a search path entry) that holds it. A caller in no root climbs
-    to its package's ``templates`` folder at most (``_package_templates``): the walk never
-    leaves the template tree."""
+    that holds it: a configured folder (partials' or an integration's), a search path entry or its
+    package's ``templates`` folder (``_package_templates``)."""
     paths = [
         os.path.abspath(p) for p in getattr(caller, '_partial_paths', ()) if isinstance(p, str) and not _is_package(p)
     ]
@@ -381,7 +384,7 @@ def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[
     if isinstance(filename, str) and os.path.isabs(filename) and getattr(caller, 'package_name', None) is None:
         here = os.path.dirname(os.path.normpath(filename))
         roots = [*paths, *_configured_folders(settings), _package_templates(here)]
-        # The outermost root that holds it (its own folder, at least: the package fallback).
+        # `_package_templates` gives `here` itself at least, so there always is one.
         root = min((r for r in roots if _inside(here, r)), key=lambda r: len(_key(r)))
         while True:
             folders.append((here, root))
@@ -393,16 +396,14 @@ def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[
 
 
 def _configured_folders(settings: Optional[_settings.Settings]) -> list[str]:
-    # Every folder configured, whatever it is named: partials' own and each integration's
-    # (some setups fill only their own slot).
+    # The integrations' too: some setups fill only their own slot.
     slots = [settings, _settings.partials, *_settings.views.values()]
     return [os.path.abspath(s.template_folder) for s in slots if s is not None]
 
 
 def _package_templates(here: str) -> str:
-    """The root for a caller in no configured root (a Pyramid renderer, say): the nearest
-    folder named ``templates`` at or above ``here`` whose parent is a Python package (has an
-    ``__init__.py``), so the walk stays in the app; otherwise ``here`` (its own folder only)."""
+    """The nearest folder named ``templates`` at or above ``here`` whose parent is a Python
+    package (has an ``__init__.py``), as a Pyramid app has; otherwise ``here``."""
     folder = here
     while True:
         parent = os.path.dirname(folder)
@@ -468,7 +469,7 @@ def _setting_key(value: Any) -> Any:
         return value
     if type(value) is tuple:
         return tuple(_setting_key(v) for v in value)
-    # Raises `TypeError` for an unhashable value, as keying by the value itself did.
+    # Raises `TypeError` for an unhashable value, which `_sibling` then doesn't share.
     hash(value)
     return (_BY_ID, id(value))
 
@@ -503,7 +504,7 @@ def _legacy_target(func: Any, template_file: Any) -> Any:
         return None
     name_of = module.get('_template_name')
     if callable(name_of):
-        # 0.2.1 on: its own check and spelling (one template per file).
+        # chameleon_partials 0.2.1 on: its own check and spelling (one template per file).
         name = name_of(template_file, folder)
     else:
         name = template_file if _in_folder(template_file.strip(), folder) else None
@@ -529,7 +530,7 @@ def _prepare(template: Any) -> Optional[tuple[Any, Any, Any]]:
         # `sys.modules` on every call, a dict every thread shares (a lock on free-threaded Python).
         from chameleon_rs.template import PageTemplate, PageTextTemplateFile
 
-        # The one tested above last: another thread that sees it uses both.
+        # `_PageTemplate` last: another thread that sees it set uses both.
         _PageTextTemplateFile = PageTextTemplateFile
         _PageTemplate = PageTemplate
     PageTemplate, PageTextTemplateFile = _PageTemplate, _PageTextTemplateFile

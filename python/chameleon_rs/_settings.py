@@ -1,13 +1,9 @@
 """Process-wide settings for templates loaded by name: ``chameleon_rs.configure()``.
 
-One call configures the template folder and its loader for everything that loads templates by
-name: the built-in ``render_partial`` and the framework integrations (``chameleon_rs.flask``,
-``chameleon_rs.starlette``, ``chameleon_rs.fastapi``, ``chameleon_rs.robyn``,
-``chameleon_rs.litestar``). The old per-library calls
-(``chameleon_partials.register_extensions``, ``chameleon_flask.global_init``,
-``fastapi_chameleon.global_init``, ``chameleon_robyn.global_init``) are aliases of it, each
-setting only its own slot. A configuration is an immutable ``Settings`` object swapped in
-whole, so a render never sees half of one (free-threading).
+``render_partial`` and each framework integration have a slot of their own. ``configure()``
+sets every slot; the original libraries' calls (``register_extensions``, ``global_init``) set
+only theirs. A configuration is an immutable ``Settings`` object swapped in whole, so a render
+on another thread never sees half of one.
 """
 
 from __future__ import annotations
@@ -82,17 +78,16 @@ class Settings:
         self.auto_reload = auto_reload
         self.restricted_namespace = restricted_namespace
         self.strict_tags = STRICT_TAGS if strict_tags is None else strict_tags
-        # Not a loader option: the integrations' `page()` checks names before the loader sees
-        # them (`_views.outside_folder`), so it changes neither compiling nor the cache digest.
+        # Not a loader option: `_views.Integration.page` checks names before the loader sees them.
         self.strict_names = STRICT_NAMES if strict_names is None else strict_names
         kwargs: dict[str, Any] = {'auto_reload': auto_reload}
         if not restricted_namespace:
             kwargs['restricted_namespace'] = False
         if self.strict_tags:
             kwargs['strict_tags'] = True
-        # Names every template loaded here can use, as Chameleon's `extra_builtins`: a copy, so
-        # changing the caller's dict later changes nothing. A loader keyword only when there are
-        # some, so templates otherwise keep their class's `extra_builtins` (z3c.pt's, say).
+        # A copy, so changing the caller's dict later changes nothing. A loader keyword only when
+        # there are some, so templates otherwise keep their class's `extra_builtins` (z3c.pt's,
+        # say).
         names = dict(builtins or {})
         self.builtins: Mapping[str, Any] = MappingProxyType(names)
         if names:
@@ -100,7 +95,6 @@ class Settings:
         self.loader = TemplateLoader(template_folder, **kwargs)
 
     def __repr__(self) -> str:
-        # The opt-in settings only when on, so the default repr is what it was before them.
         extra = (
             (', strict_tags=True' if self.strict_tags else '')
             + (', strict_names=True' if self.strict_names else '')
@@ -112,12 +106,8 @@ class Settings:
         )
 
 
-# The process-wide configuration, one slot per consumer, as the original libraries each had
-# their own: `partials` (what `render_partial` resolves against; chameleon_partials'
-# `register_extensions`) and one per framework integration in `views`, keyed by the names in
-# `VIEW_SLOTS` (chameleon-flask's, fastapi-chameleon's and chameleon-robyn's `global_init`). `configure()` sets
-# every slot, each alias only its own (`None`: not configured, or cleared). `views` is replaced
-# whole, never mutated. `generation` is bumped by every change and keys the partial path caches.
+# The slots (`None`: not configured, or cleared). `views` is replaced whole, never mutated.
+# `generation` is bumped by every change and keys the partial path caches.
 VIEW_SLOTS = ('flask', 'starlette', 'fastapi', 'robyn', 'litestar')
 partials: Optional[Settings] = None
 views: dict[str, Optional[Settings]] = dict.fromkeys(VIEW_SLOTS)
@@ -129,19 +119,17 @@ lock = threading.RLock()
 # the integrations keep their legacy `template_path` in step.
 listeners: dict[str, Callable[[], None]] = {}
 
-# Where `render_partial` looks: `'caller'` (the default, approved by Michael: the registered
-# folder, then the calling template's search path, its folder and each folder above it up to
-# the root of its template tree, never outside it (`partials._folders`); it only ever turns
-# chameleon_partials' "not found" error into a render) or `'registered'`
-# (chameleon_partials' own lookup: the registered folder only).
+# Where `render_partial` looks: `'registered'` is chameleon_partials' own lookup, the registered
+# folder only. `'caller'`, the default, looks there first, then on the calling template's search
+# path, in its folder and in each folder above it, never outside its template tree
+# (`partials._folders`), so it only ever turns chameleon_partials' "not found" error into a render.
 PARTIAL_SEARCH = ('caller', 'registered')
 DEFAULT_SEARCH = 'caller'
 search_mode = DEFAULT_SEARCH
 
-# The `markdown:` expression types (Phase 11b): prefix -> native profile, built once by
-# `configure(markdown=...)` and added to each template's expression types when it compiles
-# (`chameleon_rs.tales.native_types`), unless the template class defines the prefix itself.
-# Replaced whole, never mutated.
+# The `markdown:` expression types, prefix -> native profile: added to each template's expression
+# types when it compiles (`chameleon_rs.tales.native_types`), unless the template class defines
+# the prefix itself. Replaced whole, never mutated.
 markdown_profiles: dict[str, _native.MarkdownProfile] = {}
 DEFAULT_MARKDOWN_CACHE: int = _native.markdown_cache_limits()[0]
 markdown_cache_size = DEFAULT_MARKDOWN_CACHE
@@ -153,9 +141,10 @@ _ID_PREFIX = re.compile(r'[A-Za-z0-9_-]*')
 _RESERVED = frozenset({'python', 'string', 'not', 'exists', 'import', 'structure', 'load'})
 _MARKDOWN_OPTIONS = frozenset({'raw_html', 'images', 'inline', 'heading_ids', 'classes', 'extensions', 'max_length'})
 # A profile's default `max_length`, in characters: above a comment or a long page of
-# documentation. Converting costs a few hundred bytes a character (`'>' * 1_000_000` peaks near
-# 250 MB), so a million let a handful of posted texts at once cost gigabytes; 100,000 costs
-# about 25 MB (130 MB at worst: thousands of references to one footnote). Trusted long text sets a larger limit, or None.
+# documentation. Converting costs a few hundred bytes a character: 100,000 cost about 25 MB
+# (130 MB at worst: thousands of references to one footnote), and a million near 250 MB, so a
+# handful of posted texts that long would cost gigabytes. Trusted long text sets a larger limit,
+# or None.
 MARKDOWN_MAX_LENGTH = 100_000
 _EXTENSIONS = ('table', 'strikethrough', 'tasklist', 'autolink', 'footnotes')
 
@@ -295,7 +284,6 @@ def build(
     """A configuration from ``base`` with the given settings changed (``None``: unchanged).
     ``builtins`` replaces the base's names whole (``{}``: none)."""
     if builtins is not None:
-        # Before the folder: an invalid name changes nothing, whatever else is wrong.
         builtins = builtins_setting(builtins)
     folder = template_folder if template_folder is not None else (base.template_folder if base else None)
     check_folder(folder, error)
@@ -411,14 +399,17 @@ def configure(
     ``rcontext`` or start with ``__``.
     ``partial_search``: ``'caller'`` (the default: partials are looked for in the template
     folder, then on the calling template's search path, then in its folder and each folder above
-    it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the template folder only, a path not
-    there being an error). ``markdown``: the ``markdown:`` expression types, ``True`` for
-    ``markdown:`` with the defaults or a dict of profiles (prefix -> options, see the docs),
-    ``False`` for none; it applies to templates compiled afterwards. ``markdown_cache``: how many
-    conversions to keep (``0``: no cache). A setting left out keeps its current value (its own,
-    in a module or for partials configured with another folder); the first call that sets the folder's settings must give the folder (``partial_search`` and the
-    Markdown settings don't need one). Applies every time it is called (there is no
-    ``cache_init``).
+    it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the
+    template folder only, a path not there being an error).
+    ``markdown``: the ``markdown:`` expression types, ``True`` for ``markdown:`` with the
+    defaults or a dict of profiles (prefix -> options, see the docs), ``False`` for none; it
+    applies to templates compiled afterwards. ``markdown_cache``: how many conversions to keep
+    (``0``: no cache).
+
+    A setting left out keeps its current value (its own, in a module or for partials configured
+    with another folder); the first call that sets the folder's settings must give the folder
+    (``partial_search`` and the Markdown settings don't need one). Applies every time it is
+    called (there is no ``cache_init``).
 
     Raises ``chameleon_rs.web.TemplateError`` for a missing folder, ``ValueError`` for an
     unknown ``partial_search``, an invalid Markdown setting or an invalid or reserved builtin

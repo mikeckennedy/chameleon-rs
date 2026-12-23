@@ -57,14 +57,15 @@ checks its routes when it starts.
 - ``@template``, ``@template()``, ``@template('home/index.pt', content_type=...,
   status_code=...)`` (``mimetype=`` is accepted too): renders what the handler returns (a
   ``dict``, any ``Mapping``, a dataclass or a Pydantic-like model) into a ``litestar.Response``
-  (``text/html``, with the route's status code unless ``status_code`` is given); a response the handler returns (a ``Redirect``, a ``Template``, ...) passes
-  through. The template also gets what a Litestar template gets: ``request``, ``csrf_input``,
-  ``url_for``, ``csrf_token`` and ``url_for_static_asset`` (the model's own keys win). The
-  handler keeps its parameters for Litestar's dependency injection, validation and OpenAPI; its
-  return annotation becomes ``litestar.Response`` (so Litestar does not serialise the model as
-  JSON), and a ``request`` parameter is added when it has none. An ``async def`` handler
-  renders with ``render_async`` on the event loop; a sync one renders with ``render`` where
-  Litestar runs it (in a worker thread with ``sync_to_thread=True``).
+  (``text/html``, with the route's status code unless ``status_code`` is given); a response the
+  handler returns (a ``Redirect``, a ``Template``, ...) passes through. The template also gets
+  what a Litestar template gets: ``request``, ``csrf_input``, ``url_for``, ``csrf_token`` and
+  ``url_for_static_asset`` (the model's own keys win). The handler keeps its parameters for
+  Litestar's dependency injection, validation and OpenAPI; its return annotation becomes
+  ``litestar.Response`` (so Litestar does not serialise the model as JSON), and a ``request``
+  parameter is added when it has none. An ``async def`` handler renders with ``render_async``
+  on the event loop; a sync one renders with ``render`` where Litestar runs it (in a worker
+  thread with ``sync_to_thread=True``).
 - ``render(template_file, **data)`` and ``response(template_file, content_type=...,
   status_code=..., **data)``; ``render_async`` and ``response_async`` are their coroutines.
 - ``not_found(template_file='errors/404.pt', **data)`` and ``error(template_file,
@@ -138,8 +139,8 @@ __all__ = [
     'template',
 ]
 
-# The folder a bare `@template` looks in (as the other modules: the configured folder, or
-# 'templates' when nothing was configured before the handler was decorated).
+# The folder a bare `@template` looks in: the configured one, or 'templates' when a handler was
+# decorated before anything was configured.
 template_path: Optional[str] = None
 
 type TemplateContext = Mapping[str, Any]
@@ -155,10 +156,11 @@ _DEFAULT_CALLABLES: dict[str, Callable[..., Any]] = {
 def _variables(context: Mapping[str, Any], callables: Mapping[str, Callable[..., Any]]) -> dict[str, Any]:
     """A template's variables: the context, with each template callable bound to it (called as
     ``url_for('name', ...)``, it receives the context first, as Litestar's callables expect). The
-    context's own keys win, as over Jinja's globals. The callables get a copy of the context,
-    as Litestar's Mako engine binds them: bound to ``variables`` itself, each render made a
-    reference cycle (the dict holding partials holding the dict), so the request and the model
-    lived until the next garbage collection."""
+    context's own keys win, as over Jinja's globals.
+
+    The callables get a copy of the context, as Litestar's Mako engine binds them: bound to
+    ``variables`` itself they would make a reference cycle, and each render's request and model
+    would live until the next garbage collection."""
     bound = dict(context)
     variables = dict(bound)
     for key, template_callable in callables.items():
@@ -237,8 +239,8 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
             self._loader = TemplateLoader(search_path, **options)
         # Replaced whole when a callable is registered (templates already handed out keep theirs).
         self.template_callables: Mapping[str, Callable[..., Any]] = dict(_DEFAULT_CALLABLES)
-        # Compiled `render_string` templates by (loader, string), guarded by the lock (sync
-        # handlers render in worker threads; free-threaded builds).
+        # Compiled `render_string` templates by (loader, string). The lock guards them because
+        # sync handlers render in worker threads.
         self._strings: dict[tuple[Optional[TemplateLoader], str], PageTemplate] = {}
         self._strings_lock = threading.Lock()
 
@@ -274,8 +276,7 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
         try:
             page = self.loader[spec]
         except ValueError as exc:
-            # Only the loader's own lookup failure (its `default_extension` and search path
-            # applied); other errors pass through.
+            # Only the loader's own lookup failure; other errors pass through.
             if not _views.is_not_found(exc):
                 raise
             raise TemplateNotFoundException(template_name=template_name) from None
@@ -316,9 +317,9 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
         self.template_callables = {**self.template_callables, key: template_callable}
 
 
-# What page templates are called. They say how a page is written, not what it is, and a system's MIME
-# table can know them as something else: on Debian and Ubuntu ``.pt`` is
-# ``application/vnd.snesdev-page-table``, which a browser downloads.
+# Suffixes that must not decide a page's media type: a system's MIME table can know them as
+# something else (on Debian and Ubuntu `.pt` is `application/vnd.snesdev-page-table`, which a
+# browser downloads).
 TEMPLATE_SUFFIXES = frozenset({'.pt', '.cpt', '.zpt'})
 
 
@@ -334,8 +335,8 @@ def page_type(template_name: str) -> str:
 class Template(_LitestarTemplate):
     """Litestar's ``Template`` response, served as ``text/html`` when the template's name doesn't
     say otherwise (``.pt``, which Litestar serves as ``text/plain``, or as whatever the system's
-    MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and names Litestar can guess
-    (``.html``, ``.xml``, ``.txt``) keep their type."""
+    MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and
+    names Litestar can guess (``.html``, ``.xml``, ``.txt``) keep their type."""
 
     __slots__ = ()
 
@@ -369,7 +370,7 @@ class Template(_LitestarTemplate):
         )
 
 
-# --- The decorator API (the other modules' module API) -----------------------------------------
+# --- The decorator API -------------------------------------------------------------------------
 
 
 def _request_context(request: Any) -> Optional[dict[str, Any]]:
@@ -406,8 +407,8 @@ def _signature(f: Callable[..., Any]) -> inspect.Signature:
 def _handler_signature(f: Callable[..., Any]) -> tuple[inspect.Signature, dict[str, Any], bool]:
     """The wrapper's signature and annotations for Litestar: the handler's parameters, plus a
     keyword-only ``request`` when it has none (Litestar injects the request by that name; the
-    wrapper takes it out before calling the handler), returning ``litestar.Response``. Returns
-    whether ``request`` was added."""
+    wrapper takes it out before calling the handler), returning ``litestar.Response``. The third
+    value is whether ``request`` was added."""
     signature = _signature(f)
     annotations = _annotations(f)
     params = list(signature.parameters.values())
@@ -451,8 +452,8 @@ class _FirstRequestCheck:
 
 
 class _StartupCheck:
-    """The ``on_startup`` hook running the decorator-order check (how an app is known to be
-    watched: a ``Litestar`` app cannot be weakly referenced)."""
+    """The ``on_startup`` hook running the decorator-order check. Its type marks the app as
+    watched: a ``Litestar`` app cannot be weakly referenced, as ``_views._watched`` needs."""
 
     def __init__(self, run: Callable[[], None]) -> None:
         self.run = run
@@ -472,8 +473,7 @@ class _Litestar(_views.Integration):
         return isinstance(value, Response)
 
     def make_response(self, html: str, content_type: str, status_code: int) -> Response[str]:
-        # 0: the route's status code (Litestar: 200, 201 for POST, or `@get(status_code=...)`),
-        # as a Litestar response without one.
+        # 0: the route's status code (200, 201 for POST, or `@get(status_code=...)`).
         return Response(content=html, status_code=status_code or None, media_type=content_type)
 
     def decorate(
@@ -582,8 +582,8 @@ def configure(
     before its first request when no lifespan runs): a handler its routes call without the
     ``@template`` wrapper that wraps it raises ``chameleon_rs.web.DecoratorOrderError``. With
     only ``app`` given, the settings are left as they are. ``check_order=False`` turns the check
-    off, for an app whose routes call a function raw that is also used through a ``@template``
-    wrapper not routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
+    off, for an app that routes an undecorated function on purpose while its ``@template``
+    wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
 
     ``builtins``: names every template can use without the view passing them (pages and
     partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
@@ -654,13 +654,13 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
 
 
 def _sync() -> None:
-    # Called by `_settings.install`: the `template_path` module state.
+    # `_settings.install` calls this after every change.
     global template_path
     template_path = _litestar.template_path()
 
 
 _settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the global already says so
+_sync()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -681,8 +681,8 @@ def response(
     template_file: str, content_type: str = 'text/html', status_code: Optional[int] = None, **template_data: Any
 ) -> Response[str]:
     """Renders a template into a ``litestar.Response`` (every keyword but ``content_type`` and
-    ``status_code`` is the model, ``mimetype`` too, unlike in ``@template``). ``status_code=None``: the
-    route's (200, 201 for ``@post``)."""
+    ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``).
+    ``status_code=None``: the route's (200, 201 for ``@post``)."""
     return _litestar.make_response(render(template_file, **template_data), content_type, status_code or 0)
 
 
@@ -735,8 +735,9 @@ def template(
     to render a template with what it returns: bare (``@template``), ``@template()`` or
     ``@template('home/index.pt', content_type=..., status_code=...)``. Place it below the route
     decorator. ``status_code=None`` (the default): the route's, as for any Litestar response
-    without one (200, 201 for ``@post``, or ``@get(..., status_code=...)``). The template also gets ``request``, ``csrf_input``, ``url_for``, ``csrf_token``
-    and ``url_for_static_asset``. See the module docs.
+    without one (200, 201 for ``@post``, or ``@get(..., status_code=...)``). The template also
+    gets ``request``, ``csrf_input``, ``url_for``, ``csrf_token`` and ``url_for_static_asset``.
+    See the module docs.
 
     ``concurrent=True`` (async handlers): native partials called with an awaitable argument
     render concurrently (``None``, the default, keeps the template's setting).

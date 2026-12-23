@@ -7,9 +7,9 @@
 # `Scope` and `lookup_attr` are the native ones.
 """Small helpers shared by the template runtime, and template encoding sniffing.
 
-The sniffing stays in Python on purpose (see docs/architecture.md, "Phase 3 amendments"):
-the result is decoded with Python's codecs (any encoding a ``<meta>`` tag or XML declaration
-names), and the regexes are Python's, so the behaviour is Chameleon's by construction.
+The sniffing stays in Python on purpose: the result is decoded with Python's codecs (any
+encoding a ``<meta>`` tag or XML declaration names), and the regexes are Python's, so the
+behaviour is Chameleon's by construction.
 """
 
 from __future__ import annotations
@@ -60,8 +60,7 @@ _xml_prefixes = tuple(
 
 _xml_decl = encode_string('<?xml')
 
-# Chameleon's (since its #457 without the whitespace around it, and with no whitespace in
-# the charset, both of which made it backtrack). Not used to search: see `_search_meta`.
+# Chameleon's regex. Not used to search: see `_search_meta`.
 RE_META = re.compile(
     r'<meta\s+http-equiv=["\']?Content-Type["\']?\s+'
     r'content=["\']?([^;]+);\s*charset=([^"\'\s]+)\s*(?:["\']\s*)?(?:/\s*)?>',
@@ -117,8 +116,8 @@ def _search_meta(body: str) -> Optional[tuple[str, str]]:
     if the end matches after it, else the run up to its last ``>``.
 
     Its content (``[^;]+``) runs to the first ``;`` after the head, so every head before one
-    ``;`` shares what follows it: that is worked out once per ``;``, not once per head (a page
-    of heads with no ``;`` was quadratic, 600 KB took 20 s)."""
+    ``;`` shares what follows it: that is worked out once per ``;``. Once per head would
+    be quadratic: 20 s for a 600 KB page of heads with no ``;``."""
     pos = 0
     semi = -2  # the `;` last worked out, and the charset after it (`None`: no match)
     charset: Optional[str] = None
@@ -244,8 +243,6 @@ def _resolve_dotted(name: str, module: Optional[str] = None) -> Any:
             raise ValueError('relative name without base module')
         module_parts = module.split('.')
         name_parts.pop(0)
-        # `name_parts`: Chameleon's `name[0]` (zope.dottedname's list, renamed) is never empty,
-        # so `..x` resolved as `.x`.
         while not name_parts[0]:
             module_parts.pop()
             name_parts.pop(0)
@@ -310,7 +307,7 @@ def value_repr(value: object) -> str | int | float:
         return value  # a number as is, as in Chameleon
     if isinstance(value, (int, float)):
         # A subclass shows as it formats, which it decides: the same text, cut as a string is
-        # (Chameleon printed a subclass's `__str__` of any length).
+        # (Chameleon prints a subclass's `__str__` of any length).
         return limit_string(format(value, ''))
     if isinstance(value, dict):
         return '{...} (%d)' % len(value)  # noqa: UP031 - Chameleon's formatting
@@ -363,7 +360,7 @@ def create_formatted_exception(
         raise TypeError(exc) from None
 
 
-# The rest of Chameleon's utils.py, for code that imports it (the compat package, D7).
+# The rest of Chameleon's utils.py, for code that imports it (the compat package).
 
 Scope = _native.Scope
 lookup_attr = _native.lookup_attr

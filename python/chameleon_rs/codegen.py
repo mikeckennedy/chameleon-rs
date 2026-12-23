@@ -1,5 +1,6 @@
 # Vendored from Chameleon's src/chameleon/codegen.py (malthe/chameleon at 90b9002, under
-# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs; otherwise verbatim (pure-Python code generation helpers that custom expression types use, D7).
+# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs; otherwise verbatim.
+# Custom expression types use these helpers.
 from __future__ import annotations
 
 import builtins

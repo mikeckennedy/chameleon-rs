@@ -102,7 +102,7 @@ def test_missing_template_error_is_unchanged(folder: Path) -> None:
     with pytest.raises(ValueError, match=r'^Template not found: nope\.pt\.$') as info:
         chameleon_rs.fastapi.render('nope.pt')
     assert type(info.value) is ValueError
-    # A directory is passed on to the loader, which loads it as it did (and fails rendering).
+    # A directory is passed on to the loader, which loads it; rendering it fails.
     with pytest.raises(OSError, match='sub'):
         chameleon_rs.fastapi.render('sub')
 
@@ -229,9 +229,9 @@ def test_environment_variable_sets_the_default(folder: Path, value: str, expecte
 
 @pytest.mark.parametrize('module', MODULES)
 def test_directory_spellings_do_not_grow_the_cache(folder: Path, module: Any) -> None:
-    # The loader takes a directory for a template (reading it fails, as in Chameleon) and
-    # keeps it under the name it was asked for: every spelling of it once got its own entry,
-    # so a name built from request data (`f'sub/{slug}'`) grew the cache without bound.
+    # The loader takes a directory for a template (reading it fails, as in Chameleon). An entry for
+    # each spelling of it would let a name built from request data (`f'sub/{slug}'`) grow the cache
+    # without bound.
     chameleon_rs.configure(template_folder=str(folder), strict_names=True)
     settings = chameleon_rs._settings.views[module.__name__.rsplit('.', 1)[1]]
     assert settings is not None
@@ -248,7 +248,7 @@ def test_directory_spellings_do_not_grow_the_cache(folder: Path, module: Any) ->
 
 @pytest.mark.parametrize('module', MODULES)
 def test_absolute_directory_spellings_do_not_grow_the_cache(folder: Path, module: Any) -> None:
-    # The default settings take an absolute path as it is: a directory's spellings too.
+    # The default settings take an absolute path as it is.
     chameleon_rs.configure(template_folder=str(folder))
     settings = chameleon_rs._settings.views[module.__name__.rsplit('.', 1)[1]]
     assert settings is not None
@@ -259,8 +259,8 @@ def test_absolute_directory_spellings_do_not_grow_the_cache(folder: Path, module
 
 
 def test_the_legacy_setup_call_keeps_strict_names(folder: Path) -> None:
-    # `global_init(..., cache_init=False)` replaces the settings and has no argument for the
-    # opt-in checks: it once dropped them, so `../outside.pt` rendered again.
+    # `global_init(..., cache_init=False)` replaces the settings and has no argument for the opt-in
+    # checks, so it must carry them over.
     chameleon_rs.configure(template_folder=str(folder), strict_names=True)
     chameleon_rs.fastapi.global_init(str(folder), cache_init=False)
     with pytest.raises(ValueError, match='Template not found'):
@@ -268,9 +268,8 @@ def test_the_legacy_setup_call_keeps_strict_names(folder: Path) -> None:
 
 
 def test_a_model_key_named_offload_is_a_template_variable(folder: Path) -> None:
-    # `render_async(template_file, **model)` once passed the model on as keywords, where
-    # `offload` is `PageTemplate.render_async`'s own argument: the render moved to a thread,
-    # awaited nothing and the template never saw the variable.
+    # `PageTemplate.render_async` has an `offload` argument of its own. A model passed on as its
+    # keywords would move the render to a thread, await nothing and hide the variable.
     import asyncio
 
     (folder / 'o.pt').write_text('<p>${value} ${offload}</p>')
@@ -286,8 +285,8 @@ def test_a_model_key_named_offload_is_a_template_variable(folder: Path) -> None:
 
 
 def test_names_without_a_file_are_not_kept(folder: Path) -> None:
-    # An absolute path or a package spec is taken as it is, so the loader once kept a template
-    # for every such name, missing or not (default settings: `strict_names` refuses both).
+    # By default an absolute path or a package spec is taken as it is: a template kept for every
+    # such name, missing or not, would grow the cache without bound.
     chameleon_rs.fastapi.global_init(str(folder), cache_init=False)
     settings = chameleon_rs._settings.views['fastapi']
     assert settings is not None

@@ -1,4 +1,4 @@
-//! Opt-in concurrency in `render_async` (D9): values and native partials awaited concurrently,
+//! Opt-in concurrency in `render_async`: values and native partials awaited concurrently,
 //! with a placeholder in the output until the render ends.
 //!
 //! - A value of a `@chameleon_rs.concurrent` helper (`chameleon_rs._async.ConcurrentCall`)
@@ -38,16 +38,15 @@ static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static GET_RUNNING_LOOP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static NONCES: AtomicU64 = AtomicU64::new(0);
 
-/// A per-render nonce for placeholder keys: 128 random bits from the operating system. Text in
-/// the output cannot be made to match a placeholder without knowing it (a predictable nonce
-/// would let a value equal to a placeholder be replaced by deferred content). Never `0` (the
-/// render's "none drawn yet").
+/// A per-render nonce for placeholder keys: 128 random bits from the operating system. It must
+/// not be predictable, or a rendered value could be made to match a placeholder and be replaced
+/// by deferred content. Never `0` (the render's "none drawn yet").
 pub(crate) fn nonce() -> u128 {
     let mut bytes = [0u8; 16];
     let nonce = match getrandom::fill(&mut bytes) {
         Ok(()) => u128::from_le_bytes(bytes),
-        // Should the system fail to give any: SipHash with its own random keys (`RandomState`
-        // is seeded from the operating system once per thread), not predictable either.
+        // Not predictable either: SipHash with random keys (`RandomState` is seeded from the
+        // operating system once per thread).
         Err(_) => hashed_nonce(),
     };
     nonce.max(1)
@@ -111,10 +110,10 @@ pub(crate) fn limit(py: Python<'_>) -> PyResult<usize> {
         .copied()
 }
 
-/// `loop.create_task(...)` for `awaitable`: a `@concurrent` call's coroutine itself (so a task
-/// cancelled before it starts closes the coroutine, rather than leaving it never awaited and
-/// warned about), anything else through `_await`. With the task, what its result is still to
-/// be converted with: the call's `convert`, which a task of the coroutine itself doesn't apply.
+/// `loop.create_task(...)` for `awaitable`. A `@concurrent` call's coroutine becomes the task
+/// itself, so a task cancelled before it starts closes it (wrapped in another, it would be left
+/// never awaited, which Python warns about); anything else goes through `_await`. Returned with
+/// the task: the call's `convert`, if its result still has to be converted.
 pub(crate) fn start_task<'py>(
     event_loop: &Bound<'py, PyAny>,
     awaitable: &Bound<'py, PyAny>,
@@ -249,8 +248,8 @@ pub(crate) fn text_bytes(value: &Bound<'_, PyAny>) -> PyResult<(Vec<u8>, bool)> 
 /// internal error rather than text put in the wrong place.
 pub(crate) fn fill(out: &mut Output, nonce: u128, filled: &mut Vec<(u64, Vec<u8>, bool)>) -> Result<(), &'static str> {
     let mine = format!("{nonce:032x}");
-    // By id: one lookup per placeholder (a search of the list made a page of many concurrent
-    // calls, a `@concurrent` helper in a long `repeat`, quadratic).
+    // By id: searching the list for each placeholder would be quadratic, and a `@concurrent`
+    // helper in a long `repeat` makes many.
     let mut texts: HashMap<u64, (Vec<u8>, bool)> =
         filled.drain(..).map(|(id, text, surrogates)| (id, (text, surrogates))).collect();
     let mut duplicate = false;
@@ -311,7 +310,6 @@ mod tests {
 
     #[test]
     fn many_placeholders_fill_in_linear_time() {
-        // Once quadratic: each placeholder searched the list of filled texts.
         let nonce = 7_u128;
         let count = 100_000_u64;
         let mut out = Output::default();

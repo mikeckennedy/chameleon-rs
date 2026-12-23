@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Prints the id of the release-build run whose files a release of COMMIT publishes, or fails
-# (plans/03-release-1.0.md). Run by release-publish.yml's fetch job, and by hand to see
-# what a tag on COMMIT would publish.
+# Prints the id of the release-build run whose files a release of COMMIT publishes, or fails.
+# Run by release-publish.yml's fetch job, and by hand to see what a tag on COMMIT would publish.
 #
 #   scripts/release_find_build.sh COMMIT [OWNER/REPO]     # default repo: $GITHUB_REPOSITORY, else this checkout's
 #

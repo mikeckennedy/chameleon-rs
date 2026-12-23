@@ -1,9 +1,8 @@
-# Great Docs configuration for chameleon-rs (docs/docs-site-plan.md).
+# Great Docs configuration for chameleon-rs.
 # See https://posit-dev.github.io/great-docs/user-guide/configuration.html
 #
-# Build with `make docs` (needs the extension built: `make build`), preview with
-# `make docs-serve`. The site is mirrored into site/ (committed), not docs/, which holds the
-# design documents.
+# Build with `make docs`, preview with `make docs-serve`. The site is mirrored into site/
+# (committed), not docs/, which holds the design documents.
 
 display_name: chameleon-rs
 
@@ -29,7 +28,6 @@ social_cards:
 # The distribution is chameleon-rs; the import name can't be inferred from it.
 module: chameleon_rs
 
-# Docstrings are prose today; the docstring pass (plan §6 step 2) moves them to Google style.
 parser: google
 
 # Static analysis. Runtime introspection reports a cyclic alias for `render_partial` (an
@@ -62,7 +60,7 @@ pypi: true
 mcp:
   enabled: false
 
-# The design notes and build artifacts are not site content.
+# The compiled extension is not part of the reference.
 exclude:
   - _native
 
@@ -167,9 +165,8 @@ skill:
     - need: "Render Chameleon templates from async Litestar handlers without blocking the loop"
       use: "chameleon_rs.litestar: configure(folder, app=app), then @template('page.pt') below @get"
 
-# Umami analytics, merged into Quarto's format.html.include-in-header so it lands in the
-# <head> of every page. Same website id as the partials docs: both live under
-# mkennedy.codes/docs/.
+# Umami analytics, in the <head> of every page. Same website id as the partials docs: both live
+# under mkennedy.codes/docs/.
 include_in_header:
   - text: |
       <script async src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>

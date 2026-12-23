@@ -13,7 +13,7 @@
 # purpose. Passes when the tests and the soak do and there is no report, except leaks with none of our
 # frames, which are counted.
 # The image and the ThreadSanitizer CPython are diskcache-oxide's (its docker/linux-dev.Dockerfile and
-# scripts/sanitize.sh, lane D, which builds that Python into the volume). It tests the files of this
+# scripts/sanitize.sh, which builds that Python into the volume). It tests the files of this
 # checkout, committed or not, and needs temp/chameleon and temp/chameleon_partials (`make originals`).
 # Logs: OUT, default ~/.cache/chameleon-rs-sanitize/<lane>.
 set -euo pipefail

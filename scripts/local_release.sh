@@ -8,8 +8,7 @@
 # checkout: maturin writes the checkout's path into every wheel's SBOM. The clone's target/ is
 # kept between runs. Uncommitted changes are not built, so the tree must be clean.
 #
-# Each wheel is its own job (a pgo_wheel.py process, or a container per Linux wheel), JOBS at
-# a time: a wheel's build ends in a single-threaded fat-LTO link and its training is single-
+# Each wheel is its own job, JOBS at a time: the fat-LTO link and the training run are single-
 # threaded, so one at a time leaves most cores idle. Jobs share nothing but the clone: each
 # builds in its own target/pgo/wheels/<interpreter tag>. Logs: target/release-logs/<job>.log.
 #
@@ -43,7 +42,6 @@ logs=target/release-logs
 rm -rf "$logs"
 mkdir -p "$logs" dist
 
-# maturin from the hash-pinned requirements, as the release build installs it.
 tools=target/release-tools
 uv venv -q --allow-existing --python 3.13 "$tools"
 uv pip install -q --python "$tools" --require-hashes -r scripts/release-requirements.txt

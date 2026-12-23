@@ -1,14 +1,10 @@
 """Install a built wheel (or sdist) into a fresh venv and test it (`make check-wheels`, release-build.yml).
 
-For each artifact: a scan for private material (the corpus's folder names and
-``$CHAMELEON_RS_CORPUS``, and outside GitHub Actions the home folder and checkout path, in every
-file: metadata, SBOM, extension), then a new venv with the artifact and pytest only (so a
-missing runtime dependency fails), a smoke render, Chameleon's upstream suite on chameleon_rs
-(`tests/upstream`, `CHAMELEON_ENGINE=rust`) and `tests/python/test_typing.py` (with Flask,
-FastAPI and Litestar installed for it from wheels; skipped, with a log line, where they have
-none), run against the installed copy (the smoke test fails if the package is imported from the
-source tree). An sdist is built into a wheel from scratch first, which proves it is complete.
-Standard library only.
+For each artifact: a scan for private material, then a new venv with the artifact and pytest only
+(so a missing runtime dependency fails), a smoke render, Chameleon's upstream suite on
+chameleon_rs, and `tests/python/test_typing.py` with Flask, FastAPI and Litestar installed for it.
+An sdist is built into a wheel from scratch first, which proves it is complete. Standard library
+only.
 
     python scripts/check_wheel.py dist/chameleon_rs-0.4.61-cp315-cp315-macosx_11_0_arm64.whl
     python scripts/check_wheel.py --python 3.13 dist/chameleon_rs-0.4.61.tar.gz
@@ -104,13 +100,14 @@ def env() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if k not in scrub}
 
 
-# Never in an artifact: the private template corpus (its folder names) and, outside CI, the
-# builder's home folder or checkout path. CI paths (/home/runner/...) are not private.
+# The folder names of the private template corpus.
 PRIVATE_NAMES = (b'talk_python_to_me', b'talk-python-to-me', b'talk_python_training', b'talk-python-training')
 
 
 def scan(artifact: Path) -> None:
-    """Fail on private material in the wheel's metadata, SBOM and extension, or in the sdist."""
+    """Fail on private material in any file of the artifact: the template corpus's names, the paths in
+    `$CHAMELEON_RS_CORPUS` and, outside CI (whose paths are public), the builder's home folder and
+    checkout path."""
     ci = os.environ.get('GITHUB_ACTIONS') == 'true'
     forbidden = list(PRIVATE_NAMES)
     forbidden += [p.encode() for p in os.environ.get('CHAMELEON_RS_CORPUS', '').split(os.pathsep) if p]
@@ -129,9 +126,8 @@ def scan(artifact: Path) -> None:
         for path in local:
             if path not in data:
                 continue
-            # maturin's SBOM names the checkout (`path+file://...`): a local wheel's names this
-            # machine's. Local wheels are for testing only; the release workflow builds the
-            # uploaded ones.
+            # maturin's SBOM names the checkout (`path+file://...`). A wheel built in this checkout
+            # may be tested, but must not be uploaded.
             if '/sboms/' in name and home not in data:
                 print(f'check_wheel: note: {name} names the local checkout (never upload local wheels)')
             else:
@@ -148,22 +144,18 @@ def check(artifact: Path, python: str, smoke: bool, suites: bool) -> None:
         venv = Path(tmp) / 'venv'
         run([python, '-m', 'venv', str(venv)], env=env())
         py = str(venv_python(venv))
-        # pip builds an sdist into a wheel in an isolated environment (maturin, the Rust
-        # toolchain), from the sdist's files only.
         run([py, '-m', 'pip', 'install', '-q', '--no-cache-dir', str(artifact), 'pytest'], env=env())
         if smoke:
-            # Out of the source tree, so `import chameleon_rs` cannot pick up python/.
+            # Outside the source tree, so `import chameleon_rs` cannot pick up python/.
             run([py, '-c', SMOKE], env=env(), cwd=tmp)
         if not suites:
             return
         common = [py, '-m', 'pytest', '-q', '-p', 'no:cacheprovider']
         run([*common, 'tests/upstream'], env={**env(), 'CHAMELEON_ENGINE': 'rust'}, cwd=ROOT)
-        # test_typing imports the framework integrations, hence their frameworks (after the
-        # smoke test: the package itself must not need them). Their compiled dependencies as
-        # wheels only (pydantic-core needs Rust to build, msgspec a C toolchain): on an
-        # interpreter they have no wheel for yet, the test is skipped on a developer's machine
-        # (a release build fails: every wheel gets the test). (PyYAML has no 3.15 wheel; it builds without a compiler.) Robyn's tests skip
-        # without it.
+        # test_typing imports the framework integrations, so install the frameworks, but only after
+        # the smoke test: the package itself must not need them. pydantic-core and msgspec need a
+        # compiler, so take them as wheels only; on an interpreter without one, the test is skipped
+        # on a developer's machine and fails a release build.
         binary = ['--only-binary', 'pydantic-core', '--only-binary', 'msgspec']
         frameworks = [py, '-m', 'pip', 'install', '-q', *binary, 'flask', 'fastapi', 'litestar']
         print('+', ' '.join(frameworks), flush=True)
@@ -176,7 +168,7 @@ def check(artifact: Path, python: str, smoke: bool, suites: bool) -> None:
 
 
 def runnable(wheel: Path) -> bool:
-    """A wheel built for this machine's platform (the venv check would fail on another)."""
+    """Whether the wheel is for this machine's platform."""
     plat = sysconfig.get_platform().replace('-', '_').replace('.', '_')
     if sys.platform == 'darwin':
         return plat.split('_')[-1] in wheel.name and 'macosx' in wheel.name

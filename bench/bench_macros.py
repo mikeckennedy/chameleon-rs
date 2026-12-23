@@ -1,6 +1,6 @@
 """
-Macro, slot and translation benchmark (Phase 6b): Chameleon and chameleon_rs render the same
-pages, outputs asserted byte-identical first.
+Macro, slot and translation benchmark: Chameleon and chameleon_rs render the same pages, outputs
+asserted byte-identical first.
 
 Scenarios:
   1. layout page: `home/listing_inline.pt`, a page that fills the `content` slot of the

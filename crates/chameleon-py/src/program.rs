@@ -1,4 +1,4 @@
-//! The native `Program` (D7): a compiled template plus its expression table.
+//! The native `Program`: a compiled template plus its expression table.
 
 use std::sync::Arc;
 
@@ -25,13 +25,12 @@ pub(crate) struct DefaultMarker;
 impl DefaultMarker {
     #[allow(clippy::unused_self)] // Python's protocol method takes self
     fn __repr__(&self) -> &'static str {
-        // Chameleon's `DEFAULT_MARKER` (an `ImportableMarker` named `DEFAULT`): its `str()` is
-        // what a template writes when the marker is converted as an ordinary object.
+        // As Chameleon's marker (an `ImportableMarker` named `DEFAULT`): a template writes its
+        // `str()` when the marker is converted as an ordinary object.
         "<DEFAULT>"
     }
 
-    /// Chameleon's marker is an `ImportableMarker` named `DEFAULT_MARKER` (it shows in a
-    /// render error's arguments through `value_repr`).
+    /// As Chameleon's marker: it shows in a render error's arguments through `value_repr`.
     #[getter]
     #[allow(clippy::unused_self)] // a Python attribute
     fn __name__(&self) -> &'static str {
@@ -45,7 +44,6 @@ pub(crate) fn marker(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     Ok(MARKER.get_or_try_init(py, || Py::new(py, DefaultMarker))?.bind(py).clone().into_any())
 }
 
-/// A fresh `chameleon_rs.tal.RepeatDict({})`, as `PageTemplate.render` provides.
 pub(crate) fn new_repeat_dict(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     crate::repeat::RepeatDict::empty(py)
 }
@@ -63,8 +61,9 @@ pub(crate) struct Program {
     /// (`target_language`, `__translate`, ...), has expressions whose names are unknown, or
     /// calls macros (whose code may). Otherwise its scope holds just the model (and `repeat`,
     /// see [`Program::needs_repeat`]), the defaults are read from the render or the unit, and
-    /// an error's `econtext` is completed when it is formatted. (Copying the defaults in takes
-    /// the shared defaults dict's lock on free-threaded Python, once per page or partial.)
+    /// an error's `econtext` is completed when it is formatted. Copying the defaults into every
+    /// scope would take the shared defaults dict's lock on free-threaded Python, once per page
+    /// or partial.
     pub(crate) full_scope: bool,
     /// Whether the scope needs a fresh `repeat`: the whole scope, a loop, or a mention of
     /// `repeat`.
@@ -80,8 +79,6 @@ pub(crate) struct Program {
 }
 
 impl Program {
-    /// An error token's text, line and column: Chameleon's `__tokens[__token]`, the source
-    /// re-sliced at the token's code-point position for its length.
     /// The error token for an error the VM reports at `at` (Chameleon's `__token`): a nested
     /// token set while the last expression ran, else that expression's own token; an
     /// expression whose source has no position sets none, so then the one before counts.
@@ -103,6 +100,7 @@ impl Program {
         self.slot_keys.iter().find(|(n, _)| **n == *name).map(|(_, key)| key)
     }
 
+    /// An error token's text, line and column: Chameleon's `__tokens[__token]`.
     pub(crate) fn token_info(&self, token: u32) -> Option<(&str, usize, usize)> {
         let span = self.token_table.get((token as usize).checked_sub(1)?)?;
         let text = self.source.get(span.start as usize..span.end as usize).unwrap_or_default();
@@ -264,9 +262,8 @@ impl Program {
     }
 }
 
-/// `PageTemplate.render(encoding, **kw)` (`chameleon_rs.template`) in one native call: the
-/// same steps in the same order, without the Python frame's bytecode, the `setdefault` loop
-/// and the intermediate dict:
+/// `PageTemplate.render(encoding, **kw)` (`chameleon_rs.template`) in one native call, with the
+/// same steps in the same order:
 ///
 /// ```python
 /// translate = kw.get('translate')
@@ -300,9 +297,9 @@ pub(crate) fn render_page<'py>(
     }
 }
 
-/// `render_page`'s asynchronous counterpart (`PageTemplate.render_async`, D9): the same setup,
-/// then a [`RenderAwaitable`] instead of the render, or, for an instance with a render
-/// function of its own (Chameleon's protocol, synchronous), the rendered `str`.
+/// `render_page`'s asynchronous counterpart (`PageTemplate.render_async`): the same setup, then
+/// a [`RenderAwaitable`] instead of the render, or, for an instance with a render function of
+/// its own (Chameleon's protocol, synchronous), the rendered `str`.
 /// `concurrent`: native partials called with an awaitable argument render concurrently
 /// (`crate::deferred`).
 #[pyfunction]
@@ -420,8 +417,8 @@ fn render_in<'py>(
         render.model = model;
         // A scope given by the caller (`render_scope`) is already in user code's hands.
         render.scope_exposed.set(exposed);
-        // `render(..., target_language=__kw.get("target_language"))`.
-        // (`None` stays the VM's "no value", so frames without i18n settings stay plain.)
+        // `render(..., target_language=__kw.get("target_language"))`. `None` stays the VM's "no
+        // value", so frames without i18n settings stay plain.
         let target_language =
             Scope::lookup(scope, intern!(py, "target_language").as_any())?.filter(|t| !t.is_none()).map(Bound::unbind);
         let mut st = VmState::new(
@@ -444,10 +441,10 @@ fn render_in<'py>(
 
 static RENDER_ERROR: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// An error that ended the render (`BaseTemplate.render`'s handler, D8): a `RecursionError`
-/// passes through; otherwise, if the frames recorded where it happened in
-/// `rcontext['__error__']`, Chameleon's formatted `RenderError` subclass of its type is
-/// raised instead (built in Python, `chameleon_rs.exc.render_error`, off the hot path).
+/// An error that ended the render (`BaseTemplate.render`'s handler): a `RecursionError` passes
+/// through; otherwise, if the frames recorded where it happened in `rcontext['__error__']`,
+/// Chameleon's formatted `RenderError` subclass of its type is raised instead (built by
+/// `chameleon_rs.exc.render_error`).
 pub(crate) fn render_error(py: Python<'_>, error: PyErr, econtext: &Bound<'_, Scope>, render: &RenderCtx<'_>) -> PyErr {
     if error.is_instance_of::<PyRecursionError>(py) {
         return error;
@@ -474,8 +471,7 @@ pub(crate) fn render_error(py: Python<'_>, error: PyErr, econtext: &Bound<'_, Sc
         .and_then(|f| f.bind(py).call1((error.value(py), errors, econtext, rcontext, &render.builtins)));
     match formatted {
         Ok(exc) => PyErr::from_value(exc),
-        // The formatter could not run (its module failed to import): the error unformatted,
-        // not the formatter's own, which would hide what went wrong in the template.
+        // The formatter failed: its own error would hide what went wrong in the template.
         Err(_) => error,
     }
 }
@@ -548,11 +544,8 @@ pub(crate) fn record_error(
     Ok(())
 }
 
-/// `Options` from keyword arguments: `mode` (`"xml"` or `"text"`), `escape` (default: true in
-/// XML mode), `boolean_attributes`, `implicit_i18n_translate`, `implicit_i18n_attributes`,
-/// `trim_attribute_space`, `enable_data_attributes`, `enable_comment_interpolation`,
-/// `restricted_namespace`, `strict`, `strict_tags`. `None` values mean the default, like Chameleon's
-/// `_pop_defaults`.
+/// `Options` from keyword arguments. `escape` defaults to true in XML mode. `None` values mean
+/// the default, like Chameleon's `_pop_defaults`.
 pub(crate) fn options(kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Options> {
     let mut o = Options::default();
     let mut escape = None;
@@ -595,7 +588,7 @@ fn strings(value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
 }
 
 /// Builds the final `str` once: a plain UTF-8 decode, or `surrogatepass` if some value had
-/// lone surrogates (D6).
+/// lone surrogates.
 pub(crate) fn output_str<'py>(py: Python<'py>, out: &Output) -> PyResult<Bound<'py, PyString>> {
     if out.has_surrogates() {
         let bytes = PyBytes::new(py, out.as_bytes());

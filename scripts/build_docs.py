@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 # Copied from chameleon_partials (https://github.com/mikeckennedy/chameleon_partials,
 # scripts/build_docs.py), modified: the site is mirrored into site/, not docs/.
-"""Build the docs and mirror the static site into the committed repo-root site/ folder.
+"""Build the docs and mirror the static site into the committed site/ folder, which nginx serves.
 
-Great Docs renders the site to ``great-docs/_site/``, an ephemeral, git-ignored build
-directory that is regenerated on every build. For git-push static hosting we keep a
-committed copy of the site at the repo root in ``site/`` (which nginx serves at the
-subpath; ``docs/`` holds the design documents). This script runs the build, mirrors
-``_site/`` into ``site/`` (full replace), then completes ``llms.txt`` and adds redirects from
-old addresses (see ``_postprocess`` below).
+Great Docs renders the site to ``great-docs/_site/``, which is git-ignored and regenerated on
+every build.
 
 Run it with the project's virtualenv interpreter, after ``make build`` (the examples in the
 pages import chameleon_rs), e.g.::
@@ -34,7 +30,6 @@ DEST = REPO_ROOT / 'site'
 
 
 def _site_url() -> str:
-    """Read ``site_url`` from great-docs.yml so the canonical base never drifts from config."""
     cfg = PKG_DIR / 'great-docs.yml'
     if not cfg.is_file():
         return ''
@@ -43,7 +38,7 @@ def _site_url() -> str:
 
 
 def _md_title(md_file: Path, fallback: str) -> str:
-    """Extract the first ``# Heading`` from a rendered ``.md`` page in ``site/``."""
+    """The first ``# Heading`` of a rendered ``.md`` page."""
     if md_file.is_file():
         for line in md_file.read_text(encoding='utf-8').splitlines():
             if line.startswith('# '):
@@ -52,10 +47,7 @@ def _md_title(md_file: Path, fallback: str) -> str:
 
 
 def _append_llms_sections(dest: Path, base: str) -> None:
-    """Append User Guide, Language Reference, Recipes and skill links to ``llms.txt``.
-
-    Great Docs (0.18.0) lists only ``### API Reference`` there.
-    """
+    """Add the pages Great Docs (0.18.0) leaves out of ``llms.txt``: it lists only ``### API Reference``."""
     llms = dest / 'llms.txt'
     quarto_yml = PKG_DIR / 'great-docs' / '_quarto.yml'
     if not llms.is_file() or not quarto_yml.is_file():
@@ -120,15 +112,11 @@ def _append_llms_sections(dest: Path, base: str) -> None:
 
 
 def _postprocess(dest: Path) -> None:
-    """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses.
-
-    Both write generated files, so they must run on every build (a hand-edit to site/ would be
-    overwritten).
-    """
+    """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses."""
     _append_llms_sections(dest, _site_url())
 
-    # Great Docs named a class's member pages `PageTemplate.render.html` up to 0.13 and
-    # `chameleon_rs.PageTemplate.render.html` since: keep links to the old ones working.
+    # Published links use the names Great Docs gave a class's member pages up to 0.13,
+    # `PageTemplate.render.html`; they are now `chameleon_rs.PageTemplate.render.html`.
     redirects = 0
     for page in (dest / 'reference').glob('chameleon_rs.*.html'):
         old = page.with_name(page.name.removeprefix('chameleon_rs.'))
@@ -149,8 +137,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description='Builds the documentation site into site/.')
     parser.add_argument('--check', action='store_true', help='only build it; leave site/ as it is')
     check_only = parser.parse_args().check
-    # The latest release, from its own environment. It reads the package's source without
-    # importing it (`dynamic: false`); the pages' examples run on this interpreter.
+    # Great Docs runs in its own environment: it reads the package's source without importing it
+    # (`dynamic: false`). The pages' examples run on this interpreter.
     env = {**os.environ, 'QUARTO_PYTHON': sys.executable}
     if subprocess.run(['uvx', 'great-docs@latest', 'build'], cwd=PKG_DIR, env=env, check=False).returncode != 0:
         return 1

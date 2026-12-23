@@ -48,8 +48,8 @@ class TemplateLoader(BaseLoader):
     ) -> PageTemplateFile:
         """Load and return a template file.
 
-        The format parameter determines will parse the file. Valid options are `xml` and
-        `text`.
+        The ``format`` parameter determines which class will parse the file. Valid options are
+        `xml` and `text`.
         """
 
         cls = self.formats[format or self.default_format]

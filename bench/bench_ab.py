@@ -1,9 +1,7 @@
 """
-Same-process A/B of the listing benchmark: a baseline build (any git ref) against the
-installed build, measured interleaved in one process after a Chameleon render, as
-`bench_skeleton.py` does. This is the per-phase regression check (docs/plan.md, "How speed is
-measured"): run-to-run drift on a busy machine is larger than the effects being measured, so
-the two builds are compared side by side rather than against numbers from another day.
+A baseline build (any git ref) against the installed build, measured interleaved in one process
+after a Chameleon render: run-to-run drift on a busy machine is larger than the effects being
+measured, so numbers from another day can't be compared.
 
 Build the current tree first:  make build-release
 Run:                           venv/bin/python bench/bench_ab.py <git-ref> [--rounds 8] [--tolerance 5]
@@ -12,7 +10,7 @@ Run:                           venv/bin/python bench/bench_ab.py <git-ref> [--ro
 The baseline is built with `maturin build --release` from the ref's files (`git archive`), loaded
 as the package `chameleon_rs_base` (its Python files are rewritten to import themselves under
 that name). Its native code still imports `chameleon_rs.tal`, `chameleon_rs._rewrite` and
-`chameleon_rs.exc` by name, which resolve to the current package: fine for the benchmark
+`chameleon_rs.exc` by name, which resolve to the current package: enough for the benchmark
 templates (fast-path expressions only), not a general way to run old builds.
 
 Prints both builds' per-item times for each round, Chameleon's time in the same process, and
@@ -41,7 +39,6 @@ LISTING = (ROOT / 'bench' / 'templates' / 'home' / 'listing_loop.pt').read_text(
 
 def build_baseline(ref: str, into: Path) -> None:
     """Builds `ref` and unpacks it as the package `chameleon_rs_base` under `into`."""
-    # The ref's files exported with `git archive` (no worktree is registered in the repository).
     source = into / 'source'
     source.mkdir()
     archive = subprocess.run(['git', '-C', str(ROOT), 'archive', '--format=tar', ref], check=True, capture_output=True)
@@ -140,8 +137,8 @@ def renders(scenario: str, chameleon, current, base) -> tuple[list, int]:
 
 
 def partial_registry(engine) -> bool:
-    """Whether a build has the Phase 2 prototype (`PageTemplate(partials={...})`) instead of
-    the built-in partials (`configure`, Phase 9)."""
+    """Whether a build takes its partials as `PageTemplate(partials={...})`, as builds without
+    `configure` do."""
     return not hasattr(engine, 'configure')
 
 

@@ -136,8 +136,8 @@ def test_meta_search_backtracks_as_the_regex(text: str) -> None:
 
 @pytest.mark.parametrize('tail', [' ' * 20_000, ' x' * 10_000, ' >' * 10_000, '\n/ ' * 7_000])
 def test_meta_charset_without_an_end_is_linear(tail: str) -> None:
-    # The charset was backtracked one character at a time, its end retried from each: cubic in
-    # a run of whitespace (2,000 spaces took 4.6 s).
+    # A regex that backtracks the charset one character at a time and retries its end from each is
+    # cubic in a run of whitespace: 2,000 spaces take seconds.
     import time
 
     text = '<meta http-equiv="Content-Type" content="text/html;charset=utf-8' + tail

@@ -29,8 +29,8 @@ round, the route registers the bare handler and the template never renders. An a
   process-wide configuration (the same as ``chameleon_rs.configure``, so it also tells
   ``render_partial`` where templates live); ``app`` adds the startup check (settings stay
   process-wide: a Robyn handler has no app to find per-app settings in). ``global_init`` is
-  chameleon-robyn's call: it configures the handlers only, as it always did, and its
-  ``cache_init=True`` ignores a second call.
+  chameleon-robyn's call: it configures the handlers only, and its ``cache_init=True`` ignores
+  a second call.
 - ``@template``, ``@template()``, ``@template('home/index.pt', content_type=...,
   status_code=...)`` (``mimetype=`` is accepted too): renders what the handler returns (a
   ``dict``, any ``Mapping``, a dataclass or a Pydantic-like model) into a ``robyn.Response``
@@ -246,7 +246,7 @@ class _Robyn(_views.Integration):
 
     def routes(self, app: Any) -> Iterator[tuple[Any, str]]:
         # The app's route table (an included SubRouter's routes are copied into it). Read
-        # through the class's `get_routes`: the instance's may be the startup guard below.
+        # through the class's `get_routes`: the instance's may be `watch_app`'s guard.
         router = app.router
         for route in type(router).get_routes(router):
             method = str(route.route_type).removeprefix('HttpMethod.')
@@ -260,13 +260,13 @@ class _Robyn(_views.Integration):
     def watch_app(self, app: Any) -> None:
         """Checks ``app``'s handlers when it starts (``app.start()``) and whenever its route
         table is read with routes added since the last check (``robyn.testing.TestClient(app)``
-        reads it; so may the app's own code, at import time, before every route exists).
+        reads it).
 
+        The check runs in ``start()``, in the main process before the server starts, because
         Robyn has one startup handler per app (a second ``startup_handler`` replaces the first)
-        and runs it in each server process, so the check runs in ``start()`` instead, in the
-        main process before the server starts. Only ``start()`` passing is final: then both
-        guards remove themselves. Until then the ``get_routes`` guard stays, and costs a length
-        comparison per call once the routes it saw passed."""
+        and runs it in each server process. Only ``start()`` passing is final, and then both
+        guards remove themselves: the app's own code may read the route table at import time,
+        before every route exists."""
         self.check_app(app)
         if app in _views._watched:
             return
@@ -375,9 +375,9 @@ def configure(
     registered before ``@template`` wrapped it (``@template`` written above ``@app.get``)
     raises ``chameleon_rs.web.DecoratorOrderError``. Routes of included ``SubRouter``\\s are
     covered. With only ``app`` given, the settings are left as they are. ``check_order=False``
-    turns the check off, for an app whose routes call a function raw that is also used through
-    a ``@template`` wrapper not routed on this app (call ``check_views(app, ignore=[...])`` in a
-    test instead).
+    turns the check off, for an app that routes an undecorated function on purpose while its
+    ``@template`` wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test
+    instead).
 
     ``builtins``: names every template can use without the view passing them (pages and
     partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
@@ -450,13 +450,13 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
 
 
 def _sync() -> None:
-    # Called by `_settings.install`: chameleon-robyn's `template_path` module state.
+    # `_settings.install` calls this after every change.
     global template_path
     template_path = _robyn.template_path()
 
 
 _settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the legacy global already says so
+_sync()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -478,7 +478,7 @@ def response(
     template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any
 ) -> Response:
     """Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type};
-    charset=utf-8``. (As in chameleon-robyn, every other keyword is the model.)"""
+    charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)"""
     html = render(template_file, **template_data)
     return Response(status_code=status_code, description=html, headers=_headers(content_type))
 
@@ -626,7 +626,7 @@ class ChameleonTemplate(_EngineBase):
         """Renders ``template_name`` (relative to the directory) with ``kwargs`` as its model
         into a 200 ``robyn.Response`` (``text/html; charset=utf-8``). A name that could reach
         outside the directory raises ``TemplateNotFound``, as Robyn's ``JinjaTemplate`` refuses
-        one (``_views.outside_folder``)."""
+        one."""
         rendered = self._template(template_name).render(encoding=self.encoding, **kwargs)
         return Response(status_code=status_codes.HTTP_200_OK, description=rendered, headers=_headers('text/html'))
 
@@ -648,8 +648,7 @@ class ChameleonTemplate(_EngineBase):
         return Response(status_code=status_codes.HTTP_200_OK, description=rendered, headers=_headers('text/html'))
 
 
-# chameleon-robyn's submodules (`chameleon_robyn.engine`, `chameleon_robyn.exceptions`) are this
-# module (`chameleon_rs.compat.install()` maps their names here).
+# `chameleon_robyn.engine` and `chameleon_robyn.exceptions` are this module (`compat.INTEGRATIONS`).
 engine = exceptions = sys.modules[__name__]
 
 __author__ = 'Michael Kennedy <michael@talkpython.fm>'

@@ -1,7 +1,7 @@
 """
-Census of the expressions in a set of real templates, recorded by the reference Chameleon
-while it compiles them. Answers: which TALES expression types are used, and which Python AST
-node types appear in `python:` expressions (i.e. how much the D4 fast path would cover).
+Census of the expressions in a set of real templates, recorded by stock Chameleon while it
+compiles them: which TALES expression types are used, and which Python AST node types appear in
+`python:` expressions, so how much the Rust fast path covers.
 
 Run: venv/bin/python bench/expression_census.py DIR [DIR ...]
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from chameleon import PageTemplateFile, tales
 
-# Node types the D4 fast-path whitelist would lower to Rust (everything else falls back).
+# Node types the fast path would lower to Rust (everything else falls back).
 FAST_PATH_NODES = {
     'Expression',
     'Name',

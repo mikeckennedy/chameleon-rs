@@ -1,7 +1,6 @@
-# Uploads the files release-build.yml built for this exact commit (plans/03-release-1.0.md). It builds
-# nothing: `fetch` finds that build and checks its files, and the upload jobs only download them, check them against
-# the build's sums and run PyPA's action, so the jobs that hold a publishing token run none of our code and no build
-# dependency.
+# Uploads the files release-build.yml built for this exact commit. It builds nothing: `fetch` finds that build and
+# checks its files, and the upload jobs only download them, check them against the build's sums and run PyPA's action,
+# so the jobs that hold a publishing token run none of our code and no build dependency.
 #
 #   A `v*` tag, pushed by name on the commit at the tip of `release`  -> PyPI. The tag is the release: no button.
 #   "Run workflow" on the `release` branch                            -> TestPyPI, the rehearsal.
@@ -69,7 +68,7 @@ jobs:
       - id: build
         name: the successful release-build run for this commit
         run: |
-          # GITHUB_SHA is the commit, peeled from an annotated tag; say so rather than assume it.
+          # GITHUB_SHA should be the commit even for an annotated tag: check it.
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]] ||
             { echo "::error::checked out $(git rev-parse HEAD), not $GITHUB_SHA"; exit 1; }
           run=$(scripts/release_find_build.sh "$GITHUB_SHA")

@@ -97,8 +97,8 @@ fn build_tree_with(src: &str, tokens: Option<Vec<Span>>, options: &Options) -> L
     build(src, &items, options)
 }
 
-/// Each expression site's source text and the names it reads and writes (D9), in tree order:
-/// what the resolve table records, for tests and later analyses.
+/// Each expression site's source text and the names it reads and writes, in tree order (for
+/// tests).
 pub fn free_variables<C: ExprCompiler>(
     src: &str,
     compiler: &mut C,
@@ -354,7 +354,6 @@ impl<'a> Lower<'a> {
                     return self.interp_translate(i, implicit, None, 0);
                 }
                 let parts = self.parts(i)?;
-                // A text node that is just `${x}` is a lone interpolation.
                 if let [Part::Expr(expr)] = parts {
                     self.op(Op::Emit { expr: *expr, esc: i.escape, stage: Stage::Lone })?;
                 } else {
@@ -414,7 +413,6 @@ impl<'a> Lower<'a> {
                 }
             }
             Node::OnError { fallback, body } => {
-                // `try: body except Exception: bind error; handler; truncate; fallback`.
                 let name = self.name("error")?;
                 let at = self.op(Op::Try { handler: 0, name })?;
                 self.node(body)?;
@@ -545,8 +543,7 @@ impl<'a> Lower<'a> {
         let Some(default) = &c.default else {
             // An `on-error` fallback: no default, so the marker is an ordinary object.
             if translate {
-                // (With `i18n:translate=""` on the element, the fallback is translated; the
-                // marker then skips nothing, there being no default content.)
+                // There is no default content to skip, so `end` is the next instruction.
                 let at = self.op(Op::ContentTranslate { expr, esc, end: 0 })?;
                 let end = index(at + 1)?;
                 if let Some(Op::ContentTranslate { end: e, .. }) = self.ops.get_mut(at) {
@@ -694,7 +691,6 @@ impl<'a> Lower<'a> {
                     }
                     return Ok(());
                 }
-                // Boolean or filtered: the value is written, then checked.
                 let info = self.attr_info(name, prefix, suffix, default, filters)?;
                 if let [Part::Expr(expr)] = parts {
                     self.op(Op::AttrLone { expr: *expr, esc: interp.escape, info, boolean: *boolean, cached })?;

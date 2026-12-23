@@ -1,6 +1,6 @@
-"""Phase 5, expressions: every TALES expression type and pipe, name resolution, non-strict
-mode, custom expression types, `load:`, and free variables, compared with the reference
-Chameleon (same value or same exception type and arguments)."""
+"""Every TALES expression type and pipe, name resolution, non-strict mode, custom expression types,
+`load:`, code blocks and free variables, compared with the reference Chameleon (same value or same
+exception type and arguments)."""
 
 from __future__ import annotations
 
@@ -221,7 +221,7 @@ VALUES: list[tuple[str, dict[str, Any]]] = [
     ('-1.5 is -1.5', {}),
     ('("a" + "b") is "ab"', {}),
     ('(300 + x) is 300', {'x': 0}),
-    # Phase 10: method calls with constant arguments go through `PyObject_VectorcallMethod`.
+    # Method calls with constant arguments go through `PyObject_VectorcallMethod`.
     ('x.upper()', {'x': 'ab'}),
     ('x.split(",", 1)', {'x': 'a,b,c'}),
     ('x.get("k")', {'x': {'k': 1}}),
@@ -461,7 +461,7 @@ def test_doctest_name_transform() -> None:
     assert rewrite('boo') == 'boz'
 
 
-# Custom expression types (the bridge, D11): the same classes registered on both engines.
+# Custom expression types: the same classes registered on both engines.
 class UpperExpr:
     """`engine.parse(...).assign_value` and a method call on the target."""
 
@@ -621,8 +621,8 @@ def test_custom_type_compile_error() -> None:
 
 
 def test_custom_type_raising_chameleons_expression_error() -> None:
-    # Types written for Chameleon (z3c.pt, Zope's MappedExpr) reject a too-long `${...}`
-    # candidate with Chameleon's ExpressionError; the Interpolator retries on it (#8).
+    # Types written for Chameleon (z3c.pt, Zope's MappedExpr) reject a too-long `${...}` candidate
+    # with Chameleon's ExpressionError; the Interpolator retries on it.
     brace = type('Brace', (BraceExpr,), {'error': chameleon.exc.ExpressionError})
     types = {**chameleon_rs.PageTemplate.expression_types, 'brace': brace}
     template = chameleon_rs.PageTemplate(
@@ -688,7 +688,7 @@ def test_import_is_cached_and_resolved_at_render_time() -> None:
     assert template(p=os.path) == '<p>True</p>'
 
 
-# Free variables (D9), as the resolve table records them per expression site.
+# Free variables, as the resolve table records them per expression site.
 FREE = [
     ('<p>${a.b + len(c)}</p>', [('${a.b + len(c)}', ['a', 'c', 'len'], [])]),
     ('<p tal:content="[x for x in y]">d</p>', [('[x for x in y]', ['x', 'y'], ['x'])]),
@@ -757,8 +757,8 @@ CODE_BLOCK_BUILTINS = [
     ('<?python len = 5 ?>${len}', {}),
     ('<?python len = 5 ?>${len is not None}', {'len': _hijack}),
     ('<?python len = 5 ?><p tal:content="python: len + 1"/>', {}),
-    # A `def`, a parameter or an import named like a builtin stays the template's own: data
-    # named `filter` once replaced the template's `filter()`.
+    # A `def` or an import named like a builtin stays the template's own, whatever render data has
+    # that name.
     ('<?python\ndef filter(seq):\n    return [i for i in seq if i]\n?>${filter([0, 1])}', {'filter': 'x'}),
     ('<?python def id(x): return "T" ?>${id(1)}', {'id': _hijack}),
     ('<div metal:define-macro="m"><?python def id(x): return "T" ?>${id(1)}</div>', {'id': _hijack}),
@@ -821,7 +821,6 @@ CODE_BLOCK_BINDINGS = [
         {},
         "1 {'z': 2}",
     ),
-    # Chameleon renders `7`: its `NameError` for `C` is what the `|` falls back from.
     ('<?python class C: pass ?>${C.__name__ | 7}', {}, 'C'),
     # A class body is Python's: its assignments are the class's attributes (in Chameleon they
     # are stored in the template scope: `${v}` is 3 there, and `C.v` an `AttributeError`).
@@ -886,9 +885,8 @@ CODE_BLOCK_BINDINGS = [
 
 @pytest.mark.parametrize(('source', 'data', 'expected'), CODE_BLOCK_BINDINGS)
 def test_code_block_names_bound_without_an_assignment(source: str, data: dict[str, Any], expected: str) -> None:
-    # `except ... as`, `class`, `async def` and a `match` capture bind a name that Chameleon's
-    # name rewriting misses: reading it there is a `NameError` (unless render data has the
-    # name, which is then read instead). Here the name is the one the block bound.
+    # `except ... as`, `class`, `async def` and a `match` capture bind a name without an assignment:
+    # reading it afterwards gives what the block bound.
     assert chameleon_rs.PageTemplate(source)(**data) == expected
 
 
@@ -902,10 +900,8 @@ BINDING_STATEMENTS = [
 
 @pytest.mark.parametrize(('statement', 'name'), BINDING_STATEMENTS)
 def test_code_block_names_are_not_bound_in_another_macro(statement: str, name: str) -> None:
-    # Each macro, and the main body, is a function of its own in Chameleon: what a code block
-    # binds in one is not a name of the next. Chameleon's one visitor kept those names for
-    # every macro after, a `NameError` there where the render data has the name (fixed
-    # upstream in malthe/chameleon#465, as here).
+    # Each macro, and the main body, is a function of its own in Chameleon: what a code block binds
+    # in one is not a name of the next.
     source = (
         f'<div metal:define-macro="first"><?python\n{statement}\n?>${{thing.__name__}}</div>'
         '<div metal:define-macro="second">${thing}</div>'
@@ -920,10 +916,8 @@ def test_code_block_names_are_not_bound_in_another_macro(statement: str, name: s
 
 @pytest.mark.parametrize(('statement', 'name'), BINDING_STATEMENTS)
 def test_code_block_exception_name_that_is_bound_already(statement: str, name: str) -> None:
-    # A handler unbinds its name. One a `def`, a class or an import bound before stays a plain
-    # name, so reading it after the handler ran was an `UnboundLocalError` (in Chameleon too,
-    # fixed in malthe/chameleon#465): it is the scope's then, and the earlier binding if the
-    # handler did not run.
+    # A handler unbinds its name, also one that a `def`, a class or an import bound before: it is
+    # the scope's name after the handler ran, and the earlier binding if it did not run.
     source = (
         f'<?python\n{statement}\ntry:\n    %s\nexcept ZeroDivisionError as thing:\n'
         '    seen = type(thing).__name__\n?>${seen} ${getattr(thing, "__name__", thing)}'
@@ -1441,8 +1435,8 @@ CLASS_BODIES = [
 
 @pytest.mark.parametrize('block', CLASS_BODIES)
 def test_class_bodies_in_code_blocks_scope_names_as_python_does(block: str) -> None:
-    # Chameleon has no class scoping to compare with (reading the class is a `NameError`
-    # there), so the block is run as plain Python, the render data its globals.
+    # Chameleon has no class scoping to compare with (a class body's assignments are stored in the
+    # template scope), so the block is run as plain Python, the render data its globals.
     def plain() -> Any:
         namespace = {**CLASS_DATA, 'template': None}
         exec(block, namespace)  # noqa: S102
@@ -1574,9 +1568,9 @@ def test_interpolations_end_where_chameleons_do(seed: int) -> None:
 @pytest.mark.parametrize('expression', ['a', 'a.real', 'structure: a', "d['k']", '(a, {1: 2})'])
 @pytest.mark.parametrize('wrap', ['<p>{}</p>', '<p title="{}"/>', '<p tal:content="string:{}"/>'])
 def test_many_interpolations_in_one_text_compile_fast(expression: str, wrap: str) -> None:
-    # Every `${` once tried each `}` after it, each candidate as long as the text: 2,000 in
-    # one text node took 6 s to compile (54 s in Chameleon). Now a fraction of a second; the
-    # limit only tells the two apart.
+    # Trying each `}` after every `${`, each candidate as long as the text, takes 6 s for 2,000 in
+    # one text node (54 s in Chameleon). With the bound it is a fraction of a second; the limit only
+    # tells the two apart.
     import time
 
     source = wrap.format(('${' + expression + '} ') * 3000)
@@ -1598,9 +1592,8 @@ def test_many_interpolations_in_one_text_compile_fast(expression: str, wrap: str
     ],
 )
 def test_template_builtins_inside_a_lambda(source: str) -> None:
-    # 0.2.57 read the generated code's own names from `globals()` inside a lambda, as it must
-    # inside a class (where Python mangles them): but `__rs_tpl` is a parameter of a compiled
-    # expression, so a template builtin read in a lambda raised `KeyError: '__rs_tpl'`.
+    # `__rs_tpl` is a parameter of a compiled expression, so a lambda must not look it up in
+    # `globals()`, as the body of a class must (Python mangles the name there).
     assert chameleon_rs.PageTemplate(source)() == chameleon.PageTemplate(source)()
 
 
@@ -1685,16 +1678,16 @@ def test_native_expressions_evaluate_as_python_does(source: str, data: dict[str,
 
 @pytest.mark.parametrize('source', ['${dict(x=1, x=2)}', '<i tal:content="f(a=1, b=2, a=3)"/>'])
 def test_a_repeated_keyword_argument_is_a_syntax_error(source: str) -> None:
-    # The compiler's error, not the parser's: `ast.parse` accepts the call, and the native
-    # evaluator took the last value.
+    # The compiler's error, not the parser's: `ast.parse` accepts the call, so the native evaluator
+    # has to refuse it too.
     for engine in (chameleon, chameleon_rs):
         with pytest.raises(SyntaxError, match='keyword argument repeated'):
             engine.PageTemplate(source)
 
 
 def test_non_ascii_text_keeps_the_candidate_bound() -> None:
-    # One non-ASCII character in a text took the bound away for all of it: every `${` then
-    # tried each candidate up to the text's end (800 fields: 0.8 s to compile, against 2 ms).
+    # One non-ASCII character must not take the bound away for the whole text: every `${` would try
+    # each candidate up to the text's end (800 fields: 0.8 s to compile, against 2 ms).
     import time
 
     def compile_time(separator: str) -> float:
@@ -1753,8 +1746,8 @@ def test_nonlocal_in_a_code_block() -> None:
 )
 @pytest.mark.parametrize('wrap', ['${%s}', '${(lambda: %s)()}'])
 def test_frame_builtins_see_what_a_code_block_defined(expression: str, wrap: str) -> None:
-    # A code block's `def` is a local of Chameleon's render function, which `eval`, `locals`,
-    # `dir` and `vars` called there see. Ours ran in a function of their own, without it.
+    # A code block's `def` is a local of Chameleon's render function, which `eval`, `locals`, `dir`
+    # and `vars` called there see.
     source = '<?python\ndef helper(): return 7\n?>' + wrap % expression
 
     def outcome(engine: Any) -> str:
@@ -1804,9 +1797,9 @@ LAYOUT = (
 )
 @pytest.mark.parametrize('layout_engine', [chameleon, chameleon_rs])
 def test_a_slot_fill_sees_what_a_code_block_defined(body: str, layout_engine: Any) -> None:
-    # Chameleon's fill is a closure of the function that defines it, so it reads the `def`s
-    # and imports of a code block there. Ours ran with a namespace of its own: the usual
-    # page (helpers at the top, content in a layout's slot) raised `UnboundLocalError`.
+    # Chameleon's fill is a closure of the function that defines it, so it reads the `def`s and
+    # imports of a code block there: the usual page has helpers at the top and content in a layout's
+    # slot.
     def render(engine: Any) -> str:
         layout = layout_engine.PageTemplate(LAYOUT)
         return engine.PageTemplate(CODE_BLOCK + body)(layout=layout)  # type: ignore[no-any-return]
@@ -1909,8 +1902,7 @@ BOUND_NAMES = [
 @pytest.mark.parametrize('foreign', [False, True], ids=['own-macro', 'stock-macro'])
 @pytest.mark.parametrize(('source', 'data', 'want'), BOUND_NAMES)
 def test_names_end_with_their_function_or_fill(source: str, data: dict[str, Any], want: Any, foreign: bool) -> None:
-    # Chameleon's #464 and #465: they were plain names for the rest of the template. The macro
-    # may be a stock Chameleon template's, which runs the fill through another path.
+    # The macro may be a stock Chameleon template's, which runs the fill through another path.
     if foreign:
         source = source.replace('template.macros', 'layout.macros')
         data = {**data, 'layout': chameleon.PageTemplate(LOOP_MACRO)}
@@ -1943,8 +1935,7 @@ def test_names_end_with_their_function_or_fill(source: str, data: dict[str, Any]
 def test_a_partials_arguments_see_what_a_code_block_defined(
     source: str, expected: Optional[str], tmp_path: Path
 ) -> None:
-    # The native partial call lowered its arguments before the check for a code block's
-    # names: `fmt` was looked up in the scope, a `NameError`.
+    # `fmt` is a code block's name, not one in the scope: the native partial call has to see it.
     (tmp_path / 'item.pt').write_text('<li>${v}</li>')
     chameleon_rs.configure(template_folder=str(tmp_path))
     try:
@@ -1967,13 +1958,12 @@ def test_a_partials_arguments_see_what_a_code_block_defined(
     ],
 )
 def test_a_parameter_named_like_a_template_builtin_leaves_the_builtin(source: str) -> None:
-    # A parameter stays a plain name for the rest of the template, and a plain `template`
-    # is a global of Chameleon's generated module. Ours had no such global: `NameError`.
+    # A parameter is its function's own: outside it, the name is still the template builtin.
     assert chameleon_rs.PageTemplate(source)() == chameleon.PageTemplate(source)()
 
 
 def test_a_builtin_assigned_as_a_global_in_a_method_is_rebound() -> None:
-    # As `global len` with `def len` in a method already was.
+    # Like `global len` with `def len` in a method.
     source = (
         '<?python\nclass C:\n    def m(self):\n        global len\n        len = lambda xs: 999\nC().m()\n?>${len([1])}'
     )

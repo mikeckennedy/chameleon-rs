@@ -1,5 +1,6 @@
 # Vendored from Chameleon's src/chameleon/types.py (malthe/chameleon at 90b9002, under
-# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs; otherwise verbatim (typing protocols only).
+# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs, `strict_tags` added;
+# otherwise verbatim.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING

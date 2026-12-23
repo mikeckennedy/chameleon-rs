@@ -17,7 +17,7 @@ ways to use it, which can be mixed:
     async def homepage(request):
         return templates.TemplateResponse(request, 'home/index.pt', {'title': 'Home'})
 
-    async def slow_page(request):  # renders with render_async: never blocks the event loop
+    async def slow_page(request):  # render_async: waiting for data doesn't block the event loop
         return await templates.TemplateResponse_async(request, 'home/index.pt', {'items': load()})
 
 ``TemplateResponse(request, name, context=None, status_code=200, headers=None, media_type=None,
@@ -105,8 +105,8 @@ __all__ = [
     'template',
 ]
 
-# The folder a bare `@template` looks in (as chameleon_rs.flask / .fastapi: the configured
-# folder, or 'templates' when nothing was configured before the endpoint was decorated).
+# The folder a bare `@template` looks in: the configured one, or 'templates' when an endpoint was
+# decorated before anything was configured.
 template_path: Optional[str] = None
 
 # The HTTP methods an `HTTPEndpoint` class answers with a method of that name.
@@ -427,8 +427,8 @@ class Templates:
         background: Optional[BackgroundTask] = None,
     ) -> _TemplateResponse:
         """Renders a template to an HTML response (Starlette's ``TemplateResponse``). Renders
-        synchronously: in an ``async def`` endpoint, ``TemplateResponse_async`` does not block
-        the event loop while the page renders."""
+        synchronously: ``TemplateResponse_async`` is for an ``async def`` endpoint whose page
+        waits for data."""
         context, variables = self._context(request, context)
         page = self.get_template(name)
         html = page.render(encoding='utf-8', **variables)
@@ -463,7 +463,7 @@ class Templates:
         )
 
 
-# --- The module API (chameleon_rs.flask's and chameleon_rs.fastapi's) -------------------------
+# --- The decorator API ------------------------------------------------------------------------
 
 
 def configure(
@@ -483,9 +483,9 @@ def configure(
     first request when no lifespan runs): a view its routes registered before ``@template``
     wrapped it raises ``chameleon_rs.web.DecoratorOrderError``. Mounted apps and routers,
     ``Host`` and ``HTTPEndpoint`` classes are included. With only ``app`` given, the settings
-    are left as they are. ``check_order=False`` turns the check off, for an app whose routes
-    call a function raw that is also used through a ``@template`` wrapper not routed on this
-    app (call ``check_views(app, ignore=[...])`` in a test instead).
+    are left as they are. ``check_order=False`` turns the check off, for an app that routes an
+    undecorated function on purpose while its ``@template`` wrapper is used elsewhere (call
+    ``check_views(app, ignore=[...])`` in a test instead).
 
     ``builtins``: names every template can use without the view passing them (pages and
     partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
@@ -556,13 +556,13 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
 
 
 def _sync() -> None:
-    # Called by `_settings.install`: the `template_path` module state.
+    # `_settings.install` calls this after every change.
     global template_path
     template_path = _starlette.template_path()
 
 
 _settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the global already says so
+_sync()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -583,7 +583,7 @@ def response(
     template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any
 ) -> starlette.responses.Response:
     """Renders a template to an ``HTMLResponse`` (every keyword but ``content_type`` and
-    ``status_code`` is the model, ``mimetype`` too, unlike in ``@template``)."""
+    ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``)."""
     return _starlette.make_response(render(template_file, **template_data), content_type, status_code)
 
 

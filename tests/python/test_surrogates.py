@@ -1,7 +1,6 @@
-"""Lone surrogates in the template source (plan.md, Phase 8; architecture.md, Phase 8
-amendments): Chameleon renders them in text, attributes, `string:` and translations, and its
-Python expressions fail with `UnicodeEncodeError`. chameleon-rs maps them onto a private-use
-block the source does not use and back; every case here is compared with Chameleon.
+"""Lone surrogates in the template source: Chameleon renders them in text, attributes, `string:` and
+translations, and its Python expressions fail with `UnicodeEncodeError`. chameleon-rs maps them onto
+a private-use block the source does not use, and back.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
 
 
 def canon(text: str) -> str:
-    """Object addresses and the package name differ between the engines (as in test_errors)."""
+    """`text` without what differs between the engines: object addresses and the package name."""
     return ADDRESS.sub('0x?', text).replace('chameleon_rs.', 'chameleon.')
 
 

@@ -1,7 +1,7 @@
-"""Phase 7, the Python API: Chameleon's configuration surface, compile-error messages, the
-loader, thread-safe cooking and `auto_reload`, `CHAMELEON_*` settings, `ExpressionEvaluator`,
-the native-backed `tokenize` / `parser` modules, and macros, each compared with the reference
-Chameleon where it has an observable result."""
+"""The Python API: Chameleon's configuration surface, compile-error messages, the loader,
+thread-safe cooking and `auto_reload`, `CHAMELEON_*` settings, `ExpressionEvaluator`, the
+native-backed `tokenize` / `parser` modules, and macros, each compared with the reference Chameleon
+where it has an observable result."""
 
 from __future__ import annotations
 
@@ -114,8 +114,8 @@ def test_template_error_api() -> None:
 
 
 def test_lone_surrogates_in_the_source_render() -> None:
-    # Chameleon renders them; chameleon-rs maps them through a private-use block (Phase 8;
-    # every position is compared with Chameleon in test_surrogates.py).
+    # Chameleon renders them; chameleon-rs maps them through a private-use block (every position is
+    # compared with Chameleon in test_surrogates.py).
     body = '<p>ab\ud800c ${x}</p>'
     assert chameleon_rs.PageTemplate(body)(x='a\udc80') == chameleon.PageTemplate(body)(x='a\udc80')
 
@@ -189,7 +189,7 @@ def test_custom_tokenizer_errors_point_into_its_tokens() -> None:
 
 
 def test_html5_boolean_attributes() -> None:
-    """The opt-in HTML5 set: Chameleon's 12 plus z3c.pt's 20 (#11)."""
+    """The opt-in HTML5 set: Chameleon's 12 plus z3c.pt's 20."""
     html5 = chameleon_rs.template.HTML5_BOOLEAN_ATTRIBUTES
     assert len(html5) == 32
     assert html5 >= set(chameleon_rs.template.BOOLEAN_HTML_ATTRIBUTES)
@@ -245,7 +245,7 @@ def test_debug_keep_source_and_keep_body() -> None:
     assert not hasattr(plain, 'body')
     kept = chameleon_rs.PageTemplate('<p>${x}</p>', keep_source=True, keep_body=True)
     assert kept.body == '<p>${x}</p>'
-    assert 'x' in kept.source  # a dump of the program (D11)
+    assert 'x' in kept.source  # a dump of the program
 
 
 def test_digest() -> None:
@@ -642,7 +642,6 @@ def test_expression_evaluator_curries() -> None:
 
 
 def test_expression_evaluator_without_builtins() -> None:
-    # Chameleon's `zip(*builtins.items())` failed to unpack an empty mapping (`ValueError`).
     parser = chameleon_rs.tales.ExpressionParser({'python': chameleon_rs.tales.PythonExpr}, 'python')
     evaluator = chameleon_rs.compiler.ExpressionEvaluator(
         functools.partial(chameleon_rs.compiler.ExpressionEngine, parser), {}

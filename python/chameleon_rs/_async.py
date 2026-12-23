@@ -1,4 +1,4 @@
-"""Opt-in concurrency for ``render_async`` (D9).
+"""Opt-in concurrency for ``render_async``.
 
 ``@concurrent`` marks an async helper: in an asynchronous render, a call to it written as a
 whole ``${...}`` interpolation (in text, or as part of an attribute value) is not waited for
@@ -39,7 +39,7 @@ class ConcurrentCall:
     ``convert``, if set, is applied to the awaited value (``structure:`` / ``markdown:`` of the
     call, see ``_then``): kept beside the awaitable, not wrapped around it, so a task is made
     from the helper's own coroutine and cancelling the task before it starts closes that
-    coroutine (wrapped in another, it was left never awaited, which Python warns about)."""
+    coroutine (wrapped in another, it would be left never awaited, which Python warns about)."""
 
     __slots__ = ('awaitable', 'convert')
 
@@ -88,7 +88,7 @@ async def _convert(awaitable: Awaitable[Any], convert: Callable[[Any], Any]) -> 
 async def _wait_failed(tasks: list[asyncio.Future[Any]]) -> None:
     # What a render with `@concurrent` placeholders awaits for its tasks: until every one is
     # done, or one failed or was cancelled. `asyncio.wait(..., FIRST_EXCEPTION)` doesn't count a
-    # cancelled task as failed, so a helper's own cancellation waited for all the others.
+    # cancelled task as failed, so a helper's own cancellation would wait for all the others.
     waiter = asyncio.get_running_loop().create_future()
     left = len(tasks)
 
@@ -121,7 +121,7 @@ class _Once:
         self.result: Any = None
         self.error: Optional[BaseException] = None
         # While the first use is awaiting it: the futures of the uses that overlap it
-        # (`asyncio.gather` of two reads), which got `None` before the result was there.
+        # (`asyncio.gather` of two reads), which have to wait for the result.
         self.waiters: Optional[list[asyncio.Future[None]]] = None
 
     def __await__(self) -> Generator[Any, Any, Any]:

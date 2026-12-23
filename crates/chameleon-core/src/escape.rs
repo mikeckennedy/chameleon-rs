@@ -2,7 +2,7 @@
 // `__quote` helper, and `ExpressionEngine._convert_text`), modified: escaping rewritten as a
 // table-driven pass over bytes.
 
-//! Output escaping contexts and Chameleon's exact escaping rule (D6).
+//! Output escaping contexts and Chameleon's exact escaping rule.
 
 use crate::output::Output;
 

@@ -2,14 +2,15 @@
 // `PageTemplate.include`) and compiler.py (the `__fill_<name>` slot closures
 // `visit_UseExternalMacro` defines), modified: native objects the VM runs as frames.
 
-//! Macros and slot fills as Python objects (D3 item 4, D7).
+//! Macros and slot fills as Python objects.
 //!
 //! A [`Macro`] names a function of a compiled program (a `metal:define-macro`, or the main
 //! render function for a template used as a macro) together with its template's builtins.
 //! The VM runs one as a frame when a `metal:use-macro` expression evaluates to it. Like
 //! Chameleon's, it is not callable: from Python (or Chameleon's generated code) its
-//! `include` ([`MacroInclude`]) renders it, with Chameleon's `include` signature. A [`SlotFill`] is a `metal:fill-slot` body as registered in the scope's slot
-//! stacks (`econtext['__slot_<name>']`), with what Chameleon's closure captures.
+//! `include` ([`MacroInclude`]) renders it, with Chameleon's `include` signature. A
+//! [`SlotFill`] is a `metal:fill-slot` body as registered in the scope's slot stacks
+//! (`econtext['__slot_<name>']`), with what Chameleon's closure captures.
 
 use std::sync::Arc;
 
@@ -289,8 +290,6 @@ fn render_function<'py>(
     if let Some(helpers) = helpers {
         st = st.with_helpers(helpers);
     }
-    // Called from Python (another engine's macro call, `macro.include(...)`): a panic is an
-    // `InternalError`, not a `PanicException` that `except Exception` would miss.
     crate::errors::catch_panics(py, || {
         let mut rt = PyRuntime::<false>::new(&render, program.clone(), scope);
         match run(&mut st, &mut rt) {

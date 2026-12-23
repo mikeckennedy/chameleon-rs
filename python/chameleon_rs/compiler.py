@@ -6,8 +6,8 @@
 applications) and the names Chameleon's compiler module exports.
 
 Chameleon's code generator does not exist in chameleon-rs (templates compile to native
-programs, D1-D4), so ``ExpressionEngine.parse`` raises ``NotImplementedError``; custom
-expression types receive the bridge's engine instead (``chameleon_rs._bridge``, D11).
+programs), so ``ExpressionEngine.parse`` raises ``NotImplementedError``; custom expression
+types receive the bridge's engine instead (``chameleon_rs._bridge``).
 """
 
 from __future__ import annotations

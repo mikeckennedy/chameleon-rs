@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 # Copied from chameleon_partials (https://github.com/mikeckennedy/chameleon_partials,
 # scripts/serve_docs.py), modified: serves site/ at /docs/chameleon-rs on port 8098.
-"""Serve the committed site/ under the production subpath for a faithful local preview.
-
-This mirrors the nginx ``alias`` deployment (``site/`` served at ``/docs/chameleon-rs``)
-so local preview exercises the exact subpath the site is deployed under -- catching any
-asset/link that would break only when hosted in a subdirectory. Port 8098, so it can run
-next to the chameleon_partials preview (8099).
+"""Serve the committed site/ at /docs/chameleon-rs, as nginx does in production, so an asset or link
+that breaks only in a subdirectory shows up in the preview. Port 8098, so it can run next to the
+chameleon_partials preview (8099).
 
     venv/bin/python scripts/serve_docs.py   # -> http://127.0.0.1:8098/docs/chameleon-rs/
 """

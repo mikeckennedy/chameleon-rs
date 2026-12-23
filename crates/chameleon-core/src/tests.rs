@@ -1,6 +1,5 @@
-//! End-to-end core tests with a toy expression compiler and runtime. They cover control flow
-//! (D2): text coalescing, attributes, content defaults, conditions, loop whitespace and
-//! restore, frames and suspension. Value conversion is tested through Python (D13).
+//! End-to-end core tests of control flow, with a toy expression compiler and runtime. Value
+//! conversion is tested through Python.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -695,7 +694,7 @@ fn infinite_recursion_is_an_error() {
 
 #[test]
 fn deferral_only_where_the_output_is_final() {
-    // Opt-in concurrency (D9): a value the render would suspend on in an emitted position, and
+    // Opt-in concurrency: a value the render would suspend on in an emitted position, and
     // a native partial's call, become placeholders, except where the output may still be taken
     // back (an on-error body, a translation, a boolean attribute) or where the value is not
     // simply written (a whole attribute, content with a default).
@@ -994,8 +993,8 @@ fn capacity_hint_is_smoothed_and_capped() {
 
 #[test]
 fn declarations_processing_instructions_and_cdata_pass_through() {
-    // Verified against Chameleon: a processing instruction is visited as text (`$$` unescaped),
-    // CDATA and declarations are output as is, a missing `>` adds nothing.
+    // As in Chameleon: a processing instruction is visited as text (`$$` unescaped), CDATA and
+    // declarations are output as is, a missing `>` adds nothing.
     assert_eq!(
         render("<!DOCTYPE html>\n<?php $$x ?><![CDATA[ $$ ]]><p>a</p\n<b", &[]),
         "<!DOCTYPE html>\n<?php $x ?><![CDATA[ $$ ]]><p>a</p<b"
@@ -1063,7 +1062,7 @@ fn fixture_trees() {
 
 #[test]
 fn instructions_stay_small() {
-    // The VM's hot loop reads instructions back to back; keep them at Phase 2's size.
+    // The VM's hot loop reads instructions back to back: keep them small.
     assert_eq!(std::mem::size_of::<crate::Op>(), 24);
 }
 
@@ -1085,7 +1084,7 @@ fn try_render(w: &mut World) -> Result<String, String> {
 #[test]
 fn on_error_drops_defines_and_loops_without_restoring() {
     // Chameleon's generated code has no try/finally: a failed body's defines and loop names
-    // keep their values (plan.md, Phase 6a). Written first.
+    // keep their values.
     let src = "<div tal:on-error=\"x\"><p tal:define=\"x 2\"><b tal:repeat=\"i [7]\">${i}${undefined}</b></p></div>|${x}|${i}";
     let mut w = world(&[src], &[]);
     assert_eq!(try_render(&mut w).unwrap(), "<div>2</div>|2|7");
@@ -1254,8 +1253,8 @@ fn translations_collect_their_streams_and_names() {
 #[test]
 fn a_slot_writes_to_the_stream_its_caller_had_open() {
     // Chameleon's fill function writes to the stream it is called with (`__append =
-    // __stream.append`, its #467): a slot inside a translation in the macro writes into the
-    // translation's stream, where the slot is.
+    // __stream.append`): a slot inside a translation in the macro writes into the translation's
+    // stream, where the slot is.
     let src = "<tal:d condition=\"false\"><div metal:define-macro=\"m\"><p i18n:translate=\"\">a \
                <b metal:define-slot=\"s\">d</b> c</p></div></tal:d>\
                <div metal:use-macro=\"macro:0:m\"><i metal:fill-slot=\"s\">F</i></div>";

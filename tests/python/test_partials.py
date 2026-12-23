@@ -1,6 +1,6 @@
-"""Built-in partials (D10, Phase 9): `render_partial(path, **kwargs)` in any template, rendered
-as a native frame, compared with Chameleon + chameleon_partials (the reference): the output,
-or the exception's type and whole formatted message."""
+"""Built-in partials: `render_partial(path, **kwargs)` in any template, rendered as a native frame,
+compared with Chameleon + chameleon_partials: the output, or the exception's type and whole
+formatted message."""
 
 from __future__ import annotations
 
@@ -269,8 +269,8 @@ def test_registered_search_is_chameleon_partials_lookup(folder: Path) -> None:
 
 @pytest.mark.parametrize('mode', ['caller', 'registered'])
 def test_names_outside_the_registered_folder_are_not_found(folder: Path, mode: str) -> None:
-    # Security, as chameleon_partials from 0.2.1: no `..` or absolute path out of the folder,
-    # no package spec. A `..` that stays inside is fine.
+    # Security, as in chameleon_partials: no `..` or absolute path out of the folder, no package
+    # spec. A `..` that stays inside is fine.
     root = folder / 'templates'
     write(folder, {'secret.pt': 'SECRET'})
     files = {'page.pt': '<p>${render_partial(name)}</p>', 'shared/card.pt': 'card'}
@@ -294,8 +294,8 @@ def test_names_outside_the_registered_folder_are_not_found(folder: Path, mode: s
 
 
 def test_caller_search_is_the_default(folder: Path) -> None:
-    # Owner-approved: where chameleon_partials raises (not registered, or not in the folder), the
-    # caller's folders are searched; nothing that rendered there renders differently.
+    # Differs from chameleon_partials on purpose: where that raises (not registered, or not in the
+    # folder), the caller's folders are searched. What it renders, renders the same here.
     write(
         folder,
         {
@@ -443,9 +443,8 @@ def test_string_templates_use_the_configured_folder(folder: Path) -> None:
 
 
 def test_the_global_render_partial_in_a_model_resolves_as_called(folder: Path) -> None:
-    # Passed in a model (`extend_model`), the global renderer has no template: even with caller
-    # search (the default), a native call does not search the caller's folders (calling it
-    # would not).
+    # Passed in a model (`extend_model`), the global renderer belongs to no template, so even with
+    # caller search a native call does not search the caller's folders.
     write(folder, {'p.pt': '${render_partial("card.pt", name=1)}', 'card.pt': '<b>${name}</b>'})
     chameleon_rs.configure(partial_search='caller')
     page = chameleon_rs.PageTemplateFile(str(folder / 'p.pt'))
@@ -653,7 +652,7 @@ def test_chameleon_partials_own_function_renders_natively() -> None:
 
 
 def test_every_spelling_of_a_partial_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     write(folder, {'page.pt': '${render_partial(name)}', 'shared/card.pt': 'card'})
     chameleon_rs.configure(template_folder=str(folder))
     page = chameleon_rs.PageTemplateFile(str(folder / 'page.pt'))
@@ -682,9 +681,8 @@ def _case_insensitive(folder: Path) -> bool:
 
 
 def test_a_double_slash_path_neither_hangs_nor_hides_partials(folder: Path) -> None:
-    # Once an endless walk: the caller under `//...`, its root under `/...` (`commonpath`
-    # reads both as one path; the walk compared the strings). A configured `//...` folder made
-    # every partial "not found".
+    # `//...` and `/...` are one path to `commonpath` but not to a string comparison. With the
+    # caller under one and its root under the other, the walk up to the root must still end.
     write(folder, {'t/deep/page.pt': '${render_partial(name)}', 't/deep/near.pt': 'near', 't/top.pt': 'top'})
     chameleon_rs.configure(template_folder=str(folder / 't'))
     page = chameleon_rs.PageTemplateFile('/' + str(folder / 't' / 'deep' / 'page.pt'))

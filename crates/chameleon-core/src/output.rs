@@ -1,11 +1,8 @@
-//! The render output buffer (D6).
+//! The render output buffer.
 
 /// UTF-8 bytes plus a flag recording that some piece was encoded with `surrogatepass` (a
 /// Python `str` holding lone surrogates). The final Python `str` is decoded once, with
 /// `surrogatepass` only when the flag is set.
-///
-/// The representation stays behind this API (marks, not sub-buffers, D3) because D9's
-/// placeholders will turn it into a list of segments.
 #[derive(Debug, Default)]
 pub struct Output {
     buf: Vec<u8>,
@@ -35,7 +32,6 @@ impl Output {
         self.buf.extend_from_slice(bytes);
     }
 
-    /// Reserves room for at least `additional` more bytes.
     #[inline]
     pub fn reserve(&mut self, additional: usize) {
         self.buf.reserve(additional);

@@ -3,7 +3,8 @@
 // `visit_Macro` (the `rcontext['__error__']` record), modified: implemented as a `Runtime`
 // for the core VM.
 
-//! The Python [`Runtime`] (D2): values are `Py<PyAny>`, errors are `PyErr` untouched.
+//! The Python [`Runtime`](chameleon_core::Runtime): values are `Py<PyAny>`, errors are untouched
+//! `PyErr`s.
 
 use std::sync::Arc;
 
@@ -31,8 +32,9 @@ static ERROR_INFO: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static DEQUE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Rebuilt for every render (and every resume of an asynchronous one): it holds `Bound`
-/// references, the VM state holds only `Py`. `ASYNC`: an asynchronous render (`render_async`,
-/// D9), a separate instantiation of the VM, so the synchronous one has no async code at all.
+/// references, the VM state holds only `Py`. `ASYNC`: an asynchronous render
+/// (`render_async`), a separate instantiation of the VM, so the synchronous one has no async
+/// code at all.
 pub(crate) struct PyRuntime<'a, 'py, const ASYNC: bool = false> {
     py: Python<'py>,
     render: &'a RenderCtx<'py>,
@@ -73,14 +75,14 @@ impl<'a, 'py, const ASYNC: bool> PyRuntime<'a, 'py, ASYNC> {
         }
     }
 
-    /// Records a task started for a placeholder and returns the placeholder.
-    /// The render started as many tasks as it may (`crate::deferred::limit`).
+    /// Whether the render started as many tasks as it may (`crate::deferred::limit`).
     fn at_limit(&self) -> PyResult<bool> {
         // The limit first: reading it may run Python, which must not find `deferred` borrowed.
         let limit = crate::deferred::limit(self.py)?;
         Ok(self.render.deferred.borrow().len() >= limit)
     }
 
+    /// Records a task started for a placeholder and returns the placeholder.
     fn register(&self, task: Bound<'py, PyAny>, kind: crate::deferred::DeferKind) -> Vec<u8> {
         let mut deferred = self.render.deferred.borrow_mut();
         let id = deferred.len() as u64;
@@ -178,8 +180,8 @@ impl<'a, 'py, const ASYNC: bool> PyRuntime<'a, 'py, ASYNC> {
 
     /// Calls a foreign callable (a macro or a slot fill of another engine's template) with a
     /// fresh stream (`f(stream, *args)`) and writes what it appended (`''.join(stream)`).
-    /// (A slot fill of a Chameleon older than its #467 appends to its own template's stream
-    /// instead, through a closure: that output is not moved here.)
+    /// A slot fill of a Chameleon without malthe/chameleon#467 appends to its own template's
+    /// stream instead, through a closure: that output is not moved here.
     fn call_with_stream(&self, f: &Bound<'py, PyAny>, args: Vec<Bound<'py, PyAny>>, out: &mut Output) -> PyResult<()> {
         let py = self.py;
         let stream = PyList::empty(py);
@@ -208,7 +210,7 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         let py = self.py;
         let code = frame.code.bind(py);
         // The frames of a native partial's render use its unit (builtins, defaults,
-        // `rcontext`); there are none on the stack in most renders.
+        // `rcontext`).
         if let Some((unit, target)) = self.render.partials.changed(self.frame.unit) {
             let marker = match &target {
                 Some(t) => t.program.get().marker.bind(py),
@@ -238,8 +240,8 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
             while namespaces.last().is_some_and(|ns| ns.serial > frame.serial) {
                 namespaces.pop();
             }
-            // A slot body starts, on each run, from the one of the function that defines its
-            // fill.
+            // Each run of a slot body starts from the namespace of the function that defines
+            // its fill.
             if let Some(names) = frame.names
                 && namespaces.last().is_none_or(|ns| ns.serial != frame.serial)
             {
@@ -278,7 +280,7 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         }
         let e = &site.expr;
         let step = if emitted { eval_emitted(e, &self.cx())? } else { Step::Ready(eval(e, &self.cx())?.unbind()) };
-        // An asynchronous render suspends on an awaitable final value (D9); values computed
+        // An asynchronous render suspends on an awaitable final value; values computed
         // inside the expression are not awaited (`coro().title` is the coroutine's attribute),
         // nor are a native partial's arguments.
         match step {
@@ -316,8 +318,8 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
     }
 
     fn partial_refused(&mut self) {
-        // The arguments the partial would have awaited are dropped unawaited, which Python
-        // warns about (as for a partial that is not found).
+        // Python warns about a coroutine dropped before it was awaited, so the arguments the
+        // partial would have awaited are closed.
         if let Some(scope) = self.render.partials.drop_pending() {
             crate::awaitable::close_unstarted(self.py, &scope);
         }
@@ -531,9 +533,9 @@ impl<const ASYNC: bool> Loops for PyRuntime<'_, '_, ASYNC> {
 }
 
 impl<const ASYNC: bool> Errors for PyRuntime<'_, '_, ASYNC> {
-    /// `except RecursionError: raise` before `except Exception` (Chameleon's #462): running
-    /// out of stack is not an error of the element, and where it happens depends on how deep
-    /// the caller is.
+    /// `except RecursionError: raise` before `except Exception`, as in Chameleon: running out
+    /// of stack is not an error of the element, and where it happens depends on how deep the
+    /// caller is.
     fn is_catchable(&mut self, error: &PyErr) -> bool {
         error.is_instance_of::<PyException>(self.py) && !error.is_instance_of::<PyRecursionError>(self.py)
     }
@@ -591,13 +593,11 @@ impl<const ASYNC: bool> Errors for PyRuntime<'_, '_, ASYNC> {
     /// Chameleon's macros nest as Python calls, so they fail where the interpreter's
     /// recursion limit is reached: the limit, less the frames on the stack now (the innermost
     /// is the template's `render`), less Chameleon's own frames before the first macro
-    /// (`BaseTemplate.render`, the render function) and the helpers a macro calls into
-    /// (measured: an `on-error` around infinite macro recursion catches at the same depth).
+    /// (`BaseTemplate.render`, the render function) and the helpers a macro calls into. The
+    /// reserve of 4 is measured: infinite macro recursion then fails at Chameleon's depth.
     ///
-    /// An asynchronous render is measured the same way while it runs: its caller awaits it, so
-    /// the stack is the event loop's, the coroutines awaiting it, then `render_async` and
-    /// `_render_async`, one frame more than `render` called in its place. So it stops where
-    /// that `render` would.
+    /// An asynchronous render has one frame more on the stack than `render` called in its place
+    /// (`render_async` and `_render_async`), so it reserves one less and stops at the same depth.
     fn frame_budget(&mut self) -> usize {
         let py = self.py;
         let reserve = if ASYNC { 3 } else { 4 };
@@ -720,19 +720,18 @@ impl<'py, const ASYNC: bool> PyRuntime<'_, 'py, ASYNC> {
     }
 }
 
-/// Whether this interpreter's "too many values" message has "got N" (CPython 3.14+).
+/// Whether this interpreter's "too many values" message has "got N", for exact tuples, lists
+/// and dicts (CPython 3.14+).
 static UNPACK_SIZED: PyOnceLock<bool> = PyOnceLock::new();
 
 /// Python's sequence unpacking for `a, b = item`, with CPython's messages.
 fn unpack<'py>(item: &Bound<'py, PyAny>, n: usize) -> PyResult<Vec<Bound<'py, PyAny>>> {
     let py = item.py();
-    // An exact tuple of the right size unpacks to its items.
     if let Ok(tuple) = item.cast_exact::<PyTuple>()
         && tuple.len() == n
     {
         return Ok(tuple.iter().collect());
     }
-    // CPython 3.14 added "got N" to the too-many message for exact tuples and lists.
     let sized = *UNPACK_SIZED.get_or_init(py, || py.version_info() >= (3, 14))
         && (item.is_exact_instance_of::<PyTuple>() || item.is_exact_instance_of::<PyList>());
     let mut values = Vec::with_capacity(n);
@@ -847,7 +846,6 @@ impl<const ASYNC: bool> Macros for PyRuntime<'_, '_, ASYNC> {
     /// the macro left as it was: Chameleon overwrites the local that shadows it
     /// (malthe/chameleon#445).
     fn after_macro(&mut self, shadowed: Option<Py<PyAny>>) -> PyResult<()> {
-        // Nothing to copy while `rcontext` is empty (or not even made yet).
         let Some(rcontext) = self.cx().rcontext_made() else { return Ok(()) };
         if rcontext.is_empty() {
             return Ok(());

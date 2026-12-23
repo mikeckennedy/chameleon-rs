@@ -1,6 +1,5 @@
-"""`configure(builtins=...)` (chameleon-rs): names every template loaded by name can use, set once
-at startup instead of passed in every view's model (Jinja's `env.globals`). Delivered to each
-template as Chameleon's `extra_builtins`, through the configured loader."""
+"""`configure(builtins=...)`, chameleon-rs's own: names every template loaded by name can use, set
+once at startup instead of passed in every view's model (Jinja's `env.globals`)."""
 
 from __future__ import annotations
 
@@ -73,8 +72,7 @@ def test_per_app_configure(folder: Path) -> None:
     chameleon_rs.configure(template_folder=folder, builtins={'cache_id': first})
     app = flask.Flask('a')
     chameleon_flask.configure(app=app, builtins={'cache_id': second})
-    # The app's page and the partial it calls (the registered folder's, built with the app's
-    # names), and the process-wide ones unchanged.
+    # The app's names reach the partials its page calls, and leave the process-wide ones unchanged.
     assert flask_page(app) == '<link href="/site.css?cache_id=2/site.css"/><i>2/p.js</i>'
     assert flask_page(flask.Flask('b')) == PAGE
     assert render_partial('shared/_p.pt').html_text == '<i>1/p.js</i>'

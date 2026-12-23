@@ -143,7 +143,7 @@ impl Builder<'_> {
     }
 
     fn visit(&mut self, item: &Item) -> Result<Option<Node>> {
-        // Recursive over nested elements: a stack budget, not an overflow (`crate::stack`).
+        // Recurses per nested element: fails before the native stack overflows (`crate::stack`).
         let _deep = crate::stack::enter()?;
         Ok(Some(match item {
             Item::Text(span) => self.visit_text(self.tok(*span)),
@@ -406,7 +406,6 @@ impl Builder<'_> {
             return Err(CompileError::new(ErrorKind::Language, message, tal_content.unwrap_or_else(|| Tok::plain(""))));
         }
 
-        // Remember whitespace for item repetition.
         if let Some(n) = self.last {
             self.whitespace = format!("\n{}", " ".repeat(n));
         }
@@ -565,7 +564,7 @@ impl Builder<'_> {
                     ));
                 };
                 // The element's own switch is not cached where its case is compiled: a
-                // language error since Chameleon's #461 (its compiler's assertion before).
+                // language error, as in Chameleon.
                 if has_own_switch {
                     return Err(CompileError::new(
                         ErrorKind::Language,
@@ -602,7 +601,7 @@ impl Builder<'_> {
         let tx_context = get(I18N_NS, "context");
         // `TARGET` is a lambda over `clause`, which the `i18n:name` lookup below reassigns
         // before `wrap()` calls it: with both attributes the target expression is the
-        // `i18n:name` value (verified against Chameleon).
+        // `i18n:name` value.
         let name_clause = get(I18N_NS, "name");
         let target = get(I18N_NS, "target").map(|clause| self.value(name_clause.clone().unwrap_or(clause)));
         let name = name_clause.filter(|c| !c.strip().is_empty());
@@ -781,8 +780,8 @@ impl Builder<'_> {
         Ok(node)
     }
 
-    /// Every element gets its own `attrs` dictionary, even an empty one (Chameleon's
-    /// `Static` is one object per element: verified that two elements never share it).
+    /// Every element gets its own `attrs` dictionary, even an empty one: in Chameleon two
+    /// elements never share a `Static` object.
     fn static_attrs_id(&mut self, attrs: Option<Vec<(String, String)>>) -> AttrsId {
         self.tree.static_attrs.push(attrs.unwrap_or_default());
         AttrsId(u32::try_from(self.tree.static_attrs.len() - 1).unwrap_or(u32::MAX))

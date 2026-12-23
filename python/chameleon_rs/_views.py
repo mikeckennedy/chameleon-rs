@@ -4,18 +4,10 @@
 # rendering async views with `render_async`, and the decorator-order check.
 """The framework integrations' shared core (private).
 
-Everything a ``@template`` view does that does not depend on the framework lives here: the
-template name of a bare ``@template`` (chameleon-flask's and fastapi-chameleon's rule), the
-sync and async view wrappers (an ``async def`` view renders with ``render_async``, a sync one
-with ``render``), the error pages (``chameleon_rs.web.ErrorPage`` / ``NotFound``), response
-pass-through and model conversion (``chameleon_rs.web.model_of``), and the check that no view
-was registered with its router before ``@template`` wrapped it.
-
-A framework module (``chameleon_rs.flask``, ``chameleon_rs.starlette``, ``chameleon_rs.fastapi``,
-which builds on Starlette's, ``chameleon_rs.robyn``, ``chameleon_rs.litestar``) supplies an ``Integration``: how to recognise its response objects,
-how to build an HTML response, where its settings live, what it adds to a view's model, how to
-list an app's routes and how to run a check when the app starts.
-Imports only the standard library (the framework modules import their framework).
+``Integration`` holds everything a ``@template`` view does that does not depend on the
+framework, and each framework module subclasses it with what does: its response objects, where
+its settings live, what it adds to a view's model, how to list an app's routes and how to run a
+check when the app starts. This module must not import a framework.
 """
 
 from __future__ import annotations
@@ -46,9 +38,9 @@ class Integration:
     # The integration's base exception (`FlaskChameleonException`, ...): its messages are the
     # original library's.
     error: type[TemplateError] = TemplateError
-    # As the "expected a dict or ... as the return value" message names the response type.
+    # The response type, as the "expected a dict or ... as the return value" message names it.
     response_name: str = ''
-    # As the decorator-order message names the route decorators.
+    # The route decorators, as the decorator-order message names them.
     route_decorators: str = ''
 
     def settings(self) -> Optional[_settings.Settings]:
@@ -88,9 +80,9 @@ class Integration:
             if _settings.views[self.name] is not None and cache_init:
                 return
             _settings.check_folder(template_folder, self.error)
-            # The opt-in checks a `configure()` turned on stay on: this call has no way to ask
-            # for them, and dropping `strict_names` would open the folder again without a word.
-            # So do its `builtins`, which templates would otherwise fail without.
+            # This call has no way to ask for the opt-in checks or `builtins`, so those a
+            # `configure()` set stay: dropping `strict_names` would silently open the folder
+            # again, and templates would fail without their `builtins`.
             base = _settings.views[self.name] or _settings.first_configured()
             settings = _settings.Settings(
                 str(template_folder),
@@ -118,9 +110,9 @@ class Integration:
             msg = 'You must call global_init() before rendering templates.'
             raise self.error(msg)
         loader = settings.loader
-        # The hot path: a name seen before costs two dict lookups and the loader's own, no stat.
-        # Only names that passed the `strict_names` check are remembered, and each loader
-        # belongs to one `Settings`, so a hit needs no check.
+        # The hot path: a name seen before costs no `stat`. Only names that passed the
+        # `strict_names` check are remembered, and each loader belongs to one `Settings`, so a
+        # hit needs no check either.
         names = loader.__dict__.get('_rs_names')
         # A loader that reloads looks again (`spelling` checks a remembered spelling still
         # names the file): the one stat its template's own reload check makes anyway.
@@ -129,8 +121,7 @@ class Integration:
             if spec is not None:
                 return loader[spec]
         if settings.strict_names and outside_folder(template_file):
-            # The loader's own "not found" (a plain `ValueError`, as for a missing file), so
-            # code that catches that keeps working.
+            # The loader's own error for a missing file, so code that handles that handles this.
             name = template_file.strip() if isinstance(template_file, str) else template_file
             msg = f'Template not found: {name}.'
             raise ValueError(msg)
@@ -187,8 +178,7 @@ class Integration:
         return self.make_response(html, content_type, status_code)
 
     def error_response(self, page: ErrorPage, extra: Optional[Mapping[str, Any]] = None) -> Any:
-        # As the original libraries' error paths: text/html, the page's status, its data as the
-        # model (with the framework's `view_context`, whose keys the data's override).
+        # Always text/html, whatever the view's own content type, as in the original libraries.
         html = self.render(page.template_file, _error_model(page, extra))
         return self.make_response(html, 'text/html', page.status_code)
 
@@ -202,8 +192,7 @@ class Integration:
         """The template a view renders: ``template_file``, or for a bare ``@template``
         ``{last module name}/{function name}.html``, or ``.pt`` when there is no ``.html`` file
         in the template folder (checked once, when the view is decorated)."""
-        # The framework module's `template_path` global, set to the default as the original
-        # libraries did.
+        # The original libraries set their `template_path` global to the default here too.
         state = vars(sys.modules[self.module])
         if not state.get('template_path'):
             state['template_path'] = 'templates'
@@ -296,13 +285,16 @@ class Integration:
 
 
 def outside_folder(name: object) -> bool:
-    """Whether a template name could load a file outside the template folder, as Jinja's
-    ``FileSystemLoader`` refuses (its ``split_template_path``), and more: empty, an absolute
-    path, a ``..`` segment, a backslash, a drive letter or a package spec (``:``), a NUL. The
-    guard of the Jinja-shaped APIs (``chameleon_rs.starlette.Templates``,
-    ``chameleon_rs.litestar.ChameleonEngine``); the decorator APIs keep the original
-    libraries' lookup (template names come from code) unless ``strict_names`` is on. Not
-    stripped: a name with surrounding whitespace is refused (Jinja looks for that exact file; Chameleon's loader would strip it)."""
+    """Whether a template name could load a file outside the template folder: empty, an absolute
+    path, a ``..`` segment, a backslash, a drive letter or a package spec (``:``), a NUL. This
+    refuses all that Jinja's ``FileSystemLoader`` does (its ``split_template_path``), and more.
+
+    A name with surrounding whitespace is refused too: Chameleon's loader would strip it, where
+    Jinja looks for that exact file.
+
+    The Jinja-shaped APIs (``starlette.Templates``, ``litestar.ChameleonEngine``,
+    ``robyn.ChameleonTemplate``) always check. The decorator APIs keep the original libraries'
+    lookup (template names come from code) unless ``strict_names`` is on."""
     spec = name if isinstance(name, str) else ''
     return (
         not spec
@@ -318,8 +310,8 @@ def outside_folder(name: object) -> bool:
 
 def canonical(name: str) -> str:
     """``name`` without ``.`` and empty segments (``./a//b.pt`` is ``a/b.pt``), as Jinja's
-    ``split_template_path`` drops them: one cached template per file, however a request spells
-    its name (each spelling would otherwise compile and keep its own copy)."""
+    ``split_template_path`` drops them. Each spelling a request uses would otherwise compile and
+    keep its own copy."""
     return '/'.join(piece for piece in name.split('/') if piece not in {'', '.'})
 
 
@@ -327,10 +319,12 @@ def spelling(loader: Any, name: str) -> Optional[str]:
     """The name to load ``name`` by, or ``None`` if no folder of ``loader`` has a regular file
     of that name (a directory is not a template). Every spelling of one file (``./a//b.pt``,
     and on a case-insensitive filesystem ``A.PT``) loads by the first one seen, so the loader's
-    cache holds one template per file, however requests spell it. The file is found as the
-    loader finds it: its ``default_extension`` added to a name without a dot, its folders in
-    order, an absolute path as it is (``..`` segments are kept: the filesystem resolves them).
-    A package spec (``pkg:path``) is the caller's to leave to the loader."""
+    cache holds one template per file, however requests spell it.
+
+    The file is found as the loader finds it: its ``default_extension`` added to a name without
+    a dot, its folders in order, an absolute path as it is (``..`` segments are kept: the
+    filesystem resolves them). The caller must leave a package spec (``pkg:path``) to the
+    loader."""
     if not os.path.isabs(name):
         name = canonical(name)
     identity = _identity(loader, name)
@@ -374,10 +368,8 @@ _MISSING: Any = object()
 def _in_package(folder: str, filename: str) -> Any:
     """What the package folder ``folder`` (``pkg:dir``) has for ``filename``, found as
     ``TemplateLoader.load`` finds it: ``_MISSING`` if nothing, ``None`` for a directory (not a
-    template, as in a plain folder), else the file's identity. A package on disk has real
-    files, known by device and inode like any other (on a case-insensitive filesystem every
-    case spelling of a name would otherwise compile its own copy); a resource without a file
-    (in a zip, whose names are case-sensitive) is ``_PACKAGED``: loaded as it is spelled."""
+    template), else the file's identity. A resource without a file (in a zip, whose names are
+    case-sensitive) is ``_PACKAGED``: loaded as it is spelled."""
     package, path = folder.split(':', 1)
     try:
         with import_package_resource(package) as files:
@@ -394,18 +386,16 @@ def _in_package(folder: str, filename: str) -> Any:
         return _MISSING
 
 
-# At most this many names are remembered per loader by `view_spelling` (then they start over):
-# names built from request data must not grow it without bound. As `partials._CACHE_LIMIT`.
+# How many names a loader remembers before it starts over: names built from request data must
+# not grow its caches without bound.
 _NAMES_LIMIT = 1024
 
 
 def known_spelling(loader: Any, name: str) -> Optional[str]:
     """``spelling``, remembered per name (``_rs_known`` on ``loader``, bounded by
-    ``_NAMES_LIMIT``) while the loader's templates don't reload: the Jinja-shaped engines'
-    ``get_template`` then costs no ``stat`` for a name seen before, as ``Integration.page``'s
-    hot path doesn't. A loader that reloads checks every time, so a name parts from another
-    name's file (a hard link) once a deployment replaces that file. Missing files aren't
-    remembered."""
+    ``_NAMES_LIMIT``), so a name seen before costs no ``stat``. A loader that reloads checks
+    every time: two names of one file (a hard link) part once a deployment replaces that file.
+    Missing files aren't remembered."""
     if _reloads(loader):
         return spelling(loader, name)
     names = loader.__dict__.setdefault('_rs_known', {})
@@ -434,15 +424,14 @@ def _reloads(loader: Any) -> bool:
 
 
 def view_spelling(loader: Any, name: Any) -> Any:
-    """The name ``Integration.page`` loads ``name`` by: its file's one spelling (``spelling``),
-    so ``./a.pt``, ``a.pt`` and an absolute path to the same file share one compiled template.
+    """The name ``Integration.page`` loads ``name`` by: its file's one spelling (``spelling``).
     Anything that is not a regular file found that way (a missing file, a package spec, a
-    directory, not a string) is passed on as given, so the loader resolves it, or raises, as
-    it always did. Only names that reached a file are remembered (``_rs_names`` on the loader,
-    bounded by ``_NAMES_LIMIT``), so names of missing files never grow it."""
+    directory, not a string) is returned as given, for the loader to resolve or refuse. Only
+    names that reached a file are remembered (``_rs_names`` on the loader, bounded by
+    ``_NAMES_LIMIT``)."""
     if not isinstance(name, str):
         return name
-    # As the loader strips its spec.
+    # The loader strips its spec too.
     spec = name.strip()
     if not spec or '\0' in spec or (':' in spec and not os.path.isabs(spec)):
         return name
@@ -491,8 +480,8 @@ def _chain(f: Any) -> Iterator[Any]:
 
 
 def _key(f: Any) -> Any:
-    """What identifies a view: a bound method by its function and instance (reading
-    ``obj.method`` makes a new, equal object each time), anything else by identity."""
+    """What identifies a view: a bound method by its function and instance, anything else by
+    identity."""
     func = getattr(f, '__func__', None)
     owner = getattr(f, '__self__', None)
     if func is not None and owner is not None:
@@ -526,10 +515,10 @@ def _is_wrapper(f: Any) -> bool:
 
 
 def misordered(routes: Iterable[tuple[Any, str]], ignore: Iterable[Any] = ()) -> list[tuple[Any, str]]:
-    """The routes whose view is a function ``@template`` wrapped after the route registered it:
-    a route calls such a function itself, not through a ``@template`` wrapper, and no route of
-    the app calls the wrapper (a view registered raw on purpose and also decorated, registered
-    again, is not flagged). Views in ``ignore`` (or wrapped by a wrapper in it) are not flagged."""
+    """The routes whose view is a function ``@template`` wrapped after the route registered it,
+    so the route calls the function itself. Not flagged: a function whose wrapper another route
+    of the app calls (it is registered raw on purpose), and the views in ``ignore`` (or wrapped
+    by a wrapper in it)."""
     routes = list(routes)
     covered: set[Any] = set()
     for view in ignore:
@@ -551,7 +540,7 @@ def misordered(routes: Iterable[tuple[Any, str]], ignore: Iterable[Any] = ()) ->
 
 
 def _describe(view: Any) -> str:
-    """``detail()`` with where it is defined."""
+    """A view and where it is defined, for an error message: ``detail() at file:line``."""
     name = getattr(view, '__qualname__', None) or getattr(view, '__name__', None) or repr(view)
     code = getattr(view, '__code__', None)
     if code is None:

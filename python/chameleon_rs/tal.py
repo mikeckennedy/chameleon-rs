@@ -45,8 +45,8 @@ WHITELIST = frozenset(
 )
 
 
-# Chameleon's attribute-language helpers, verbatim (pure Python; the Rust builder has its own
-# port). For code that calls them; differential-tested against Chameleon's.
+# Chameleon's attribute-language helpers, verbatim, for code that calls them: the Rust builder
+# has its own port.
 def split_parts(arg):
     # Break in pieces at undoubled semicolons and
     # change double semicolons to singles:
@@ -345,9 +345,9 @@ class RepeatItem:
         return self.Roman().lower()
 
 
-# Chameleon's ``RepeatDict``, natively (``crates/chameleon-py/src/repeat.rs``): the same proxy, holding the
-# mapping itself rather than its bound ``__getitem__`` and ``__setitem__``, which on free-threaded Python
-# made every instance take references every thread contends on.
+# Chameleon's ``RepeatDict``, natively (``crates/chameleon-py/src/repeat.rs``): the same proxy, but it
+# holds the mapping itself, not its bound ``__getitem__`` and ``__setitem__``. Those hold references
+# to objects all threads share, which contend on free-threaded Python.
 RepeatDict = _native.RepeatDict
 
 

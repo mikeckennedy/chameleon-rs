@@ -26,7 +26,7 @@ class Html:
 
 
 class Model:
-    """An application object (Phase 10 fast paths): `__getattr__` for unknown names, a
+    """An application object, for the attribute fast paths: `__getattr__` for unknown names, a
     property, a method, a property returning markup, a mapping fallback."""
 
     def __getattr__(self, name: str) -> str:
@@ -227,15 +227,14 @@ def test_generated_templates_render_like_chameleon(body: str) -> None:
         names = {c.__name__ for c in type(want).__mro__}
         assert type(got).__name__ in names, (body, want, got)
         if not isinstance(want, chameleon.exc.TemplateError):
-            # Render errors: the whole formatted message (compile errors' formatting is
-            # Phase 7's).
+            # Render errors: the whole formatted message. Compile errors: only the type.
             assert canon(str(got)) == canon(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
     assert canon(got) == canon(want), body
 
 
-# -- The same bodies as partials (Phase 9) -----------------------------------------------
+# -- The same bodies as partials ---------------------------------------------------------
 
 PARTIALS_DIR = __import__('tempfile').mkdtemp(prefix='chameleon-rs-fuzz-')
 _partial_count = __import__('itertools').count()
@@ -244,9 +243,6 @@ _partial_count = __import__('itertools').count()
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(body=st.lists(node(2), min_size=1, max_size=3).map(''.join), in_loop=st.booleans())
 def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: bool) -> None:
-    # The body rendered as a partial (native frame) by chameleon_rs, and through
-    # chameleon_partials by Chameleon, with every variable passed as a keyword; once, or
-    # twice in a loop around the call.
     import chameleon_partials
     import chameleon_rs._settings
 
@@ -280,7 +276,7 @@ def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: b
     assert canon(got) == canon(want), body
 
 
-# -- Macros, slots and i18n (Phase 6b) ---------------------------------------------------
+# -- Macros, slots and i18n --------------------------------------------------------------
 
 
 def translate(
@@ -323,8 +319,8 @@ TRANSLATIONS: dict[str, Any] = {
 
 
 class EqualTranslator:
-    """Translators that all compare equal: each render gets a new one (the render defaults
-    cached by Phase 10 must not be reused by equality)."""
+    """Translators that all compare equal. Each render gets a new one: the cached render defaults
+    must not be reused by equality."""
 
     def __init__(self, tag: str) -> None:
         self.tag = tag
@@ -394,7 +390,7 @@ def use_macro(draw: Any, depth: int) -> str:
         slot = draw(st.sampled_from(['s1', 's2']))
         again = draw(st.sampled_from(['', ' metal:define-slot="s2"', ' i18n:translate=""', ' tal:define="x 7"']))
         inner = draw(i18n_node(depth - 1, 'translate' in again)) if depth > 0 else '${x}'
-        # A slot defined inside the fill body, or a macro called from it (Phase 8).
+        # A slot defined inside the fill body, or a macro called from it.
         inner += draw(
             st.sampled_from(['', '<e metal:define-slot="s1">d</e>', f'<z metal:use-macro="{draw(MACRO_EXPR)}"/>'])
         )
@@ -418,7 +414,7 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
     """A node of the macro and i18n templates. `safe`: inside a translation, where nothing
     has a `tal:on-error` (Chameleon's one fallback register per function, set inside a
     translation stream and used by a handler outside it, deletes from the outer stream by the
-    inner stream's item count, which chameleon_rs does not model: architecture.md, Phase 6b)."""
+    inner stream's item count, which chameleon_rs does not model)."""
     text = st.sampled_from(
         [
             'a',
@@ -429,8 +425,8 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
             ' Hello  world ',
             '${1/z}',
             '${v}',
-            # Phase 10: scope aliases (a body writing through one must not see its write when
-            # it would run on a copy), application objects, message values.
+            # Scope aliases (a body writing through one must not see its write when it would run
+            # on a copy), application objects, message values.
             '<?python econtext["ctx"] = econtext ?>',
             '<i tal:define="global ctx econtext"/>',
             "${ctx.__setitem__('x', 'w') | 0}[${x}]",
@@ -439,7 +435,7 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
     )
     if safe:
         return st.one_of(text, i18n_element(depth, True), translation(depth))
-    # A macro whose slot is defined inside a translation (Phase 8: slot bodies and macro streams).
+    # A macro whose slot is defined inside a translation.
     translated_slot = st.sampled_from(
         [
             '<p metal:define-macro="mt2" i18n:translate="">F<s metal:define-slot="s1"/>G ${x}</p>',

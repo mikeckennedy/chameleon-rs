@@ -3,8 +3,8 @@
 // src/chameleon/template.py (`BaseTemplate.render`'s error handler, `PageTemplate.render`'s
 // defaults), modified: a partial renders as a native frame writing into the caller's output.
 
-//! Built-in partials (D10): `render_partial(path, **kwargs)` written as a whole emitted
-//! expression runs the partial's program as a native frame of the caller's render.
+//! Built-in partials: `render_partial(path, **kwargs)` written as a whole emitted expression
+//! runs the partial's program as a native frame of the caller's render.
 //!
 //! A partial is a render of its own in `chameleon_partials` (a `page.render(...)` call), so a
 //! native partial frame starts a *unit*: its template's builtins, its render defaults (those
@@ -13,8 +13,8 @@
 //! formats it, then continues in the caller.
 //!
 //! Resolution (which template a path names) and preparation (compiling, the defaults) are
-//! Python (`chameleon_rs.partials`), done at most once per call site and template per render;
-//! later calls in the same render reuse them.
+//! Python (`chameleon_rs.partials`). Within a render, a call site resolves again only when its
+//! path or function changes.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
@@ -105,15 +105,12 @@ pub(crate) struct Unit<'py> {
     scope: Bound<'py, Scope>,
     /// How many keys the scope started with (its model): an error message lists them first.
     initial: usize,
-    /// What `chameleon_partials` adds to the model as `render_partial` when the scope does not
-    /// hold it (a partial that never reads its scope as a whole is not given it: its builtin of
-    /// the same name is the same object).
     added: Added<'py>,
     pub(crate) rcontext: OnceCell<Bound<'py, PyDict>>,
 }
 
 impl<'py> Unit<'py> {
-    /// What the model gets as `render_partial` when it lacks one (see [`Unit::added`]).
+    /// The object [`Added`] stands for.
     fn added(&self) -> Option<&Bound<'py, PyAny>> {
         match &self.added {
             Added::Nothing => None,
@@ -123,11 +120,12 @@ impl<'py> Unit<'py> {
     }
 }
 
-/// The `render_partial` a partial's model gets (see [`Unit::added`]).
+/// What `chameleon_partials` adds to a partial's model as `render_partial`.
 enum Added<'py> {
     /// The model has its own.
     Nothing,
-    /// The partial template's builtin.
+    /// The partial template's builtin. Only a program that needs its whole scope gets it there:
+    /// for the others the builtin of the same name is the same object.
     Own,
     /// The function called (`chameleon_partials`' own).
     Func(Bound<'py, PyAny>),
@@ -332,7 +330,6 @@ pub(crate) fn partial_step(
         let value = match eval(value, cx) {
             Ok(value) => value,
             Err(e) => {
-                // The arguments before it are dropped unawaited, as for a partial not found.
                 crate::awaitable::close_unstarted(py, &scope);
                 return Err(e);
             }
@@ -347,8 +344,6 @@ pub(crate) fn partial_step(
     let target = match cx.render.partials.target(site_key, &func, &path) {
         Ok(target) => target,
         Err(e) => {
-            // Not found (or failed to load): the arguments the partial would have awaited
-            // are dropped unawaited, which Python warns about.
             crate::awaitable::close_unstarted(py, &scope);
             return Err(e);
         }
@@ -404,9 +399,10 @@ pub(crate) fn partial_step(
 
 /// Wraps each coroutine among a partial's arguments so that it is awaited where the partial
 /// first uses it, and that result is its value from then on (`chameleon_rs._async._Once`).
-/// One coroutine passed under two keywords (`a=v, b=v`) is one value: a wrapper each awaited
-/// it twice. One the partial never uses is closed when its wrapper is collected (`_Once.__del__`),
-/// not when the partial returns: a helper may have kept the wrapper to await later.
+/// One coroutine passed under two keywords (`a=v, b=v`) gets one wrapper: with one each, it
+/// would be awaited twice. One the partial never uses is closed when its wrapper is collected
+/// (`_Once.__del__`), not when the partial returns: a helper may have kept the wrapper to await
+/// later.
 fn await_once<'py>(py: Python<'py>, kwargs: &[(Py<PyString>, Expr)], locals: &Bound<'py, PyDict>) -> PyResult<()> {
     let mut wrapped: Vec<(Bound<'py, PyAny>, Bound<'py, PyAny>)> = Vec::new();
     for (key, _) in kwargs {
@@ -455,7 +451,7 @@ pub(crate) fn partial_error<'py>(unit: &Unit<'py>, error: PyErr) -> PyErr {
     })();
     match formatted {
         Ok(exc) => PyErr::from_value(exc),
-        // As for a page (`program::render_error`): the error unformatted.
+        // As in `program::render_error`: the error unformatted.
         Err(_) => error,
     }
 }
@@ -466,7 +462,7 @@ fn error_econtext<'py>(unit: &Unit<'py>) -> PyResult<Bound<'py, PyDict>> {
     crate::program::completed_econtext(unit.scope.as_super(), unit.initial, unit.added(), &unit.target.defaults)
 }
 
-/// [`Target`] without the GIL lifetime, kept by a suspended render (Phase 11).
+/// [`Target`] without the GIL lifetime, kept by a suspended render.
 pub(crate) struct SavedTarget {
     template: Py<PyAny>,
     program: Py<Program>,

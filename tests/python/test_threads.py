@@ -1,4 +1,4 @@
-"""Concurrent renders of shared templates (frozen programs, per-call state; D7, D9)."""
+"""Concurrent renders of shared templates."""
 
 import os
 import re
@@ -117,8 +117,8 @@ def test_many_threads_render_macros_slots_and_translations() -> None:
 
 
 def test_many_threads_render_nested_partials(tmp_path: Path, configured: Path) -> None:
-    # Built-in partials (Phase 9): resolution caches, per-render units and auto_reload checks
-    # shared by threads; a failing partial's formatted error in some renders.
+    # The threads share the partials' resolution caches and auto_reload checks, and some renders
+    # format a failing partial's error.
     (tmp_path / 'shared').mkdir()
     (tmp_path / 'shared' / 'card.pt').write_text(
         '<div tal:define="d n * 2">${render_partial("shared/_img.pt", n=d)}${1 // (n % 9)}</div>'
@@ -150,11 +150,10 @@ def test_many_threads_render_nested_partials(tmp_path: Path, configured: Path) -
 
 
 def test_many_threads_render_async_on_their_own_loops(tmp_path: Path, configured: Path) -> None:
-    # Phase 11 (D9): threads each running an event loop with many concurrent `render_async`
-    # calls of the same templates (macros, slots, translations, native partials suspending,
-    # errors caught after a suspension, opt-in partial fan-out and @concurrent values), while
-    # other threads render the same templates synchronously. On a free-threaded build this is
-    # the stress suite (run it with `-W error::RuntimeWarning`).
+    # Each thread's event loop has many `render_async` calls of the same templates at once (macros,
+    # slots, translations, native partials suspending, errors caught after a suspension, partial
+    # fan-out and @concurrent values), while other threads render them synchronously. On a
+    # free-threaded build, run it with `-W error::RuntimeWarning` as a stress test.
     import asyncio
 
     (tmp_path / 'card.pt').write_text('<div tal:define="d data">${d}:${aw(n)}${1 // (n % 7)}</div>')
@@ -233,9 +232,8 @@ def test_configure_and_clear_at_once_leave_one_or_the_other(tmp_path: Path) -> N
 
 
 def test_a_render_beside_a_reload_waits_for_it(tmp_path: Path) -> None:
-    # The file's new time was stored before the old program was marked stale: a thread that
-    # looked in between saw nothing to do and rendered the old version (`bench/soak.py` met it
-    # once in 1,700 changes of a file, under ThreadSanitizer).
+    # The old program must be marked stale before the file's new time is stored: a thread that
+    # looks in between would see nothing to do and render the old version.
     path = tmp_path / 'page.pt'
     path.write_text('<p>old</p>')
     os.utime(path, (1, 1))
@@ -277,8 +275,8 @@ class MacroPage(PageTemplateFile):
 
 
 def test_a_render_beside_a_cook_override_waits_for_all_of_it(tmp_path: Path) -> None:
-    # `BaseTemplate.cook` marks the template compiled, so a render on another thread went ahead
-    # while the override was still at work: the whole page instead of the macro.
+    # `BaseTemplate.cook` marks the template compiled while the override is still at work. A render
+    # on another thread that went ahead then would give the whole page instead of the macro.
     path = tmp_path / 'page.pt'
     results: list[str] = []
     beside: list[threading.Thread] = []
@@ -342,8 +340,8 @@ def test_a_filename_set_during_a_compile_is_compiled(tmp_path: Path) -> None:
 
 
 def test_the_first_partials_on_many_threads_at_once(configured: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # On a free-threaded build, one thread saw the first of two lazy imports without the second:
-    # `TypeError: isinstance() arg 2 must be a type`.
+    # On a free-threaded build, a thread must not see the first of two lazy imports without the
+    # second: `TypeError: isinstance() arg 2 must be a type`.
     (configured / 'p.pt').write_text('<i>${x}</i>')
     page = chameleon_rs.PageTemplate('${render_partial("p.pt", x=1)}')
     page()

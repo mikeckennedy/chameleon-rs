@@ -4,7 +4,7 @@
 # (transform_attribute), modified: the rewritten expression becomes a function taking the
 # scope, instead of code inlined into a generated render function; code blocks and the
 # expressions that use their local names run in a per-render namespace.
-"""The exact fallback for Python expressions the native fast path does not cover (D4)."""
+"""The exact fallback for Python expressions the native fast path does not cover."""
 
 from __future__ import annotations
 
@@ -42,8 +42,6 @@ def _name_error(name: str) -> Any:
     raise NameError(f'name {name!r} is not defined')
 
 
-# Module globals of Chameleon's generated code that a `__` name in an expression can reach,
-# and the helper that keeps our own names (`__rs_*`, `__lookup_attr`) out of reach.
 # The render's scope in the namespace code blocks run in, beside `econtext`: for a block that
 # binds `econtext` itself (see `Rewriter.econtext`).
 ECONTEXT = '__rs_econtext__'
@@ -90,6 +88,8 @@ class _ClassNames:
             return object.__getattribute__(self, 'econtext').get_name(name)
 
 
+# `__default` is a module global of Chameleon's generated code, which an expression can name.
+# The rest are our own: an expression naming one gets a `NameError` (see `_ours`).
 MODULE_GLOBALS = {
     '__default': sys.intern('__default__'),
     '__rs_name_error': _name_error,
@@ -135,7 +135,7 @@ def _tpl(name: str, in_class: bool = False) -> ast.Subscript:
 
 class Rewriter(ast.NodeTransformer):
     """`NameLookupRewriteVisitor(NameTransform(...))` plus `transform_attribute`, recording
-    the scope names the code reads and writes (D9).
+    the scope names the code reads and writes.
 
     Like Chameleon's visitor, scopes do not chain: a nested lambda sees only its own
     parameters, and a `def` or an import adds its name to the scope it appears in for good.
@@ -154,10 +154,9 @@ class Rewriter(ast.NodeTransformer):
         # Chameleon's `PythonExpr`, not of its compiler, so not done for a custom type's
         # statements (a type that wants it applies it itself, as `PythonExpr.translate` does).
         self.attributes = attributes
-        # A `<?python ?>` block: Python's builtins are called directly, as in Chameleon's
-        # generated code (`econtext['y'] = len(...)`), never looked up in the scope first, so
-        # render data named `len` or `str` can't replace them there (expressions do look
-        # them up: `get('len', len)`).
+        # A `<?python ?>` block: Python's builtins are called directly, as in Chameleon, so
+        # render data named `len` or `str` can't replace them there. Expressions look them up
+        # in the scope first: `get('len', len)`.
         self.code_block = code_block
         # The outermost scope is the template's: names a code block defined (a `def`, a
         # `class`, an import) stay plain names in every expression compiled after it, up to the
@@ -217,25 +216,19 @@ class Rewriter(ast.NodeTransformer):
     def visit_FunctionDef(self, node: ast.FunctionDef) -> ast.AST | list[ast.stmt]:
         return self.function(node)
 
-    # The next four bind a name through a plain string on the node, not an `ast.Name` store.
-    # Chameleon's visitor missed those (a read became a scope lookup, a `NameError`) until its
-    # #465.
-
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> ast.AST | list[ast.stmt]:
         return self.function(node)
 
     def function(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> ast.AST | list[ast.stmt]:
         # Chameleon binds a function's name before it visits anything else, so `@f` on
         # `def f`, or `def f(x=f)`, with `f` in the render data doesn't read it (an
-        # `UnboundLocalError` there). It has no `async def` to copy: that one is Python's,
-        # its name bound after its decorators, defaults and annotations are evaluated.
+        # `UnboundLocalError` there). An `async def`'s name is bound after its decorators,
+        # defaults and annotations are evaluated, as in Chameleon and Python.
         # So is a function in a class body, which Chameleon can't run (its name is the
         # template's there only if the body declares it `global`).
         late = isinstance(node, ast.AsyncFunctionDef) or self.in_class_body()
         if not late:
             self.bind(node.name)
-        # Decorators, defaults and annotations are evaluated where the function is defined;
-        # its body is a scope of its own.
         node.decorator_list = [self.visit(decorator) for decorator in node.decorator_list]
         # A function's parameters, and what its body defines, are plain names inside it only.
         scope = self.scopes[-1]
@@ -377,14 +370,13 @@ class Rewriter(ast.NodeTransformer):
         return True
 
     def econtext(self) -> ast.expr:
-        """The scope, for a lookup or a store. Where a code block has an `econtext` of its
-        own (a parameter, a class attribute), the render's is read from its namespace:
-        Chameleon's generated code looks names up through a function bound beforehand, which
-        such a name doesn't hide (`class C: econtext = 1; v = a` called `get_name` on `1`).
-        Anywhere in a class body, whose namespace may hold one the code never names
-        (`locals()['econtext'] = 1`), and anywhere in a block that binds the name at all
-        (`econtext = 1`, `for econtext in ...`, a lambda inside `def m(self, econtext)`). Under
-        a name of ours, which an assignment at the block's top level doesn't replace."""
+        """The scope, for a lookup or a store. Where a code block may have an `econtext` of its
+        own, the render's is read from its namespace, under a name of ours that an assignment
+        in the block doesn't replace: otherwise `class C: econtext = 1; v = a` would call
+        `get_name` on `1`. (Chameleon's generated code looks names up through a function bound
+        beforehand.) That is anywhere in a class body, whose namespace may hold one the code
+        never names (`locals()['econtext'] = 1`), and anywhere in a block that binds the name
+        at all (`econtext = 1`, `for econtext in ...`, a parameter)."""
         if self.code_block and (self.own_econtext or self.in_class_body() or 'econtext' in self.scopes[-1]):
             return ast.Subscript(value=_globals(), slice=ast.Constant(ECONTEXT), ctx=ast.Load())
         return _econtext()
@@ -434,8 +426,8 @@ class Rewriter(ast.NodeTransformer):
     def in_class(self) -> bool:
         """Whether the code is anywhere inside a class, its methods included: where Python
         mangles names (see `_global`). A lambda or a function alone is not a class: `__rs_tpl`
-        is a parameter of a compiled expression, which `globals()` doesn't have (inside a
-        lambda, reading a template builtin once raised `KeyError: '__rs_tpl'`)."""
+        must stay a plain name there, as a compiled expression has it as a parameter, which
+        `globals()` doesn't have."""
         return any(names is not None for names in self.class_names)
 
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> ast.AST:
@@ -448,7 +440,7 @@ class Rewriter(ast.NodeTransformer):
         if name is not None and self.is_global(name) and not self.plain_global(name) and name not in BUILTINS:
             # Declared `global` in a class body or a method: the template's name, so the
             # scope's for the handler and unbound in it when the handler ends, as Python
-            # unbinds the global (the render data's value outlived the handler).
+            # unbinds the global.
             self.writes.add(name)
 
             def entry(ctx: ast.expr_context) -> ast.Subscript:
@@ -474,10 +466,10 @@ class Rewriter(ast.NodeTransformer):
 
     def visit_Try(self, node: ast.Try | ast.TryStar) -> ast.AST:
         # A handler unbinds its name when it ends. One that was a plain name already (a `def`, a
-        # class or an import of it, or a parameter, then `except E as name`) stays a plain name, so reading
-        # it after the handler ran was an `UnboundLocalError`, in Chameleon too. The scope's
-        # value is bound in its place, if there is one: the name then reads as it does after
-        # a handler whose name was not bound. When the handler didn't run, it is bound still.
+        # class or an import of it, or a parameter, then `except E as name`) stays a plain name,
+        # so reading it after the handler would be an `UnboundLocalError`. As in Chameleon, the
+        # scope's value is bound in its place, if there is one: the name then reads as it does
+        # after a handler whose name was not bound. When the handler didn't run, it is bound still.
         outer, self.unbound = self.unbound, []
         try:
             node.body = self.statements(node.body)
@@ -623,14 +615,14 @@ class Rewriter(ast.NodeTransformer):
 
     def visit_alias(self, node: ast.alias) -> ast.AST:
         # `import os.path` binds `os` (Chameleon records `os.path`, which is no name: reading
-        # `os` afterwards was a `NameError`). In a class body the name is the class's.
+        # `os` afterwards is a `NameError` there). In a class body the name is the class's.
         self.bind(node.asname if node.asname is not None else node.name.split('.')[0])
         return self.generic_visit(node)
 
     def defaults(self, args: ast.arguments) -> None:
         """Visits the defaults of ``args``: before its parameters are names and outside a
         lambda's scope, so `def f(a=a)` reads the template's `a` (or the class's), as in
-        Python and, since its #469, in Chameleon."""
+        Python and Chameleon."""
         args.defaults = [self.visit(default) for default in args.defaults]
         args.kw_defaults = [default and self.visit(default) for default in args.kw_defaults]
 
@@ -665,8 +657,8 @@ class Rewriter(ast.NodeTransformer):
         first = node.generators[0]
         first.iter = self.visit(first.iter)
         # Its targets are its own names, as in Python (elsewhere they are stores in the
-        # scope, as in Chameleon): `[a for a in items]` in a class body left the scope's `a`
-        # the last item. Only the names it binds: in `for obj.x in items`, `obj` is read.
+        # scope, as in Chameleon). Only the names it binds: in `for obj.x in items`, `obj` is
+        # read.
         targets = [
             n.id
             for g in node.generators
@@ -705,7 +697,6 @@ class Rewriter(ast.NodeTransformer):
     def visit_Attribute(self, node: ast.Attribute) -> ast.AST:
         if not self.attributes:
             return self.generic_visit(node)
-        # The object is visited; the `__lookup_attr` name is ours and stays as it is.
         return ast.Call(
             func=_global('__lookup_attr', self.in_class()),
             args=[self.visit(node.value), ast.Constant(node.attr)],
@@ -930,8 +921,10 @@ def aliases_for(default_is_marker: bool | str, attrs: Optional[dict[str, str]]) 
 
 
 def code_of(tree: ast.Module | ast.Expression, filename: str, mode: str) -> types.CodeType:
-    """``tree`` compiled, or its source where the compiler refuses the tree itself (a constant of
-    ours that ``ast.parse`` never makes, or a target it only accepts from the parser)."""
+    """``tree`` compiled, or its source where the compiler refuses the tree itself: a constant of
+    ours that ``ast.parse`` never makes, or a target it only accepts from the parser. For a walrus
+    whose target became ``econtext['x']``, that raises the ``SyntaxError`` Chameleon's generated
+    module raises."""
     # The second attempt is outside the handler: an error in it would keep the first one as its
     # context, whose frames hold the tree, and a deep tree must not outlive this call (see
     # `with_python_stack` in errors.rs).
@@ -948,12 +941,7 @@ def function(
     env: dict[str, Any],
 ) -> Callable[..., Any]:
     """Compiles ``def name(*params): body`` (already rewritten) in a module whose globals are
-    ``env``, binding the render-function locals the body uses first.
-
-    If CPython rejects the tree (a walrus whose target became ``econtext['x']``), the code is
-    unparsed and compiled from source, which raises the ``SyntaxError`` Chameleon's generated
-    module raises.
-    """
+    ``env``, binding the render-function locals the body uses first."""
     bindings: list[ast.stmt] = [
         ast.Assign(
             targets=[ast.Name(id=local, ctx=ast.Store())],
@@ -989,7 +977,7 @@ def compile_expression(
 
     ``default_is_marker`` and ``attrs`` are the compile-time aliases in effect where the
     expression appears (``attrs`` is the element's static attributes, or ``None`` outside
-    every element); ``template_builtins`` the names of the template builtins.
+    every element).
 
     Returns the function, the scope names it reads and writes (sorted), whether it uses
     ``econtext`` or ``rcontext`` as a value (then any name may be read), and whether it
@@ -998,7 +986,7 @@ def compile_expression(
     the template's constant cache (see `constant`).
 
     The function's globals hold only builtins, ``lookup_attr`` and the ``attrs`` dict, never
-    the template, so a template cannot be kept alive through its own expressions (D4).
+    the template, so a template cannot be kept alive through its own expressions.
     """
     if constants is not None:
         tree = _Constants(constants).visit(tree)
@@ -1061,7 +1049,7 @@ def compile_code(
     if constants is not None:
         tree = _Constants(constants).visit(tree)
     # `attributes=False`: `obj.name` falling back to `obj['name']` is `PythonExpr`'s, which a
-    # code block doesn't go through. (It also turned `obj.name = 1` into an assignment to a
+    # code block doesn't go through. (It would also turn `obj.name = 1` into an assignment to a
     # call, a `SyntaxError`.)
     rewriter = Rewriter({}, template_builtins, local_names=local_names, code_block=True, attributes=False)
     rewriter.own_econtext = _binds(tree, 'econtext')
@@ -1203,5 +1191,5 @@ def build(
     attrs: Optional[dict[str, str]],
     lookup_attr: Callable[[Any, str], Any],
 ) -> Callable[..., Any]:
-    """The function alone (the Phase 4 interface; benchmarks load old builds that call it)."""
+    """The function alone. Only old builds, which `bench/bench_ab.py` loads, call this."""
     return compile_expression(tree, default_is_marker, attrs, lookup_attr)[0]

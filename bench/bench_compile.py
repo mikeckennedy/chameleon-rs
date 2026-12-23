@@ -1,6 +1,6 @@
 """
-Baseline compile ("cook") time for Python Chameleon: parse + compile + exec of the generated
-module, measured per template.
+Compile ("cook") time of stock Chameleon: parse, compile and exec of the generated module, per
+template.
 
 Covers the upstream fixtures plus the benchmark templates. Templates are loaded as files
 (like real apps, and so `load:` is available). Chameleon's MemoryLoader never caches, so each

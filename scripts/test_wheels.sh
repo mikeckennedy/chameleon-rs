@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Our Python suite against the built wheels, installed: `make test` and the matrix build with the quick
-# `dev-opt` profile, and the wheels are fat LTO and profile-guided (their stack frames differ, for one).
+# Our Python suite against the built wheels, installed. `make test` and the matrix build with the quick
+# `dev-opt` profile; the wheels are fat LTO and profile-guided, so their stack frames differ, for one.
 #
 #   scripts/test_wheels.sh WHEEL_DIR [PYTHON ...]     # default: all six; JOBS=3 at a time
 #

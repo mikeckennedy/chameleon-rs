@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The test matrix (`make test-matrix`): our suite and Chameleon's, on every Python we ship for,
-# on this Mac and in Linux containers. GitHub runs nothing on a push (plans/03-release-1.0.md),
-# and `make test` covers one Python on one platform, so this runs before a release and after a
-# change that could behave differently elsewhere. It belongs on the Mac mini.
+# on this Mac and in Linux containers. GitHub tests only a release's wheels, and `make test` covers
+# one Python on one platform, so run this before a release and after a change that could behave
+# differently elsewhere. It belongs on the Mac mini.
 #
 #   scripts/test_matrix.sh [REF]       # a commit or branch of this checkout; default HEAD
 #
@@ -16,8 +16,8 @@
 #
 # Each cell is a clone of REF (uncommitted changes aren't tested), a new venv, `make dev`, then
 # the Python suite and Chameleon's suite on both engines; one cell per platform also runs the
-# Rust tests, and the 3.14 cells the integration suites. A cell checks that it has exactly REF's files before it builds. The run fails
-# unless every cell ran and passed. Logs: $WORK/logs/<cell>.log.
+# Rust tests, and the 3.14 cells the integration suites. The run fails unless every cell ran and
+# passed. Logs: $WORK/logs/<cell>.log.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -35,7 +35,7 @@ seed=$work/seed
 case " $pythons " in *" $rust_python "*) ;; *) echo "test_matrix: RUST_PYTHON=$rust_python is not in PYTHONS" >&2; exit 2 ;; esac
 [ -n "${platforms// /}" ] || { echo "test_matrix: PLATFORMS is empty" >&2; exit 2; }
 
-# Runs share the seed and the logs, so one at a time.
+# Runs share the clone and the logs, so one at a time.
 mkdir "$work/lock" 2> /dev/null || { echo "test_matrix: another run is using $work (if not, remove $work/lock)" >&2; exit 2; }
 trap 'rmdir "$work/lock"' EXIT
 

@@ -1,13 +1,8 @@
-"""Macros and slots (Phase 6b), rendered by Chameleon and chameleon_rs and compared: the
-output, or the exception's type and whole formatted message (addresses normalized).
+"""Macros and slots, rendered by Chameleon and chameleon_rs and compared: the output, or the
+exception's type and whole formatted message (addresses normalized).
 
 Each case is a template and, optionally, other templates passed in as `others` (macros across
-templates, templates used as macros). Covered: `metal:define-macro` rendered in place and
-called, `use-macro` with a path or Python expression, `extend-macro` chains, `define-slot`
-defaults, `fill-slot` (nested, repeated, re-exposed, in loops), `macroname`, the scope copy and
-`econtext.update(rcontext)` after a call (globals), macros of other templates (their builtins),
-macro names and lookup errors, errors through macro and slot frames, recursion, macros across
-files (`load:`), and macros across engines (Chameleon's in ours, ours in Chameleon's).
+templates, templates used as macros).
 """
 
 from __future__ import annotations
@@ -228,9 +223,9 @@ CASES: list[tuple[str, tuple[str, ...]]] = [
         + """<x tal:on-error="string:E" metal:use-macro="macros['r']"/>""",
         (),
     ),
-    # Phase 10: macros and slot bodies that only read their scope run without a copy of it;
-    # what they see must not change (caller's locals and root, the macro's locals in a slot
-    # body, names defined between calls, after-call globals, errors, nested slots).
+    # Macros and slot bodies that only read their scope run without a copy of it; what they see must
+    # not change (caller's locals and root, the macro's locals in a slot body, names defined between
+    # calls, after-call globals, errors, nested slots).
     (
         hidden('<div metal:define-macro="c">${v}:${x}<b metal:define-slot="s">d${v}</b></div>')
         + """<p tal:repeat="v [1, 2, 3]"><q tal:define="x v * 10" metal:use-macro="macros['c']">"""
@@ -342,9 +337,9 @@ def test_a_local_that_shadows_a_global_survives_a_macro_call(call: str, chameleo
 
 @pytest.mark.parametrize('engine', [chameleon, chameleon_rs])
 def test_globals_changed_while_a_macro_call_copies_them_are_an_error(engine: Any) -> None:
-    # The local `g` shadows a global the macro changes: copying the globals back replaces it,
-    # and its `__del__` adds a global. Chameleon's `econtext.update(rcontext)` raises; iterating
-    # `rcontext` itself panicked (an `InternalError`).
+    # The local `g` shadows a global the macro changes: copying the globals back replaces it, and
+    # its `__del__` adds a global. Chameleon's `econtext.update(rcontext)` raises; iterating
+    # `rcontext` itself would panic in PyO3 (an `InternalError`).
     class Value:
         def __init__(self, rcontext: Any) -> None:
             self.rcontext = rcontext
@@ -389,7 +384,7 @@ def test_macro_and_template_include_with_chameleons_signature() -> None:
 
 def test_macro_is_not_callable() -> None:
     """As in Chameleon: Zope's path expressions call whatever they resolve to unless it isn't
-    callable, so `context/@@main_template/macros/master` must give back the macro (#10)."""
+    callable, so `context/@@main_template/macros/master` must give back the macro."""
     for engine in (chameleon, chameleon_rs):
         template = engine.PageTemplate('<div metal:define-macro="m">b</div>')
         assert not callable(template.macros['m'])
@@ -447,8 +442,8 @@ def test_macros_across_engines(page_engine: Any, macro_engine: Any) -> None:
 
 def test_recursion_is_not_caught_by_on_error() -> None:
     """Chameleon's macros nest as Python calls, and an on-error doesn't handle the
-    `RecursionError` that ends them (its #462; three shapes: macros, templates used as macros,
-    macros filling slots)."""
+    `RecursionError` that ends them (three shapes: macros, templates used as macros, macros
+    filling slots)."""
     recursive = hidden(
         """<div metal:define-macro="r"><p tal:on-error="string:E${n}" tal:define="n n+1">"""
         """<b metal:use-macro="macros['r']"/></p></div>"""
@@ -542,10 +537,8 @@ def test_yield_makes_its_function_render_nothing(source: str) -> None:
 
 
 def test_macro_called_inside_a_slot_body_writes_to_the_define_slot_stream() -> None:
-    """Chameleon's fill function appends its own text through its defining function's
-    `__append`, but passes the define-slot site's `__stream` to a macro it calls: here the
-    translation's stream, so `<a>K</a>` lands inside the translated text while the slot body's
-    own text moves before it (architecture.md, Phase 8 amendments)."""
+    """A slot body is written where its slot is, here inside a translation, and so is a macro it
+    calls: `<a>K</a>` stays between the pieces of the body's own text."""
     source = (
         hidden(
             '<div metal:define-macro="m"><b i18n:translate="">F<s metal:define-slot="s"/>G</b></div>'
@@ -628,8 +621,8 @@ SLOT_STREAM_MACROS = hidden(
             """<x metal:use-macro="macros['m']"><y metal:fill-slot="s">T <c tal:define="v structure: 1">"""
             """<z metal:use-macro="macros['k']"/></c> U</y></x>"""
         ),
-        # A handler in the slot body: Chameleon cuts only the define-slot site's stream, so the
-        # body's own output stays and what streams opened inside the handler's body held goes.
+        # A handler in the slot body takes back what its element wrote before the error, also in the
+        # translations opened inside it; what the body wrote before the element stays.
         (
             """<x metal:use-macro="macros['m']"><y metal:fill-slot="s">T <q tal:on-error="string:E">"""
             """<i i18n:translate="">a${1/0}</i></q> U</y></x>"""
@@ -661,10 +654,8 @@ def test_slot_body_macro_streams_like_chameleon(use: str) -> None:
     ],
 )
 def test_handler_in_a_slot_body_drops_the_failing_text_node(body: str) -> None:
-    """A handler in a slot body whose slot sits inside a translation takes back all the body
-    wrote before the error. (Until Chameleon's #466 a fill wrote to another stream than its
-    slot's, which the handler didn't cut, and whether a failing text node's text stayed
-    depended on Chameleon appending it and its expressions as one string.)"""
+    """A handler in a slot body whose slot sits inside a translation takes back all its element
+    wrote before the error."""
     same(
         SLOT_STREAM_MACROS
         + f"""<x metal:use-macro="macros['m']"><y metal:fill-slot="s">T <q tal:on-error="string:E">{body}</q>"""
@@ -696,9 +687,8 @@ def test_handler_in_a_slot_body_drops_the_failing_text_node(body: str) -> None:
 )
 def test_handler_around_a_nested_call_in_a_slot_body(macro: str, call: str, expected: str) -> None:
     """A handler in a slot body whose slot sits inside a translation, around a call of the
-    same macro whose own fill fails. A fill is written where its slot is (Chameleon's #466),
-    so the handler takes back all of the failed call. Before that, Chameleon wrote a fill to
-    the stream of the place it was defined in, and left the inner fill's start tag (`<u>E`)."""
+    same macro whose own fill fails. A fill is written where its slot is, so the handler takes
+    back all of the failed call."""
     source = (
         SLOT_STREAM_MACROS
         + f"""<x metal:use-macro="macros['{macro}']"><y metal:fill-slot="s">T {call}"""
@@ -715,11 +705,8 @@ def test_handler_around_a_nested_call_in_a_slot_body(macro: str, call: str, expe
 def test_extended_slot_inside_a_name_with_a_recursive_translated_fill() -> None:
     """An `extend-macro` whose first fill of a slot (defined inside an `i18n:name`) is a
     translated body calling the macro itself, and whose second fill is plain: the inner call
-    takes the plain fill, which writes to the same stream as the translated one (the extending
-    macro's), after the `<b>` the translated body wrote before opening its translation
-    (`<b><b>fa</b>[...]`). A strict xfail from Phase 10 (found by the fuzzer, present since
-    Phase 8) to Phase 12: the body's output before its own translation moved to its stream
-    only when the body returned (`<b>fa</b><b>[...]`)."""
+    takes the plain fill, and its output lands inside the translated one, after the `<b>` that
+    body wrote before opening its translation."""
     same(
         """<p metal:define-macro="mt1"><i i18n:translate="">F<b i18n:name="n"><s metal:define-slot="s2"/></b></i>"""
         """</p><div metal:extend-macro="macros['mt1']" metal:define-macro="m2"><b metal:fill-slot="s2" """
@@ -799,8 +786,8 @@ EXTEND_TWO = (
 )
 def test_slot_body_output_before_its_own_translation_precedes_the_call(source: str) -> None:
     """A slot body that calls a macro inside a translation (or name) of its own: what the body
-    wrote before opening it is already in its defining function's stream (Chameleon appends it
-    at once), so another fill of that function, taken by the call, writes after it."""
+    wrote before opening it comes before what the call writes, also when the call takes another
+    fill of the same slot."""
     same(
         source + '${x}${macroname | 0}',
         x=1,
@@ -809,10 +796,8 @@ def test_slot_body_output_before_its_own_translation_precedes_the_call(source: s
 
 
 def test_slot_body_output_moved_before_a_translation_scales_linearly() -> None:
-    """A slot inside `i18n:translate`/`i18n:name` whose body calls a macro per item: each call
-    moves the body's output before the translation. Moving it into place each time moved all
-    the output written since, quadratic in the items (16,000 rows: 375 ms against Chameleon's
-    29 ms); it is kept aside and written when the translation closes. Compared with the same
+    """A slot inside `i18n:translate`/`i18n:name` whose body calls a macro per item renders in time
+    linear in the items: output must not be moved again for each call. Compared with the same
     page without the translation, in the same process, so the machine's load cancels out."""
     import time
 
@@ -835,9 +820,9 @@ def test_slot_body_output_moved_before_a_translation_scales_linearly() -> None:
 
 
 def test_a_template_with_its_own_render_function_is_that_function_as_a_macro() -> None:
-    # Chameleon's `include` calls `self._render`, so a template whose render function was
-    # replaced (pyramid_chameleon's `macro=` does, in `cook`) is that one macro when another
-    # template uses it. Ours rendered the whole template.
+    # Chameleon's `include` calls `self._render`, so a template whose render function was replaced
+    # (pyramid_chameleon's `macro=` does, in `cook`) is that one macro when another template uses
+    # it.
     def render(engine: Any) -> tuple[str, str]:
         other = engine.PageTemplate('header<b metal:define-macro="card">card ${x}</b>')
         other._render = other.macros['card'].include
@@ -848,8 +833,8 @@ def test_a_template_with_its_own_render_function_is_that_function_as_a_macro() -
 
 
 def test_a_wrapper_around_the_render_function_renders() -> None:
-    # `include` is the instance's `_render` once one is set, so the class's `_render` going
-    # through `include` made a wrapper around it call itself: a `RecursionError`.
+    # `include` is the instance's `_render` once one is set, so the class's `_render` must not go
+    # through `include`: a wrapper around it would call itself.
     def render(engine: Any) -> tuple[str, str, str]:
         other = engine.PageTemplate('<b metal:define-macro="card">card ${x}</b>')
         other.cook_check()
@@ -870,8 +855,7 @@ def test_a_wrapper_around_the_render_function_renders() -> None:
 
 
 def test_a_render_function_of_none_is_called_as_a_macro() -> None:
-    # Chameleon calls whatever `_render` is. Ours took `None` for "not set" and rendered the
-    # whole template.
+    # Chameleon calls whatever `_render` is, so `None` doesn't mean "not set".
     for engine in (chameleon, chameleon_rs):
         other = engine.PageTemplate('X<b metal:define-macro="card">card</b>')
         other.cook_check()

@@ -1,10 +1,11 @@
 // Ported from Chameleon's src/chameleon/tal.py (`RepeatDict`, and the `RepeatItem` descriptors
 // `index`, `number`, `start`, `end`, `odd`, `even`, `parity`), modified: `RepeatDict` is a native
 // class that also gives each `RepeatItem` its items (for `first` and `last`) and puts an
-// enclosing loop's item back when an inner loop of the same name ends, and the descriptors are computed natively for the exact `RepeatItem` class of
-// `chameleon_rs.tal`, with the same results and types.
+// enclosing loop's item back when an inner loop of the same name ends, and the descriptors are
+// computed natively for the exact `RepeatItem` class of `chameleon_rs.tal`, with the same
+// results and types.
 
-//! The `repeat` variable without Python frames (Phase 10).
+//! The `repeat` variable without Python frames.
 //!
 //! `chameleon_rs.tal.RepeatDict` is [`RepeatDict`]: Chameleon's class keeps the dict's bound
 //! `__getitem__` and `__setitem__` per instance, and each bound method holds a reference to the

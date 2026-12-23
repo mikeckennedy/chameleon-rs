@@ -3,7 +3,7 @@
 // `assign_bool`, `emit_bool`), modified: a custom expression type's sub-expressions are
 // compiled natively and called from its Python code through `SubEval`.
 
-//! Custom expression types (D11): a user's `expression_types` entry runs at compile time and
+//! Custom expression types: a user's `expression_types` entry runs at compile time and
 //! returns Python AST statements, which `chameleon_rs._bridge` turns into a function. The
 //! sub-expressions it asked the engine for (`engine.parse(s).assign_value(target)`) are
 //! compiled here, natively, and its code evaluates them through a [`SubEval`] handle.
@@ -37,8 +37,8 @@ pub(crate) struct Sub {
     pub(crate) kind: SubKind,
 }
 
-/// Without recursing, as a site (`Site`'s `Drop`): the last owner of shared sub-expressions
-/// may be another site's.
+/// Without recursing, as `Site`'s `Drop`: the sub-expressions are shared, so their last owner
+/// may be a [`SubEval`], and then no site's drop takes them apart.
 impl Drop for Sub {
     fn drop(&mut self) {
         self.expr.dismantle();

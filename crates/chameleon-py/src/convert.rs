@@ -4,7 +4,7 @@
 // `Compiler.visit_Attribute` generate around them), modified: converts and escapes straight
 // into the Rust output buffer.
 
-//! Value conversion with Chameleon's exact type checks (D6).
+//! Value conversion with Chameleon's exact type checks.
 //!
 //! Chameleon converts an interpolated value in two stages. Each `${...}` goes through
 //! `__quote` (convert, then escape if the result is a `str`). The interpolation's result is
@@ -70,7 +70,7 @@ pub(crate) fn emit<'py>(
             write_raw(&other.str()?, out)?;
             Ok(Emitted::Value)
         }
-        // Handled above.
+        // `emit_special` takes these.
         Stage::Bool | Stage::Format | Stage::Append => {
             Err(pyo3::exceptions::PyRuntimeError::new_err("stage reached the general conversion"))
         }
@@ -225,9 +225,7 @@ fn is_markdown(value: &Bound<'_, PyAny>) -> PyResult<bool> {
     Ok(crate::repeat::is_type(value, markdown.bind(py)))
 }
 
-/// `value.__html__()` if the value has the method (`None` if it has not). For an exact
-/// `chameleon_rs.utils.Markup` (what `structure:` makes), whose `__html__` is `str(self)`,
-/// that `str` is made natively, without the attribute lookup and the Python call.
+/// Whether the value is an exact `chameleon_rs.utils.Markup` (what `structure:` makes).
 fn is_markup(value: &Bound<'_, PyAny>) -> PyResult<bool> {
     let py = value.py();
     let markup = MARKUP.get_or_try_init(py, || {
@@ -236,6 +234,8 @@ fn is_markup(value: &Bound<'_, PyAny>) -> PyResult<bool> {
     Ok(crate::repeat::is_type(value, markup.bind(py)))
 }
 
+/// `value.__html__()` if the value has the method (`None` if it has not). For `Markup` and
+/// `MarkdownMarkup`, whose `__html__` is `str(self)`, that `str` is made natively.
 fn html_of<'py>(value: &Bound<'py, PyAny>) -> PyResult<Option<Bound<'py, PyAny>>> {
     if is_markup(value)? || is_markdown(value)? {
         return Ok(Some(value.str()?.into_any()));
@@ -413,10 +413,9 @@ fn write_raw(s: &Bound<'_, PyString>, out: &mut Output) -> PyResult<()> {
 /// again costs more than the copy.
 const DETACH_AT: usize = 64 * 1024;
 
-/// A long stretch of pure-Rust work (Phase 11's offload experiment): escaped with the thread
-/// detached, so other threads (the event loop, other renders) run meanwhile. The `str` is
-/// immutable and the render holds a reference, so its UTF-8 buffer stays valid. Out of line:
-/// the usual path stays as it was.
+/// Escapes with the thread detached, so other threads (the event loop, other renders) run
+/// meanwhile. The `str` is immutable and the render holds a reference, so its UTF-8 buffer
+/// stays valid. Out of line: `write_str` is hot.
 #[cold]
 #[inline(never)]
 fn escape_detached(py: Python<'_>, text: &str, esc: Escape, out: &mut Output) {
@@ -424,7 +423,7 @@ fn escape_detached(py: Python<'_>, text: &str, esc: Escape, out: &mut Output) {
 }
 
 /// Writes a `str` through its UTF-8 view; a string with lone surrogates (which has none) is
-/// encoded with `surrogatepass` and the output flagged (D6).
+/// encoded with `surrogatepass` and the output flagged.
 pub(crate) fn write_str(s: &Bound<'_, PyString>, esc: Escape, out: &mut Output) -> PyResult<()> {
     if let Ok(text) = s.to_str() {
         if text.len() >= DETACH_AT {
@@ -501,11 +500,10 @@ static SYS_INTERN: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::n
 
 /// `sys.intern(text)`: a name read from a template, interned as Python code's identifiers
 /// are, so scope lookups compare by identity. Not PyO3's `PyString::intern`: that makes the
-/// string immortal (`PyUnicode_InternFromString`), and every distinct name a template ever
-/// used would stay for the life of the process (templates built per request with generated
-/// names grew without bound). `sys.intern` makes it mortal where CPython can (3.13 and later
-/// with the GIL; 3.12 and free-threaded builds intern only immortally), so it goes with the
-/// last template using it.
+/// string immortal (`PyUnicode_InternFromString`), so templates built per request with
+/// generated names would grow the process without bound. `sys.intern` makes it mortal where
+/// CPython can (3.13 and later with the GIL; 3.12 and free-threaded builds intern only
+/// immortally), so it goes with the last template using it.
 pub(crate) fn intern<'py>(py: Python<'py>, text: &str) -> Bound<'py, PyString> {
     let fresh = PyString::new(py, text);
     let Ok(sys_intern) = SYS_INTERN.get_or_try_init(py, || {

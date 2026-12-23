@@ -1,9 +1,6 @@
 """`chameleon_rs.fastapi`: fastapi-chameleon's API built in. Each differential case runs the
-same view through the original fastapi-chameleon (pinned clone in temp/, on stock Chameleon)
-and through `chameleon_rs.fastapi`, and compares the response (type, status, content type,
-body) or the exception; whole FastAPI apps are compared through the test client. Then what
-fastapi-chameleon does not have: async views rendering with `render_async`, models, `error()`,
-and the decorator-order check at startup."""
+same view, or a whole app, through the original fastapi-chameleon (pinned clone in temp/, on stock
+Chameleon) and through `chameleon_rs.fastapi`. Then what fastapi-chameleon does not have."""
 
 from __future__ import annotations
 
@@ -31,8 +28,7 @@ import chameleon_rs.fastapi as ours
 import chameleon_rs.web
 from fastapi import Response  # the type, for the typing checks
 
-# Starlette 1.x warns that its test client should use httpx2; the integration venv and this
-# one use httpx.
+# Starlette 1.x warns that its test client should use httpx2; our venvs have httpx.
 with warnings.catch_warnings():
     warnings.simplefilter('ignore')
     from fastapi.testclient import TestClient
@@ -345,8 +341,8 @@ def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[
 
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])
 def test_async_views_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType, make_view: Callable[..., Any]) -> None:
-    # Every case as an async view: ours renders with render_async, fastapi-chameleon renders
-    # synchronously; with no awaitable value the responses are the same.
+    # Ours renders with render_async, fastapi-chameleon synchronously; with no awaitable value the
+    # responses are the same.
     same(as_async(make_view), theirs, '<x>')
 
 
@@ -381,8 +377,8 @@ def test_global_init_cache_init(folder: Path, tmp_path_factory: pytest.TempPathF
 
 
 def test_settings_slots_are_separate(folder: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
-    # As the original libraries: fastapi-chameleon's `global_init` configures its own views
-    # only; `chameleon_rs.configure()` configures every integration and the partials.
+    # As in the original libraries, `global_init` configures its own framework's views only;
+    # `chameleon_rs.configure()` configures every integration and the partials.
     import chameleon_rs.flask
 
     other = tmp_path_factory.mktemp('slots')
@@ -465,8 +461,7 @@ def test_apps_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType) -> Non
 
 
 def test_openapi_is_the_views_own(folder: Path, theirs: ModuleType) -> None:
-    # The decorated view keeps its signature: parameters, dependencies, validation and the
-    # schema are the view's (and the same as with fastapi-chameleon).
+    # The decorated view keeps its signature, which FastAPI reads the parameters and schema from.
     assert build_app(ours).openapi() == build_app(theirs).openapi()
 
     def plain(fc: ModuleType) -> Any:
@@ -779,7 +774,7 @@ def _typing_checks() -> None:
     assert_type(ours.response('x.pt', 'text/plain', 200, a=1), Response)
 
 
-# --- Review fixes ---------------------------------------------------------------------------
+# --- What the check accepts, when it runs, and setup ----------------------------------------
 
 
 def test_bound_methods_routed_raw_and_decorated_are_not_flagged(folder: Path) -> None:
@@ -801,8 +796,8 @@ def test_bound_methods_routed_raw_and_decorated_are_not_flagged(folder: Path) ->
 
 
 def test_a_wrapper_used_elsewhere_needs_the_escape_hatch(folder: Path) -> None:
-    # Routed raw here, its @template wrapper called from another view: indistinguishable from
-    # the mistake at runtime, so `ignore=` or `check_order=False`.
+    # Routed raw here, with its @template wrapper called from another view: at runtime that looks
+    # the same as the mistake, so it takes `ignore=` or `check_order=False`.
     def data() -> dict[str, int]:
         return {'a': 2}
 

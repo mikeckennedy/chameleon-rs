@@ -1,4 +1,4 @@
-"""The files a release is made of, for the release workflows (plans/03-release-1.0.md) and for checking them by hand.
+"""The files a release is made of, for the release workflows and for checking them by hand.
 
     python3 scripts/release_files.py version                    # workspace.package.version from Cargo.toml
     python3 scripts/release_files.py changelog VERSION          # CHANGELOG.md has a dated entry for VERSION
@@ -9,9 +9,9 @@
     python3 scripts/release_files.py index SUMS VERSION [--index URL]
         # what the index has of VERSION: prints new (nothing), or resume (some of SUMS's very files); else fails
 
-A release is the sdist and a wheel for each of six Pythons on four platforms. The names are those 0.4.61
-shipped with; a build that comes out with any other name (a new macOS deployment target, a manylinux tag
-that moved) fails `collect`, so the change is a decision and not a surprise on PyPI.
+A release is the sdist and a wheel for each of six Pythons on four platforms. The names are fixed here: a
+build that comes out with any other name (a new macOS deployment target, a manylinux tag that moved) fails
+`collect`, so the change is a decision and not a surprise on PyPI.
 
 Standard library only, Python 3.11 or later (the runners' system Python).
 """
@@ -81,9 +81,9 @@ def check_tag(tag: str, ver: str) -> list[str]:
 def index_files(index: str) -> dict[str, str]:
     """Every file the index lists for the project, name -> sha256, from its JSON simple API (PEP 691), as pip sees it.
 
-    PyPI's CDN purges this page on upload, usually within seconds but with no promise; the no-cache header is a
-    request the CDN may ignore. The real backstop against a stale answer is in the workflow: an upload skips existing
-    files only when this found some or when it finishes an earlier attempt, so PyPI itself refuses the first other one."""
+    The answer can be stale: PyPI's CDN purges this page on upload, usually within seconds but with no promise, and
+    may ignore the no-cache header. The backstop is in the workflow: an upload skips existing files only when this
+    found some or when it finishes an earlier attempt, so otherwise PyPI itself refuses a file it already has."""
     request = urllib.request.Request(
         f'{index}/simple/{PROJECT}/',
         headers={'Accept': 'application/vnd.pypi.simple.v1+json', 'Cache-Control': 'no-cache'},
@@ -92,8 +92,7 @@ def index_files(index: str) -> dict[str, str]:
         with urllib.request.urlopen(request, timeout=30) as response:
             return {f['filename']: f['hashes'].get('sha256', '') for f in json.load(response)['files']}
     except urllib.error.HTTPError as e:
-        # No project yet: possible on TestPyPI or another index, never on PyPI, where the project exists, so a
-        # 404 there is an anomaly and fails closed.
+        # TestPyPI or another index may not have the project yet. PyPI has it, so a 404 there fails.
         if e.code == 404 and index != PYPI:
             return {}
         raise

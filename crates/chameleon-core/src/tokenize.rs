@@ -8,9 +8,8 @@
 //! The `XML_SPE` pattern is assembled from Chameleon's named pieces exactly as its
 //! `recollector` does, so the text is identical to Python's (a pytest checks this), and only
 //! `\s` is translated to Python's code points ([`crate::pyre`]). [`tokenize`] explains how
-//! it is matched without a backtracking engine. Like Chameleon's tokenizer
-//! this never fails: every character belongs to exactly one token and the tokens
-//! concatenate back to the input. Classifying tokens is the parser's job.
+//! it is matched without a backtracking engine. Like Chameleon's tokenizer, this never fails:
+//! every character belongs to exactly one token and the tokens concatenate back to the input.
 
 use std::sync::LazyLock;
 
@@ -338,7 +337,7 @@ mod tests {
     #[test]
     fn unicode_whitespace_ends_unquoted_values() {
         // `[^\s=<>`]` uses Python's `\s`, which includes U+001C (Rust's `\s` does not).
-        // The tag then has no `>`, so it ends there (verified against Chameleon).
+        // The tag then has no `>`, so it ends there.
         assert_eq!(tokens("<a b=c\u{1c}d>"), ["<a b=c", "\u{1c}d>"]);
         assert_eq!(tokens("<a b=c\u{3000}>"), ["<a b=c", "\u{3000}>"]);
     }

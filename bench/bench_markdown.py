@@ -1,6 +1,6 @@
 """
-The `markdown:` expression (Phase 11b): converting a ~5 KB document, against mistune with the
-same GFM features, and the cost of a cache hit.
+The `markdown:` expression: converting a ~5 KB document, against mistune with the same GFM
+features, and the cost of a cache hit.
 
   - convert, uncached: `MarkdownProfile.convert` with the cache off (includes building `Markup`)
   - mistune: `mistune.create_markdown(plugins=[table, strikethrough, task_lists, url, footnotes])`

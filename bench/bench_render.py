@@ -1,5 +1,5 @@
 """
-Baseline benchmarks for Python Chameleon, to compare the Rust engine against later.
+Baseline benchmarks of stock Chameleon, to compare the Rust engine with.
 
 Scenarios:
   1. listing page using render_partial (the chameleon_partials demo app), 50 and 500 videos

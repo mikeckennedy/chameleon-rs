@@ -1,10 +1,7 @@
 """`chameleon_rs.robyn`: chameleon-robyn's API built in. Each differential case runs the same
-handler through the original chameleon-robyn (pinned clone in temp/, on stock Chameleon) and
-through `chameleon_rs.robyn`, as a sync and as an async handler, and compares the response
-(type, status, every header, body) or the exception; whole apps are compared through Robyn's
-`TestClient`. Then what chameleon-robyn does not have (async handlers rendering with
-`render_async`, models, `error()`, the decorator-order check) and a real Robyn server on a free
-local port.
+handler (sync and async), or a whole app, through the original chameleon-robyn (pinned clone in
+temp/, on stock Chameleon) and through `chameleon_rs.robyn`. Then what chameleon-robyn does not
+have, and a real Robyn server on a free local port.
 
 Robyn ships wheels for CPython 3.10-3.14 only: on 3.15 and free-threaded builds this module is
 skipped (`make test-robyn` runs it in a 3.14 venv)."""
@@ -759,8 +756,8 @@ def test_correct_order_starts_and_unhooks(folder: Path, no_server: list[Any]) ->
 
 
 def early_app() -> Robyn:
-    # The reviewer's repro: the app reads its route table at import time (a route listing, a
-    # sitemap) before a misordered route is added.
+    # The app reads its route table at import time (for a sitemap, say) before a misordered route
+    # is added.
     app = Robyn(__file__)
     ours.configure(app=app)
 
@@ -994,7 +991,7 @@ def test_decorated_handler_types(folder: Path) -> None:
 
 
 def test_every_spelling_of_a_name_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     engine = ours.ChameleonTemplate(str(folder))
     for name in ['home/index.pt', './home/index.pt', 'home//index.pt', './/home/./index.pt']:
         assert engine.render_template(name, a=1).description == '<h1>Hello 1 -!</h1>'

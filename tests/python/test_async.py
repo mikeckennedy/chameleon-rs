@@ -1,17 +1,7 @@
-"""`render_async` (Phase 11, D9).
-
-- Differential: with no awaitable value, `render_async` gives exactly what `render` and
-  Chameleon give, for every upstream fixture and for the render fuzzers' generated templates
-  (plain, macros and i18n, partials).
-- Awaitables at every value position (content, attributes, conditions, defines, repeat
-  sources, switch, macro names, slot fills, partial arguments, i18n names and attributes,
-  on-error), generated: the async render with `aw(v)` a coroutine equals Chameleon's render
-  with `aw(v) = v`.
-- Suspension inside macros, slots, native partials and on-error; errors of awaited values
-  caught by `tal:on-error`; the coroutine protocol (`send`, `throw`, `close`, reuse,
-  re-entry); cancellation mid-render; many renders on one loop; no reference cycles left by
-  suspended or cancelled renders; the event loop keeps running during a long render.
-- Opt-in concurrency: `@concurrent` values and partial fan-out.
+"""`render_async`: with no awaitable value it gives exactly what `render` and Chameleon give, for
+every upstream fixture and for generated templates. With `aw(v)` a coroutine, at any value
+position, it gives Chameleon's render with `aw(v) = v`. Also the coroutine protocol, cancellation,
+garbage collection, and opt-in concurrency.
 """
 
 from __future__ import annotations
@@ -58,9 +48,8 @@ async def aw_raise(exc: BaseException) -> Any:
 
 async def chameleon_render(make: Callable[[], Any], **kw: Any) -> Any:
     """Chameleon's render of ``make()``, or its error, as a coroutine to ``run`` the way ours
-    is run: ``render`` called where ``await render_async(...)`` is. A template whose macro
-    recurses until `tal:on-error` catches the `RecursionError` renders as many levels as the
-    stack has room for, so the two must start at the same depth."""
+    is run: ``render`` called where ``await render_async(...)`` is. Both must start at the same
+    stack depth: a template whose macro recurses goes as deep as the stack has room for."""
     try:
         return make().render(**kw)
     except Exception as e:  # noqa: BLE001 - comparing exception types across engines
@@ -161,8 +150,8 @@ def test_generated_macro_and_i18n_templates_render_async_like_chameleon(
 
 
 def test_macro_recursion_is_not_caught_by_on_error() -> None:
-    # `tal:on-error` doesn't handle `RecursionError` (Chameleon's #462: it did, and how many
-    # levels rendered first depended on the stack the render started on). Sync or async.
+    # `tal:on-error` doesn't handle `RecursionError`, sync or async: how many levels render first
+    # depends on the stack the render started on.
     body = (
         '<div metal:use-macro="macros[\'m\']"><b metal:fill-slot="s"><tal:b metal:define-macro="m">'
         '<div metal:use-macro="macros[\'m\']" tal:on-error="string:E"></div>${x}</tal:b></b></div>'
@@ -575,8 +564,8 @@ def test_gc_collect_inside_an_awaited_render() -> None:
 
 
 def test_async_iterables_in_repeat_are_not_supported() -> None:
-    # Decided in Phase 11: as in a sync render, an async iterable is not iterable (collect it
-    # in an async helper first); an awaitable that returns a list is fine.
+    # As in a sync render, an async iterable is not iterable (collect it in an async helper first);
+    # an awaitable that returns a list is fine.
     async def numbers() -> Any:
         for i in range(3):
             yield i
@@ -783,8 +772,6 @@ def test_a_partial_nested_too_deep_closes_its_coroutine_arguments(tmp_path: Path
 @pytest.mark.parametrize('fan_out', [False, True])
 def test_a_concurrent_call_passed_to_a_partial_is_awaited_once(tmp_path: Path, configured: Path, fan_out: bool) -> None:
     # As a coroutine argument: the partial's first use awaits it, later uses get that result.
-    # Unwrapped, the second `${v}` failed ("cannot reuse already awaited coroutine"), or
-    # silently rendered a `tal:on-error` fallback.
     (tmp_path / 'p.pt').write_text('<i>${v}|<b tal:on-error="string:failed">${v}</b></i>')
 
     @chameleon_rs.concurrent
@@ -906,8 +893,8 @@ def test_event_loop_keeps_running_during_an_async_render() -> None:
         await tick
         return worst
 
-    # Each step between two awaits renders one row: the loop never waits long. (The bound is
-    # loose for shared CI machines; bench/bench_async.py measures it.)
+    # Each step between two awaits renders one row: the loop never waits long. (The bound is loose
+    # for a busy machine; bench/bench_async.py measures it.)
     assert run(main()) < 0.05
 
 
@@ -975,9 +962,8 @@ def test_concurrent_value_error_and_cancellation_of_the_others() -> None:
 
 
 def test_a_lone_concurrent_value_error_has_its_expression() -> None:
-    # With one task left the render awaits the task itself, and the event loop throws that
-    # task's error into the render: it was taken for an exception thrown in and raised as it
-    # was, without the expression's position.
+    # With one task left the render awaits the task itself, and the event loop throws that task's
+    # error into the render: it is the expression's error, not one thrown in from outside.
     @concurrent
     async def bad() -> str:
         await asyncio.sleep(0.001)
@@ -990,9 +976,8 @@ def test_a_lone_concurrent_value_error_has_its_expression() -> None:
 
 
 def test_a_render_resumed_before_its_task_is_done_raises() -> None:
-    # A driver that is not an event loop's task, sending again while the one task the render
-    # waits for is pending: awaiting a task twice is a `RuntimeError`, as in a coroutine. The
-    # render took that for the task ending, awaited it again, and never returned.
+    # A driver that is not an event loop's task, sending again while the one task the render waits
+    # for is pending: awaiting a task twice is a `RuntimeError`, as in a coroutine.
     @concurrent
     async def slow() -> str:
         await asyncio.sleep(0.01)
@@ -1013,9 +998,8 @@ def test_a_render_resumed_before_its_task_is_done_raises() -> None:
 
 @pytest.mark.parametrize('prefix', ['', 'structure: '])
 def test_a_concurrent_call_never_started_is_closed(prefix: str) -> None:
-    # The render fails before the helper's task first runs: the task is cancelled, which
-    # closes its coroutine. `structure:` once wrapped the helper's coroutine in another, so
-    # only that one was closed and the helper's was left never awaited.
+    # The render fails before the helper's task first runs: the task is cancelled, which must close
+    # the helper's own coroutine, also with `structure:` around the call.
     @concurrent
     async def helper() -> str:
         return '<b>x</b>'
@@ -1100,8 +1084,8 @@ def test_offload_renders_in_a_worker_thread(tmp_path: Path) -> None:
 
 
 def test_offload_keeps_the_callers_context_variables() -> None:
-    # `run_in_executor` ran the render without the caller's context: a request's context
-    # variables (Flask's `g`, tracing spans) were unset in the template's expressions.
+    # `run_in_executor` doesn't pass the caller's context on: a request's context variables (Flask's
+    # `g`, tracing spans) would be unset in the template's expressions.
     import contextvars
 
     request = contextvars.ContextVar('request', default='none')
@@ -1125,8 +1109,8 @@ def test_offload_keeps_the_callers_context_variables() -> None:
 
 
 def test_values_dropped_when_a_render_ends_may_use_its_awaitable() -> None:
-    # The render's state was dropped while the awaitable was still borrowed: a value's
-    # `__del__` that closed it raised "coroutine already executing" (unraisable).
+    # A value's `__del__` may close the awaitable that rendered it. If the render's state is dropped
+    # while the awaitable is still borrowed, that raises "coroutine already executing" (unraisable).
     import sys
 
     from chameleon_rs.template import render_page_async
@@ -1186,7 +1170,7 @@ def test_partial_fan_out_error_is_the_partials_render_error(tmp_path: Path, conf
     assert 'bad.pt' in str(error.value)
 
 
-# -- Phase 11 review fixes -----------------------------------------------------------------
+# -- Garbage collection and other edge cases -----------------------------------------------
 
 
 def _gc_over_visits(obj: Any) -> list[str]:
@@ -1301,8 +1285,8 @@ def test_a_render_in_the_fill_phase_is_collected() -> None:
     assert run(main())() is None
 
 
-# The placeholder the 1st render of a process got before the nonce was random (the review's
-# probe): user text equal to it must stay text.
+# The placeholder a process's first render would get from a predictable nonce: user text equal to it
+# must stay text.
 _OLD_FIRST_PLACEHOLDER = '\U0010fffd' + f'{0x9E3779B97F4A7C15 ^ (0x9E3779B97F4A7C15 >> 31):016x}' + '00000000\U0010fffd'
 
 
@@ -1429,7 +1413,7 @@ async def _later_concurrent(value: Any) -> Any:
     ],
 )
 def test_structure_of_an_awaitable_is_awaited(source: str, expected: str) -> None:
-    # The awaitable once became `Markup(repr)`: `<coroutine object ...>` written raw, never run.
+    # Marked as markup before it is awaited, it would be written raw as `<coroutine object ...>`.
     async def main() -> str:
         return await PageTemplate(source).render_async(x='<b>x</b>', later=_later, soon=_later_concurrent)
 
@@ -1442,7 +1426,6 @@ def test_structure_of_an_awaitable_is_awaited(source: str, expected: str) -> Non
 
 @pytest.mark.parametrize('prefix', ['', 'structure: ', 'markdown: '])
 def test_a_concurrent_call_under_structure_or_markdown_stays_concurrent(prefix: str) -> None:
-    # Wrapping a `@concurrent` call in `structure:` / `markdown:` once made it run on its own.
     chameleon_rs.configure(markdown=True)
     running = 0
     most = 0
@@ -1469,7 +1452,7 @@ def test_a_concurrent_call_under_structure_or_markdown_stays_concurrent(prefix: 
 
 @pytest.mark.parametrize('fan_out', [False, True])
 def test_overlapping_reads_of_a_partials_argument_get_the_same_value(tmp_path: Path, fan_out: bool) -> None:
-    # The second reader arrived while the first was awaiting the coroutine, and got `None`.
+    # The second reader arrives while the first is awaiting the coroutine.
     async def read(value: Any) -> Any:
         return await value
 
@@ -1493,8 +1476,8 @@ def test_overlapping_reads_of_a_partials_argument_get_the_same_value(tmp_path: P
 
 @pytest.mark.parametrize('fan_out', [False, True])
 def test_a_cancelled_reader_of_a_partials_argument_does_not_cancel_the_others(tmp_path: Path, fan_out: bool) -> None:
-    # The first reader's `CancelledError` (or the `GeneratorExit` of closing it) was kept as
-    # the argument's error and raised in every other reader: cancellations nobody asked for,
+    # The first reader's `CancelledError` (or the `GeneratorExit` of closing it) is its own. Kept as
+    # the argument's error it would be raised in every other reader: cancellations nobody asked for,
     # which end the render past `tal:on-error`.
     async def read(value: Any) -> Any:
         return await value
@@ -1540,8 +1523,8 @@ def test_one_coroutine_under_two_keywords_of_a_partial_is_awaited_once(tmp_path:
 
 @pytest.mark.parametrize('fan_out', [False, True])
 def test_a_partial_leaves_a_coroutine_argument_someone_else_holds(tmp_path: Path, fan_out: bool) -> None:
-    # Closing an unused argument when the partial returned also closed one a helper had kept
-    # to await later, and one from the model that the next partial was given.
+    # A helper may keep an argument to await later, and the next partial may be given the same one
+    # from the model, so a partial must not close its unused arguments when it returns.
     async def fetch() -> str:
         return 'V'
 
@@ -1578,7 +1561,7 @@ def test_a_partial_leaves_a_coroutine_argument_someone_else_holds(tmp_path: Path
 
 @pytest.mark.parametrize('fan_out', [False, True])
 def test_a_partial_that_never_uses_a_coroutine_argument_closes_it(tmp_path: Path, fan_out: bool) -> None:
-    # A render that went well warned that the coroutine was never awaited.
+    # Otherwise a render that went well warns that the coroutine was never awaited.
     started = []
 
     async def fetch() -> str:

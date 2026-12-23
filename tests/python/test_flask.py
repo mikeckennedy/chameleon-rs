@@ -1,6 +1,6 @@
-"""`chameleon_rs.flask` (Phase 9): chameleon-flask's API built in. Each case runs the same view
+"""`chameleon_rs.flask`: chameleon-flask's API built in. Each differential case runs the same view
 through the original chameleon-flask (pinned clone in temp/, on stock Chameleon) and through
-`chameleon_rs.flask`, and compares the response (body, status, headers) or the exception."""
+`chameleon_rs.flask`. Then what chameleon-flask does not have."""
 
 from __future__ import annotations
 
@@ -81,8 +81,7 @@ def result(module: ModuleType, make_view: Callable[[ModuleType], Callable[..., A
             resp = asyncio.run(resp)
     except Exception as e:  # noqa: BLE001 - comparing exceptions across implementations
         return ('raise', type(e).__name__, re.sub(r'0x[0-9a-f]+', '0x?', str(e)))
-    # Ours names the charset of a text type (`test_text_responses_name_their_charset`);
-    # chameleon-flask sent the bare type.
+    # Ours names the charset of a text type; chameleon-flask sends the bare type.
     content_type = (resp.headers.get('Content-Type') or '').removesuffix('; charset=utf-8')
     return ('ok', type(resp).__name__, resp.status_code, content_type, resp.get_data(as_text=True))
 
@@ -396,7 +395,7 @@ def test_flask_app_with_async_view(folder: Path) -> None:
 
 
 def test_async_views_render_with_render_async(folder: Path) -> None:
-    # A value the view returns that is awaitable is awaited where the template uses it.
+    # An awaitable value in the model is awaited where the template uses it.
     app = flask.Flask('c')
 
     async def later(value: Any) -> Any:
@@ -441,7 +440,7 @@ def test_render_async_and_response_async(folder: Path) -> None:
     ],
 )
 def test_text_responses_name_their_charset(folder: Path, given: str, sent: str) -> None:
-    # As Flask's own `render_template` responses: browsers never guess the encoding.
+    # As Flask's own `render_template` responses do, so browsers never guess the encoding.
     app = flask.Flask('charset')
 
     @app.get('/')
@@ -483,8 +482,8 @@ def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[
 
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])
 def test_async_views_same_as_chameleon_flask(folder: Path, theirs: ModuleType, make_view: Callable[..., Any]) -> None:
-    # Every case as an async view: ours renders with render_async, chameleon-flask renders
-    # synchronously; with no awaitable value the responses are the same.
+    # Ours renders with render_async, chameleon-flask synchronously; with no awaitable value the
+    # responses are the same.
     same(as_async(make_view), theirs, '<x>')
 
 

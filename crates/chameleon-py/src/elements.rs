@@ -1,6 +1,6 @@
 //! Tokens and element trees as Python data: what `chameleon_rs.tokenize.iter_xml` and
-//! `chameleon_rs.parser.ElementParser` (the compat modules, D7) build Chameleon's `Token`s
-//! and items from, and what the differential tests in `_testing` compare.
+//! `chameleon_rs.parser.ElementParser` build Chameleon's `Token`s and items from, and what the
+//! differential tests compare through `_testing`.
 //!
 //! A token (Chameleon's `Token`, a `str` with a position) becomes `(text, pos)`, with `pos`
 //! in code points; a plain string Chameleon creates without a position becomes
@@ -179,7 +179,6 @@ pub(crate) fn spans_from_lengths(body: &str, lengths: &[usize]) -> PyResult<Vec<
 #[pyfunction]
 #[pyo3(signature = (body, mode = "xml"))]
 pub(crate) fn tokenize_ranges(py: Python<'_>, body: &str, mode: &str) -> PyResult<Vec<(usize, usize)>> {
-    // Called from Python (`chameleon_rs.tokenize`): a panic is an `InternalError`.
     crate::errors::catch_panics(py, || {
         let source = Source::new(body);
         Ok(spans(body, mode)?
@@ -203,7 +202,6 @@ pub(crate) fn parse_elements<'py>(
     namespaces: &Bound<'py, PyDict>,
     restricted_namespace: bool,
 ) -> PyResult<Bound<'py, PyList>> {
-    // Called from Python (`chameleon_rs.parser.ElementParser`): a panic is an `InternalError`.
     crate::errors::catch_panics(py, || {
         let tokens = spans_from_lengths(body, &lengths)?;
         parse_spans(py, body, &tokens, namespaces, restricted_namespace)

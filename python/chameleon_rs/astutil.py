@@ -1,5 +1,5 @@
 # Vendored from Chameleon's src/chameleon/astutil.py (malthe/chameleon at 40f8403, under
-# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs; otherwise verbatim (pure-Python AST helpers, D7).
+# Chameleon's license, LICENSE.txt), modified: imports name chameleon_rs; otherwise verbatim.
 """Support code for generating code from abstract syntax trees."""
 
 from __future__ import annotations

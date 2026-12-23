@@ -1,5 +1,5 @@
-"""Shadow mode (plan.md, Phase 8): render every template with both engines and report any
-difference, for staging an application on real traffic before switching it over.
+"""Shadow mode: render every template with both engines and report any difference, for staging
+an application on real traffic before switching it over.
 
 Opt-in and only for staging: nothing here runs unless :func:`install` is called, and then
 every sampled render happens twice. It needs stock Chameleon importable as ``chameleon``

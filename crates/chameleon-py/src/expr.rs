@@ -4,7 +4,7 @@
 // `ProxyExpr`); modified: evaluated natively over a Rust expression tree instead of generated
 // Python code.
 
-//! The fast-path expression tree (D4) and its evaluation.
+//! The fast-path expression tree and its evaluation.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeSet;
@@ -64,9 +64,8 @@ pub(crate) enum CmpOp {
     NotIn,
 }
 
-/// An expression: a Python expression lowered from CPython's `ast` (the census's node
-/// types), a TALES expression type, or the exact fallback (a Python function built from the
-/// rewritten `ast`).
+/// An expression: a Python expression lowered from CPython's `ast`, a TALES expression type,
+/// or the exact fallback (a Python function built from the rewritten `ast`).
 #[derive(Debug)]
 pub(crate) enum Expr {
     /// An ordinary name: local scope, then root, else `NameError`.
@@ -75,13 +74,13 @@ pub(crate) enum Expr {
     Builtin(Py<PyString>, Py<PyAny>),
     /// A template builtin (`template`, `macros`, `nothing`, `extra_builtins`): like
     /// [`Expr::Builtin`], with the value the render supplies (the template is never stored
-    /// in the program, D4).
+    /// in the program).
     TemplateBuiltin(Py<PyString>),
     /// A template builtin whose name starts with `__` (`__loader`): `NameTransform` leaves
     /// such names alone, so it is the render's value itself, never looked up in the scope.
     RenderBuiltin(Py<PyString>),
     Const(Py<PyAny>),
-    /// An attribute of an original constant, resolved at compile time (one level, D4).
+    /// An attribute of an original constant, resolved at compile time (one level).
     Folded(Py<PyAny>),
     /// `econtext`: the current scope itself.
     Econtext,
@@ -119,7 +118,7 @@ pub(crate) enum Expr {
     /// `structure:`: the value wrapped in `Markup`.
     Structure(Box<Expr>),
     /// `markdown:` (and the other configured Markdown prefixes): the value converted from
-    /// Markdown to HTML, as `Markup` (Phase 11b).
+    /// Markdown to HTML, as `Markup`.
     Markdown(Py<MarkdownProfile>, Box<Expr>),
     /// `import:`: `resolve_dotted(name)`, at every evaluation (it caches imports).
     Import(Py<PyString>),
@@ -146,7 +145,7 @@ pub(crate) enum Expr {
     /// `${...}` of `string:`), which Chameleon gives a `TokenRef` of their own. Holds the
     /// enclosing site's `ExprId` plus one and the token (see [`RenderCtx::nested`]).
     Token(u32, u32, Box<Expr>),
-    /// Code run in the render's namespace (see [`NsCode`]).
+    /// Code run in its frame's namespace (see [`NsCode`]).
     Ns(Box<NsCode>),
 }
 
@@ -164,11 +163,10 @@ pub(crate) struct Site {
     pub(crate) depth: u32,
 }
 
-/// Iterative: the default drop of an expression tree recurses once per level, on whatever
-/// thread drops the last reference to the program, whose stack may be far smaller than the
-/// compiling thread's (a 546-level `string:` nesting killed a 64 KiB thread). Each node's
-/// sub-expressions move to a heap stack before it drops. Values are released on this thread's
-/// own stack, as the default drop would release them.
+/// Iterative: the default drop recurses once per level, on whatever thread drops the last
+/// reference to the program. That thread's stack may be far smaller than the compiling
+/// thread's, and overflowing it kills the process. So each node's sub-expressions move to a
+/// heap stack before it drops.
 impl Drop for Site {
     fn drop(&mut self) {
         self.expr.dismantle();
@@ -222,10 +220,9 @@ pub(crate) enum StrPart {
 }
 
 impl Expr {
-    /// Visits every reference the tree holds. Iterative: an expression tree is as deep as the
-    /// compile allowed on the thread that compiled it, and the collector traverses it on any
-    /// thread, whose stack may be far smaller (recursing, a 546-level `string:` nesting killed
-    /// a 64 KiB thread).
+    /// Visits every reference the tree holds. Iterative for the reason [`Site`]'s `Drop` is:
+    /// the collector runs on any thread, whose stack may be far smaller than the compiling
+    /// thread's.
     pub(crate) fn traverse(&self, visit: &PyVisit<'_>) -> Result<(), PyTraverseError> {
         let mut pending = vec![self];
         while let Some(e) = pending.pop() {
@@ -358,8 +355,7 @@ impl Expr {
         }
     }
 
-    /// Moves each direct sub-expression into `out` (leaving a leaf in its place), so that
-    /// dropping this node no longer recurses into them (see [`Site`]'s `Drop`). A custom
+    /// Moves each direct sub-expression into `out`, leaving a leaf in its place. A custom
     /// type's sub-expressions are taken only from its last owner.
     fn take_children(&mut self, out: &mut Vec<Expr>) {
         let take = |e: &mut Box<Expr>| std::mem::replace(&mut **e, Self::Econtext);
@@ -516,7 +512,7 @@ impl Expr {
         }
     }
 
-    /// The scope names this expression reads and writes (D9).
+    /// The scope names this expression reads and writes.
     pub(crate) fn free_vars(&self) -> FreeVars {
         let mut free = Free::default();
         self.collect(&mut free);
@@ -661,14 +657,14 @@ pub(crate) struct RenderCtx<'py> {
     /// `rcontext`, created on first use.
     pub(crate) rcontext: OnceCell<Bound<'py, PyDict>>,
     /// The last nested error token set (see [`Expr::Token`]): the site it belongs to (its
-    /// `ExprId` plus one) and the token. Read only on the error path, for the site the VM
-    /// reports (`chameleon_core::ErrorSite`).
+    /// `ExprId` plus one) and the token. Read for the site the VM reports
+    /// (`chameleon_core::ErrorSite`), when an expression fails or its value is deferred.
     pub(crate) nested: Cell<(u32, u32)>,
     /// Each frame's namespace for code blocks, by frame serial, created on first use (see
     /// [`NsCode`]). Only those of frames on the stack: serials grow up the stack, so when a
     /// frame becomes active those above it have returned and their namespaces are dropped
-    /// (`PyRuntime::activate`). (Kept for the whole render, a macro with a code block called
-    /// in a long `tal:repeat` made each lookup a search of one namespace per call so far.)
+    /// (`PyRuntime::activate`). If they were kept, a macro with a code block called in a long
+    /// `tal:repeat` would make each lookup search one namespace per call so far.
     pub(crate) namespaces: RefCell<Vec<Namespace<Bound<'py, PyDict>>>>,
     /// A scope object of this render was handed to user code (`econtext` as a value, a code
     /// block, a custom expression type, a dynamic fallback, a call from outside): from then
@@ -677,7 +673,7 @@ pub(crate) struct RenderCtx<'py> {
     /// The last translation function `convert` checked for being `simple_translate` in
     /// disguise (its address, and the answer); the defaults keep it alive for the render.
     pub(crate) simple_wrapper: Cell<(usize, bool)>,
-    /// An asynchronous render (`render_async`, D9): an expression whose final value is
+    /// An asynchronous render (`render_async`): an expression whose final value is
     /// awaitable suspends the render until the value is awaited.
     pub(crate) awaits: bool,
     /// Native partials called with an awaitable argument render concurrently (opt-in, see
@@ -689,9 +685,9 @@ pub(crate) struct RenderCtx<'py> {
     pub(crate) fanned_out: bool,
     /// The partial just returned as `Step::Call` is to render concurrently.
     pub(crate) defer_next: Cell<bool>,
-    /// Tasks started for placeholders, in document order, and the placeholders' nonce.
+    /// Tasks started for placeholders, in document order.
     pub(crate) deferred: RefCell<Vec<crate::deferred::Deferred>>,
-    /// Drawn at the first placeholder (`0`: none yet), see [`RenderCtx::nonce`].
+    /// The placeholders' nonce (`0`: none drawn yet), see [`RenderCtx::nonce`].
     pub(crate) nonce: Cell<u128>,
     /// An asynchronous render's answers to "is this type awaitable".
     pub(crate) await_types: crate::awaitable::AwaitTypes<'py>,
@@ -1071,10 +1067,10 @@ static EXPRESSION_ERROR: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 static THEN: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// In an asynchronous render, a `structure:` or `markdown:` value that is awaitable: a
-/// coroutine that awaits it and then converts the result. As the expression's final value the
-/// render awaits it (D9), where wrapping the awaitable itself would write its `repr` and never
-/// run it. `None` otherwise (a synchronous render converts what it gets, as Chameleon does).
+/// In an asynchronous render, a `structure:` or `markdown:` value that is awaitable: another
+/// awaitable, which awaits it and then converts the result. As the expression's final value the
+/// render awaits it; converting the awaitable itself would write its `repr` and never run it.
+/// `None` otherwise (a synchronous render converts what it gets, as Chameleon does).
 fn convert_later<'py>(
     cx: &Cx<'_, 'py>,
     value: &Bound<'py, PyAny>,
@@ -1096,10 +1092,10 @@ fn utils_attr<'py>(
     Ok(cell.get_or_try_init(py, || Ok::<_, PyErr>(py.import(module)?.getattr(name)?.unbind()))?.bind(py).clone())
 }
 
-/// Evaluates an expression. The kinds the census ranks first (names, attributes, constants,
-/// calls with up to two positional arguments, `not`, subscripts) are handled here; the rest
-/// go through [`eval_more`], so this function's stack frame and prologue, which every
-/// recursive call pays, stay small (912 bytes when every kind was inline).
+/// Evaluates an expression. The most common kinds (names, attributes, constants, calls with up
+/// to two positional arguments, `not`, subscripts) are handled here; the rest go through
+/// [`eval_more`], so this function's stack frame and prologue, which every recursive call
+/// pays, stay small.
 pub(crate) fn eval<'py>(e: &Expr, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
     let py = cx.scope.py();
     match e {
@@ -1238,8 +1234,7 @@ fn eval_more<'py>(e: &Expr, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
                 BinaryOp::BitAnd => a.bitand(b),
             }
         }
-        // The last operand is the result as it is, never tested: `fallback or report` with a
-        // `report` whose `__bool__` raises (or is slow) is `report`.
+        // The last operand is the result as it is, never tested: its `__bool__` may raise.
         Expr::And(values) => {
             let (last, rest) = values.split_last().ok_or_else(|| PyValueError::new_err("empty BoolOp"))?;
             for v in rest {
@@ -1270,12 +1265,12 @@ fn eval_more<'py>(e: &Expr, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
         }
         Expr::Tuple(items) => Ok(PyTuple::new(py, eval_all(items, cx)?)?.into_any()),
         Expr::Dict(items) => {
-            // CPython evaluates the keys and values of a small display before it builds the
-            // dict from them: in `{[]: 1, 'c': missing}` the `NameError` comes before the
-            // unhashable key's `TypeError`. A larger one adds each pair as it is evaluated,
-            // `DICT_CHUNK` at a time, and what is left over is a display of its own.
-            // Each chunk after the first is a dict of its own, merged once it is complete:
-            // a key that collides with an earlier chunk's is compared only then.
+            // In CPython's order, which decides the error raised. A small display has every key
+            // and value evaluated first: in `{[]: 1, 'c': missing}` the `NameError` comes
+            // before the unhashable key's `TypeError`. A larger one adds each pair as it is
+            // evaluated, `DICT_CHUNK` at a time; the last chunk goes by its own size. Each
+            // chunk after the first is a dict of its own, merged once it is complete: a key
+            // that collides with an earlier chunk's is compared only then.
             let d = PyDict::new(py);
             let mut pairs = Vec::new();
             for (i, chunk) in items.chunks(DICT_CHUNK).enumerate() {
@@ -1329,8 +1324,7 @@ fn eval_more<'py>(e: &Expr, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
     }
 }
 
-/// The TALES types and rare node kinds, out of line, so `eval`'s stack frame and prologue
-/// (paid by every recursive call on the hot path) stay what the census types need.
+/// The TALES types and rare node kinds, out of line for the reason [`eval_more`] is.
 #[cold]
 #[inline(never)]
 fn eval_rare<'py>(e: &Expr, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
@@ -1388,9 +1382,9 @@ static NAMESPACE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static EXEC: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static EVAL: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// Runs code in the render's namespace for its program, after binding what Chameleon's render
-/// function has in scope: `econtext`, `rcontext`, the default marker, the template builtins
-/// and the `attrs` alias.
+/// Runs code in the active frame's namespace, after binding what Chameleon's render function
+/// has in scope: `econtext`, `rcontext`, the default marker, the template builtins and the
+/// `attrs` alias.
 fn eval_ns<'py>(code: &NsCode, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
     cx.render.scope_exposed.set(true);
     let py = cx.scope.py();
@@ -1492,8 +1486,8 @@ fn compare_chain<'py>(left: &Expr, ops: &[(CmpOp, Expr)], cx: &Cx<'_, 'py>) -> P
 }
 
 /// The truth of `e` as a condition (the test of `a if e else b`), as CPython compiles one: it
-/// jumps on each operand of `and` / `or` / `not`, so every operand is tested once. As a value,
-/// `f and 1` is `f` when `f` is false, and testing that value asked `f.__bool__` again.
+/// jumps on each operand of `and` / `or` / `not`, so every operand is tested once. Testing the
+/// value of `f and 1`, which is `f` when `f` is false, would call `f.__bool__` twice.
 fn truth(e: &Expr, cx: &Cx<'_, '_>) -> PyResult<bool> {
     match e {
         Expr::Not(v) => Ok(!truth(v, cx)?),
@@ -1546,13 +1540,13 @@ fn is_const(e: &Expr) -> bool {
     matches!(e, Expr::Const(_))
 }
 
-/// `lookup_attr(obj, name)(*args)` for constant arguments. For an exact builtin receiver it
-/// goes through `PyObject_VectorcallMethod` (no bound method object): the arguments cannot
-/// fail or have effects, so looking the method up after them changes nothing; an
-/// `AttributeError` with no attribute `name` on `obj` means the lookup failed, and
-/// `lookup_attr`'s `__getitem__` fallback is taken; with the attribute there, the error came
-/// from the call and propagates. Any other receiver (where `__getattr__` or a property could
-/// run twice) is looked up once with `lookup_attr`, as Chameleon does.
+/// `lookup_attr(obj, name)(*args)` for constant arguments. An exact builtin receiver goes
+/// through `PyObject_VectorcallMethod`, which makes no bound method object. The method is then
+/// looked up after the arguments, which is why they must be constants: evaluating one cannot
+/// fail or have effects. If it raises `AttributeError` and `obj` has no attribute `name`, the
+/// lookup failed and `lookup_attr`'s `__getitem__` fallback is taken; with the attribute there,
+/// the error came from the call and propagates. Any other receiver is looked up once, as
+/// Chameleon does: its `__getattr__` or a property must not run twice.
 #[inline(never)]
 fn call_method<'py>(
     obj: &Bound<'py, PyAny>,
@@ -1566,7 +1560,6 @@ fn call_method<'py>(
         [Expr::Const(a), Expr::Const(b)] => func.call1((a.bind(py), b.bind(py))),
         _ => Err(PyValueError::new_err("method call arity")),
     };
-    // Builtin receivers only: no `__getattr__`, no properties, reads without effects.
     let builtin = obj.is_exact_instance_of::<PyString>()
         || obj.is_exact_instance_of::<PyDict>()
         || obj.is_exact_instance_of::<PyList>()
@@ -1577,7 +1570,6 @@ fn call_method<'py>(
         || obj.is_exact_instance_of::<PySet>()
         || obj.is_exact_instance_of::<PyFrozenSet>();
     if !builtin {
-        // Looked up once, as Chameleon does, then called (vectorcall).
         return call(lookup_attr(obj, name)?);
     }
     let result = match args {
@@ -1594,7 +1586,7 @@ fn call_method<'py>(
     }
 }
 
-/// Chameleon's `lookup_attr` (utils.py:515), exactly: `getattr`; on `AttributeError` look up
+/// Chameleon's `lookup_attr`, exactly: `getattr`; on `AttributeError` look up
 /// `__getitem__` as an attribute and call it; a `KeyError` from that re-raises the original
 /// `AttributeError`; any other error propagates.
 pub(crate) fn lookup_attr<'py>(obj: &Bound<'py, PyAny>, name: &Bound<'py, PyString>) -> PyResult<Bound<'py, PyAny>> {
@@ -1631,7 +1623,7 @@ pub(crate) fn py_lookup_attr<'py>(obj: &Bound<'py, PyAny>, name: &Bound<'py, PyS
 mod size_tests {
     #[test]
     fn expr_stays_small() {
-        // The hot loop walks these trees; keep the node at Phase 4's size.
+        // The hot loop walks these trees: keep the node small.
         assert_eq!(std::mem::size_of::<super::Expr>(), 56);
     }
 }

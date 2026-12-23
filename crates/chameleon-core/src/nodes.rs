@@ -112,11 +112,10 @@ pub enum Node {
         body: Box<Node>,
     },
     /// `tal:case`: `Define(default -> marker, Condition(switch is not CANCEL and (value ==
-    /// switch or value == marker), Cancel([switch], body)))`. At render time the case value
-    /// is evaluated for `== switch` and, only if that is `False` (identity), evaluated
-    /// *again* for `== default`; the condition is then a truth test. A match cancels the
-    /// switch, so later cases fail. `switch` is the nearest enclosing `tal:switch` (possibly
-    /// on the same element); `default` is the marker in the case value and its whole body.
+    /// switch or value == marker), Cancel([switch], body)))`. The value can be evaluated twice
+    /// (see [`Op::CaseTest`](crate::Op::CaseTest)). A match cancels the switch, so later cases
+    /// fail. `switch` is the nearest enclosing `tal:switch` (possibly on the same element);
+    /// `default` is the marker in the case value and its whole body.
     Case {
         switch: Value,
         expr: Value,
@@ -291,7 +290,6 @@ pub struct Repeat {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UseMacro {
-    /// The macro expression.
     pub expr: Value,
     pub slots: SlotsId,
     /// `metal:extend-macro`.

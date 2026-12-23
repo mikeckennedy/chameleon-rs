@@ -1,4 +1,4 @@
-//! Converting core errors and panics to the Python exceptions in `chameleon_rs.exc` (D8).
+//! Converting core errors and panics to the Python exceptions in `chameleon_rs.exc`.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
@@ -25,7 +25,6 @@ pub(crate) fn unsupported_error(py: Python<'_>, what: &str) -> PyErr {
     }
 }
 
-/// Converts a compile error, computing the code-point offset and `(line, column)` only now.
 /// A template nested too deeply to compile ([`chameleon_core::stack`]): `RecursionError`, as
 /// Chameleon raises (CPython's recursion limit) where a native stack overflow would kill the
 /// process.
@@ -84,11 +83,12 @@ pub(crate) fn with_python_stack<T>(
     })
 }
 
+/// Converts a compile error, computing its token's code-point offset only now.
 pub(crate) fn compile_error(py: Python<'_>, err: CompileError<PyErr>, src: &str, filename: &str) -> PyErr {
     compile_error_mapped(py, err, src, filename, None)
 }
 
-/// [`compile_error`] for a source whose lone surrogates were mapped to the private-use block
+/// [`compile_error()`] for a source whose lone surrogates were mapped to the private-use block
 /// at `base`: the token's text and source get them back.
 pub(crate) fn compile_error_mapped(
     py: Python<'_>,

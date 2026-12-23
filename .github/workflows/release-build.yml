@@ -1,13 +1,11 @@
-# Builds a release's 25 files from a commit pushed to the `release` branch (plans/03-release-1.0.md) and tests each
-# one: 24 profile-guided wheels (six Pythons on macOS arm64, Linux x86_64 and aarch64, Windows x64) and the sdist.
-# Publishing is release-publish.yml's job, which takes these exact files and never builds. This workflow can't get a
-# PyPI token: nothing here has id-token, and every job is read-only.
+# Builds a release's 25 files from a commit pushed to the `release` branch and tests each one: 24 profile-guided
+# wheels (six Pythons on macOS arm64, Linux x86_64 and aarch64, Windows x64) and the sdist. Publishing is
+# release-publish.yml's job, which takes these exact files and never builds. This workflow can't get a PyPI token:
+# nothing here has id-token, and every job is read-only.
 #
-# The build jobs call the scripts a local release uses (scripts/pgo_wheel.py, linux_wheel.sh), and every wheel is
-# tested by scripts/check_wheel.py on the machine that built it: private material, a smoke render with nothing else
-# installed, Chameleon's suite and test_typing. A file is uploaded before its tests, which install packages from PyPI
-# that nothing pins, so none of those can change it; `collect` needs every job, so a failed test still stops the
-# release. No caches anywhere: a release build starts clean.
+# Every wheel is tested by scripts/check_wheel.py on the machine that built it. A file is uploaded before its tests,
+# which install packages from PyPI that nothing pins, so none of those can change it; `collect` needs every job, so a
+# failed test still stops the release. No caches anywhere: a release build starts clean.
 name: release-build
 
 on:

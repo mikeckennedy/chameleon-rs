@@ -172,8 +172,7 @@ def test_stub_signatures_match_the_extension() -> None:
 # --- The public API -----------------------------------------------------------------------
 
 
-# Public modules whose framework is not installable on every Python we test: Robyn ships wheels
-# for CPython 3.10-3.14 only.
+# Public modules whose framework is not installable on every Python we test.
 NEEDS = {'chameleon_rs.robyn': 'robyn'}
 
 
@@ -239,10 +238,9 @@ def test_public_api_is_annotated(module_name: str) -> None:
 
 @pytest.mark.parametrize('module_name', sorted(PUBLIC))
 def test_public_class_annotations_resolve(module_name: str) -> None:
-    # `typing.get_type_hints` evaluates the class-level annotations (and its bases'): each must
-    # be valid at runtime on every supported Python (`staticmethod[...]` is not before 3.14).
-    # A class deriving from a framework's (`chameleon_rs.litestar.Template`) has its own
-    # annotations and its chameleon-rs bases' evaluated: Litestar's classes annotate with names
+    # Each annotation must be valid at runtime on every supported Python (`staticmethod[...]` is not
+    # before 3.14). Of a class deriving from a framework's (`chameleon_rs.litestar.Template`), only
+    # its own and its chameleon-rs bases' are evaluated: Litestar's classes annotate with names
     # imported only for type checkers.
     for _name, obj in _exports(module_name):
         if isinstance(obj, type) and obj.__module__ != 'chameleon_rs._native':

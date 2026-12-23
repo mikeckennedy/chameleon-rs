@@ -5,9 +5,8 @@
 // non-strict deferral), modified: rewritten in Rust, producing the native expression tree
 // instead of generating Python code.
 
-//! The real [`ExprCompiler`] (D1, D4): TALES prefixes and pipes, the expression types, and
-//! CPython's own parser for `python:` with a native fast path (`lower.rs`) and an exact
-//! fallback.
+//! The Python [`ExprCompiler`]: TALES prefixes and pipes, the expression types, and CPython's
+//! own parser for `python:` with a native fast path (`lower.rs`) and an exact fallback.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -76,7 +75,7 @@ pub(crate) enum TypeSpec<'py> {
     Exists,
     Import,
     Structure,
-    /// A configured Markdown prefix (`configure(markdown=...)`, Phase 11b).
+    /// A configured Markdown prefix (`configure(markdown=...)`).
     Markdown(Py<MarkdownProfile>),
     /// `ProxyExpr(name, expression, ignore_prefix)` (`load:` is `ProxyExpr('__loader',
     /// ignore_prefix=False)`): each alternative is an interpolated string passed to `name`.
@@ -93,7 +92,7 @@ pub(crate) struct Config<'py> {
     pub(crate) default_type: String,
     /// The template builtins' names (`template`, `macros`, `nothing`, `__loader`, ...).
     pub(crate) template_builtins: Vec<String>,
-    /// `false` compiles every Python expression to the fallback (benchmarks, D4 revisit).
+    /// `false` compiles every Python expression to the fallback (for benchmarks).
     pub(crate) fast_path: bool,
 }
 
@@ -171,7 +170,7 @@ pub(crate) struct PyExprCompiler<'a, 'py> {
     generator: bool,
     pub(crate) free: Vec<FreeVars>,
     /// Names `<?python ?>` blocks defined so far (a `def`'s, a `class`'s, an import's): plain
-    /// names in every later expression, which then runs in the render's namespace.
+    /// names in every later expression, which then runs in its frame's namespace.
     pub(crate) local_names: Option<Bound<'py, PySet>>,
     /// The ones the render function itself binds.
     bound_names: Option<Bound<'py, PySet>>,
@@ -254,8 +253,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             fold: rewrite.getattr(intern!(py, "fold"))?,
             constants: {
                 let constants = PyDict::new(py);
-                // `str` constants of a template read from a file are interned on free-threaded
-                // builds (`_rewrite.constant`): never those of a string, which may be one per
+                // Has `_rewrite.constant` intern the template's `str` constants, on
+                // free-threaded builds. Only for a template read from a file: an interned string
+                // is never freed there, and a template made from a string may be generated per
                 // request.
                 if filename != "<string>" && rewrite.getattr(intern!(py, "INTERN_STR"))?.is_truthy()? {
                     constants.set_item(rewrite.getattr(intern!(py, "INTERN"))?, true)?;
@@ -294,9 +294,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             Some(TypeSpec::Markdown(profile)) => Spec::Markdown(profile.clone_ref(self.py)),
             Some(TypeSpec::Proxy { name, ignore_prefix }) => Spec::Proxy(name.clone(), *ignore_prefix),
             Some(TypeSpec::Custom(factory)) => Spec::Custom(factory.clone()),
-            // `ExpressionError("Unknown expression type: %s." % str(KeyError(prefix)), source)`
-            // (a `LookupError` before Chameleon's #460): an error of the expression, with
-            // its position, deferred to render time unless the template is strict.
+            // `ExpressionError("Unknown expression type: %s." % str(KeyError(prefix)), source)`:
+            // an error of the expression, with its position, deferred to render time unless
+            // the template is strict.
             None => {
                 let message = format!("Unknown expression type: '{prefix}'.");
                 return Err(ExprCompileError::Invalid { message, token: Some(source.clone()) });
@@ -307,9 +307,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             Spec::Python => self.tales(&expression, cx, top, true, Alt::Python)?,
             Spec::Proxy(name, ignore_prefix) => self.tales(&expression, cx, false, ignore_prefix, Alt::Proxy(&name))?,
             Spec::String(braces_required) => Expr::Interp(Box::new(self.string(&expression, braces_required, cx)?)),
-            // `engine.parse(self.expression)`: the rest may have a prefix of its own.
-            // `engine.parse(self.expression)` (a `TokenRef` to the stripped rest); `exists:`
-            // parses with `handle_errors=False`, so its token stays the outer one.
+            // `engine.parse(self.expression)`: the rest may have a prefix of its own, and is the
+            // error token while it evaluates. `exists:` parses with `handle_errors=False`, so
+            // its token stays the outer one.
             Spec::Not => Expr::Not(Box::new(self.typed_ref(&expression, inner)?)),
             Spec::Exists => Expr::Exists(Box::new(self.typed(&expression, inner, false)?)),
             Spec::Structure => Expr::Structure(Box::new(self.typed_ref(&expression, inner)?)),
@@ -487,11 +487,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
         if string.contains("repeat") {
             self.mentions.repeat = true;
         }
-        // A bare name or a dotted path (most `${title}`, `${user.name}`): `ast.parse` gives
-        // `Name(id, Load)` under `Attribute(..., attr, Load)`s, lowered here without it.
-        // CPython's parser makes every identifier it reads immortal, so each name of a
-        // template generated per request stayed for the life of the process; skipping it is
-        // also faster.
+        // A bare name or a dotted path (`${title}`, `${user.name}`) skips `ast.parse`: faster,
+        // and CPython's parser makes every identifier it reads immortal, so the names of
+        // templates generated per request would pile up for the life of the process.
         if self.config.fast_path
             && self.local_names.as_ref().is_none_or(PySetMethods::is_empty)
             && let Some((first, attrs)) = plain_path(&string)
@@ -771,8 +769,8 @@ fn expression_error(py: Python<'_>, e: PyErr, expression: &Tok) -> ExprCompileEr
     ExprCompileError::Invalid { message, token: Some(token) }
 }
 
-/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote. An empty one is
-/// what Chameleon passes for an unquoted attribute, which is written in double quotes here.
+/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote. An empty quote
+/// is what Chameleon passes for an unquoted attribute, which is written in double quotes here.
 fn char_escape_of(chars: &Bound<'_, PyAny>) -> PyResult<Option<Escape>> {
     let chars: Vec<String> = chars.try_iter()?.map(|c| c?.extract()).collect::<PyResult<_>>()?;
     if chars.is_empty() {
@@ -811,7 +809,7 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
 
     /// The expression's error token is its stripped source (`TokenRef(string.strip())`).
     fn compile(&mut self, source: &Tok, cx: ExprContext<'_>) -> Result<ExprId, ExprCompileError<PyErr>> {
-        // (A rejected Interpolator candidate may have set it.)
+        // A rejected Interpolator candidate may have set it.
         self.generator = false;
         let expr = self.typed(source, cx, true)?;
         let token = self.token_id(&strip_tok(source));
@@ -861,7 +859,6 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     /// offset and location computed now.
     fn deferred(&mut self, message: &str, token: &Tok) -> Result<ExprId, ExprCompileError<PyErr>> {
         let py = self.py;
-        // Chameleon's `ExpressionError(msg, token)`, with the token's source position.
         let token_obj = match token.pos {
             Some(p) => {
                 let offset = p.offset(&Source::new(self.source));
@@ -943,8 +940,8 @@ fn continuation_to_spaces(s: &str) -> String {
 /// bound the candidates of: with no lone surrogate (mapped to the private-use block, given
 /// `surrogate_base`), no backslash or `#` (which [`obviously_invalid`] leaves to the parser)
 /// and no `&` (a character reference: a candidate is decoded before it is compiled). Other
-/// non-ASCII text is fine (the scan is of ASCII bytes, which UTF-8 never has inside a
-/// character): one `·` between 800 `${x}` took the bound away, and compiling them 0.8 s.
+/// non-ASCII text is fine: the scan is of ASCII bytes, which UTF-8 never has inside a
+/// character.
 pub(crate) fn plain_text(text: &str, surrogate_base: Option<u32>) -> bool {
     !text.bytes().any(|b| matches!(b, b'\\' | b'#' | b'&'))
         && (text.is_ascii()
@@ -1027,9 +1024,9 @@ fn is_plain_name(name: &str) -> bool {
         && !KEYWORDS.contains(&name)
 }
 
-/// The most attributes [`plain_path`] takes: a longer path goes through the parser and the
-/// lowering, whose recursion is guarded (`chameleon_core::stack`); the nested `Expr::Attr`s of
-/// a path thousands of attributes long would overflow the stack when evaluated or dropped.
+/// The most attributes [`plain_path`] takes. A longer path goes through the parser and the
+/// lowering, whose recursion is guarded (`chameleon_core::stack`): unguarded, a path thousands
+/// of attributes long would make a tree of `Expr::Attr`s deep enough to overflow the stack.
 const PLAIN_PATH_MAX: usize = 16;
 
 /// `text` as a name and the attributes read from it (`a.b.c`), if that is all it is: what

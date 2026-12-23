@@ -1,6 +1,6 @@
-"""Chameleon's expression type classes subclassed the way z3c.pt (Zope, Plone) does it (#9):
-the classes compile natively when a template names them, and a subclass compiles as
-Chameleon's would, through the AST bridge. Each case renders on both engines."""
+"""Chameleon's expression type classes subclassed the way z3c.pt (Zope, Plone) does it: the classes
+compile natively when a template names them, and a subclass compiles as Chameleon's would, through
+the AST bridge."""
 
 from __future__ import annotations
 
@@ -119,7 +119,6 @@ def test_subclassed_types_compile_as_chameleons(source: str, scope: dict[str, An
 
 
 def test_named_types_still_compile_natively() -> None:
-    """Only a subclass goes through the bridge: the classes themselves stay native."""
     for cls in (
         chameleon_rs.tales.PythonExpr,
         chameleon_rs.tales.ExistsExpr,

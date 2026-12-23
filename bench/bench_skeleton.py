@@ -1,13 +1,11 @@
 """
-Phase 2 walking-skeleton benchmark (docs/plan.md): the cut-down listing rendered by Chameleon
-and by chameleon_rs, inline and through partials, per item.
+The listing page without its layout, rendered by Chameleon and by chameleon_rs, inline and through
+partials, per item.
 
 Build first:  make build-release
 Run:          venv/bin/python bench/bench_skeleton.py [--runs 3]
 
-The partial figure is the built-in `render_partial` (Phase 9: path resolution from the
-configured folder, native frames); the gate is 10x Chameleon + chameleon_partials, timed in
-the same run.
+The target for the partial listing is 10x Chameleon + chameleon_partials, timed in the same run.
 
 Each figure is the per-item time of one full render of N videos; a run reports the min and
 median of seven timeit repeats, and the script does `--runs` runs. Outputs are asserted
@@ -30,7 +28,7 @@ from bench_render import make_videos
 TEMPLATES = Path(__file__).parent / 'templates'
 N = 500
 
-# bench/templates/home/listing_inline.pt without the layout macro (spike 1's listing loop).
+# bench/templates/home/listing_inline.pt without the layout macro.
 LISTING = (TEMPLATES / 'home' / 'listing_loop.pt').read_text()
 
 # bench/templates/home/listing.pt without the layout macro: two partials per video.

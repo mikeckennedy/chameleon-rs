@@ -2,10 +2,9 @@
 compat alias (`import chameleon` gives chameleon_rs) before the project's tests import
 anything. Used by `make test-integration` with `-p chameleon_compat_plugin`.
 
-`INTEGRATION_MODE=builtin` also maps `chameleon_partials`, `chameleon_flask`,
-`fastapi_chameleon` and `chameleon_robyn` to chameleon-rs's built-ins (`compat.install()`'s default), so those projects' own suites test
-the built-ins; otherwise (`original`) only `chameleon` is aliased and the original packages
-run on it."""
+With `INTEGRATION_MODE=original` only `chameleon` is aliased and the original packages run on it.
+`builtin` also maps `chameleon_partials`, `chameleon_flask`, `fastapi_chameleon` and
+`chameleon_robyn` to chameleon-rs's built-ins, so those projects' own suites test the built-ins."""
 
 import importlib.util
 import os
@@ -23,7 +22,7 @@ if MODE not in ('original', 'builtin'):
 chameleon_rs.compat.install(integrations=MODE == 'builtin')
 
 try:
-    # A name for Activity Monitor and `ps` (see bench/procname.py); `setproctitle` is a dev tool.
+    # A name for Activity Monitor and `ps`.
     import setproctitle
 
     setproctitle.setproctitle('chameleon-rs-integration')

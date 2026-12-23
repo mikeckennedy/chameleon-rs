@@ -3,8 +3,8 @@
 # (`PageTemplate`, `PageTemplateFile`, `PageTextTemplate`, `PageTextTemplateFile`, `Macros`,
 # `BOOLEAN_HTML_ATTRIBUTES`), modified: a template compiles to a native program instead of a
 # Python module (`cook`), `render` calls it directly unless a `_render` function was set on
-# the instance, `cook_check` is thread-safe, and `source` is a dump of the program (D11).
-"""The template classes (D7): ``PageTemplate(body)``, ``PageTextTemplate(body)``, the
+# the instance, `cook_check` is thread-safe, and `source` is a dump of the program.
+"""The template classes: ``PageTemplate(body)``, ``PageTextTemplate(body)``, the
 file-based ``PageTemplateFile(filename)`` / ``PageTextTemplateFile(filename)``, and their
 bases ``BaseTemplate`` and ``BaseTemplateFile``, with Chameleon's configuration surface.
 
@@ -296,7 +296,7 @@ class BaseTemplate:
         if self.keep_body:
             self.body = body
         if self.keep_source:
-            # D11: a readable dump of the compiled program, not generated Python code.
+            # A readable dump of the compiled program, not generated Python code.
             self.source = program.dump()
 
     def _keep_removed_macros(self, previous: tuple[Program, dict[str, Any]], program: Program) -> None:
@@ -672,7 +672,7 @@ class PageTemplate(BaseTemplate):
 
     default_marker: Any = Symbol(DEFAULT_MARKER)
 
-    # chameleon-rs (opt-in, D9): in ``render_async``, native partials called with an awaitable
+    # chameleon-rs (opt-in): in ``render_async``, native partials called with an awaitable
     # argument render concurrently, each in a task of its own.
     concurrent = False
 
@@ -834,12 +834,10 @@ class PageTemplate(BaseTemplate):
         overrides the template's translation function and ``target_language`` is the
         language passed to it when no ``i18n:target`` applies.
         """
-        # Natively (`chameleon_rs._native.render_page`, Phase 10), in this order: the defaults
-        # (`_defaults` while `translate`, `encoding` and `on_error_handler` are unchanged and
-        # neither argument is given, else `_encoded_defaults`), `cook_check()` (compiling may
-        # set a render function: pyramid_chameleon's `macro=` does, in `cook`), then
-        # `_render_protocol` if the instance has a `_render`, else the program renders with
-        # the keywords, the defaults they lack and a fresh `repeat`.
+        # `render_page` is native. It calls back `_render_defaults` (unless cached) or
+        # `_encoded_defaults`, then `cook_check`, then `_render_protocol` if the instance has a
+        # `_render`. The order matters: compiling may set one (pyramid_chameleon's `macro=` does,
+        # in `cook`).
         return render_page(self, encoding, kw)  # type: ignore[no-any-return]
 
     async def render_async(self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any) -> str:
@@ -861,8 +859,7 @@ class PageTemplate(BaseTemplate):
         are not awaited) in the event loop's default executor, a worker thread, and awaits it.
         On a free-threaded build renders then run in parallel with the event loop and each
         other; on a GIL build it helps only renders dominated by long text, whose escaping
-        releases the GIL. ``offload`` is therefore not a
-        template variable here.
+        releases the GIL. ``offload`` is an argument here, so it can't be a template variable.
         """
         return await _render_async(self, encoding, kw, self.concurrent, offload)
 
@@ -953,9 +950,9 @@ def _map_surrogates(body: str) -> tuple[str, Optional[int]]:
     to one onto 2,048 code points of the Private Use Area (U+E000-U+F8FF) that the source
     (its characters and its numeric character references) does not use; the native program
     maps them back wherever source text leaves it, and decodes character references to lone
-    surrogates into the same block (architecture.md, Phase 8 amendments). Returns the body and
-    the block's first code point, or the body unchanged and ``None`` when there is nothing to
-    map (or no free block: compiling then refuses it)."""
+    surrogates into the same block. Returns the body and the block's first code point, or the
+    body unchanged and ``None`` when there is nothing to map (or no free block: compiling then
+    refuses it)."""
     codes = _reference_codes(body)
     if _LONE_SURROGATE.search(body) is None and not any(0xD800 <= c < 0xE000 for c in codes):
         return body, None
@@ -979,9 +976,8 @@ def _map_surrogates(body: str) -> tuple[str, Optional[int]]:
 
 
 def _surrogate_error(body: str, at: int) -> UnsupportedError:
-    """A template source with lone surrogates and characters in every private-use block
-    they could be mapped to (architecture.md, Phase 8 amendments) is refused at compile
-    time."""
+    """The refusal of a template source with lone surrogates and characters in every
+    private-use block they could be mapped to."""
     code = ord(body[at])
     return UnsupportedError(
         f'A lone surrogate (U+{code:04X}) in a template source whose private-use characters leave no 2,048 '
@@ -1069,9 +1065,9 @@ class PageTextTemplate(PageTemplate):
 
 
 class PageTextTemplateFile(PageTemplateFile):
-    """File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default).
+    """File-based text template whose ``render()`` returns ``bytes``, as Chameleon's does.
 
-    Encoded with the template's ``encoding`` (UTF-8 by default), as Chameleon's does.
+    They are encoded with the template's ``encoding``, UTF-8 by default.
     """
 
     mode = 'text'

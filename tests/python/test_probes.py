@@ -1,8 +1,5 @@
-"""Probe cases from the Rust Architect's Phase 2 review, kept as differential tests.
-
-Each case renders through both engines and must give the same output, or the same exception
-type. Known, deliberate gaps are listed in DEFERRED with the phase that closes them.
-"""
+"""Small templates through both engines: the same output, or the same exception type. `DEFERRED`
+lists the cases that differ on purpose."""
 
 from __future__ import annotations
 

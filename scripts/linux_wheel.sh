@@ -1,8 +1,7 @@
 #!/bin/bash
 # Builds one Linux wheel inside a PyPA manylinux image, from the repository root (`docker run`,
-# by scripts/local_release.sh and .github/workflows/release-build.yml):
-# rustup with the toolchain pinned in rust-toolchain.toml, maturin from the hash-pinned
-# scripts/release-requirements.txt, then scripts/pgo_wheel.py for the image's interpreter.
+# by scripts/local_release.sh and .github/workflows/release-build.yml), with the pinned Rust
+# toolchain and the hash-pinned maturin.
 #
 #   scripts/linux_wheel.sh <python: 3.14t> <rust target> <compatibility: manylinux_2_28>
 set -euo pipefail

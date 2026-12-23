@@ -14,7 +14,7 @@ before anything imports ``chameleon``::
 Stock Chameleon does not need to be installed (and is never imported). Each module of
 Chameleon maps to the chameleon-rs module of the same name, the same object (``chameleon.X``
 is ``chameleon_rs.X``; ``chameleon`` is ``chameleon_rs``), which implements it natively or
-vendors Chameleon's pure-Python code; see ``MODULES`` and docs/architecture.md (D7).
+vendors Chameleon's pure-Python code; see ``MODULES``.
 Anything else under ``chameleon.`` raises ``ModuleNotFoundError``: Chameleon's
 code-generation internals with no counterpart here (``NOT_PROVIDED``), and chameleon-rs's
 private modules (``chameleon._native`` would load the extension a second time).
@@ -129,9 +129,10 @@ def _is_old(name: str, prefixes: tuple[str, ...]) -> bool:
 def install(*, integrations: bool = True) -> ModuleType:
     """Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with
     ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` /
-    ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already
-    imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that
-    imported them keeps its references). Idempotent; returns the module now known as ``chameleon``."""
+    ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module
+    docs). Modules already imported under these names are replaced, with a ``RuntimeWarning``
+    naming them (code that imported them keeps its references). Idempotent; returns the module
+    now known as ``chameleon``."""
     top = importlib.import_module('chameleon_rs')
     old = ('chameleon', *INTEGRATIONS) if integrations else ('chameleon',)
     evicted = []
@@ -142,7 +143,7 @@ def install(*, integrations: bool = True) -> ModuleType:
         if name.split('.')[0] in INTEGRATIONS and not integrations:
             continue
         if name == 'chameleon.tests' or name.startswith('chameleon.tests.'):
-            # (A test harness's own module, as the upstream suite's conftest registers.)
+            # A test harness's own module, as the upstream suite's conftest registers.
             continue
         evicted.append(name)
         del sys.modules[name]

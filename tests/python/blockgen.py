@@ -119,8 +119,8 @@ def outcome(engine: Any, source: str) -> str:
     if out.startswith('SyntaxError'):
         # Each engine's compiler finds its first error in its own order.
         return 'SyntaxError'
-    # Addresses, where a function defined in a block or an expression lives in Chameleon's
-    # generated module, and Python's spelling suggestions (the template classes' attributes differ).
+    # What differs in a value or message: addresses, the package's name, where Chameleon's generated
+    # module puts a function defined in a block, and Python's spelling suggestions.
     out = re.sub(r'0x[0-9a-f]+', '', out).replace('chameleon_rs.', 'chameleon.')
     for prefix in ('initialize.<locals>.render.<locals>.', 'initialize.&lt;locals&gt;.render.&lt;locals&gt;.'):
         out = out.replace(prefix, '')

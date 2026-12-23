@@ -1,5 +1,4 @@
-"""Every real template builds the same program tree as Chameleon's, and compiles or stops with
-UnsupportedError: never a panic, a crash or a wrong tree.
+"""Real templates through both engines: the same program tree, and the same renders.
 
 The templates are private and read in place (never copied here); failures report path hashes,
 never names or content. Directories come from CHAMELEON_RS_CORPUS (separated by ':'), which
@@ -46,8 +45,7 @@ def chameleon_accepts(path: Path) -> bool:
 
 @needs_corpus
 def test_corpus_trees_match_chameleon() -> None:
-    """Every template Chameleon compiles builds a tree with the same expressions and names,
-    at the same positions."""
+    """The trees have the same expressions and names, at the same positions."""
     differences = []
     built = 0
     for path in FILES:
@@ -70,7 +68,7 @@ def test_corpus_compiles_or_is_unsupported(capsys: pytest.CaptureFixture[str]) -
             # A file template, as the sites use them (it has the `load:` expression type).
             chameleon_rs.PageTemplateFile(path).cook_check()
         except exc.UnsupportedError as e:
-            # The feature named in the message, never template content.
+            # Only the feature the message names, never template content.
             reasons[re.sub(r' is not supported yet.*', '', e.args[0], flags=re.DOTALL)] += 1
             continue
         compiled += 1
@@ -83,8 +81,8 @@ def test_corpus_compiles_or_is_unsupported(capsys: pytest.CaptureFixture[str]) -
 
 @needs_corpus
 def test_corpus_expressions_compile_and_fast_path_coverage(capsys: pytest.CaptureFixture[str]) -> None:
-    """Every expression of every template compiles (the expression types the sites use are
-    all supported), and most run entirely on the native fast path (D4)."""
+    """Every expression of every template compiles. How many run entirely on the native fast path is
+    printed, not checked."""
     from chameleon_rs._native import _testing
 
     fast = fallback = 0
@@ -101,7 +99,7 @@ def test_corpus_expressions_compile_and_fast_path_coverage(capsys: pytest.Captur
 class Anything(str):
     """A stand-in for any application value: a string that has every attribute, can be
     called, indexed and iterated (two items, a few levels deep), compares equal to its kind
-    and formats as anything. The same object goes to both engines."""
+    and formats as anything."""
 
     depth: int
 
@@ -160,8 +158,8 @@ class Anything(str):
 
 
 class Nothing(Anything):
-    """The stand-in's empty twin: false, empty when iterated, of length 0 (the `else`
-    branches and empty loops the always-true stand-in never reaches)."""
+    """The stand-in's empty twin: false, empty when iterated, of length 0. It reaches the `else`
+    branches and empty loops that the always-true one doesn't."""
 
     def __new__(cls, depth: int = 0) -> Self:
         value = str.__new__(cls, '')
@@ -191,24 +189,22 @@ class Nothing(Anything):
 
 # A stand-in in a render error's argument listing. Chameleon shows what the value's own
 # `replace` and `__format__` make of it ("formatted"), chameleon-rs its characters ("any0",
-# or nothing for the empty twin): a string subclass can't change what is shown of it here
-# (tests/python/test_hardening.py). Only these stand-ins tell the two apart.
+# or nothing for the empty twin): it doesn't let a string subclass change what is shown.
 STAND_IN_ARGUMENT = re.compile(r'^((?: - Arguments: {2}| {15})\w+: )(?:formatted|any\d*|)$', re.MULTILINE)
 
 
 def render_corpus(stand_in: Any) -> tuple[int, int, list[str]]:
-    """Each template rendered by both engines with every name it needs bound to `stand_in`
-    (found by rendering until no `NameError` is left): (identical renders, same errors,
-    hashes of templates that differ)."""
+    """Renders each template with both engines, every name it needs bound to `stand_in` (found by
+    rendering until no `NameError` is left). Returns the number of identical renders, the number of
+    same errors, and the hashes of the templates that differ."""
     from test_errors import canon
 
     rendered = failed = 0
     differences = []
     for path in FILES:
         templates = [chameleon.PageTemplateFile(str(path)), chameleon_rs.PageTemplateFile(str(path))]
-        # render_partial is a chameleon-rs builtin but a missing name on stock Chameleon (the apps pass
-        # chameleon_partials' function in the model). Bind it for both, as the apps do: keyword arguments
-        # override builtins, so both engines then take the same path.
+        # render_partial is a builtin in chameleon-rs but a missing name in stock Chameleon. Bound in
+        # the model, as the apps do, it overrides the builtin, so both engines take the same path.
         variables: dict[str, Any] = {'render_partial': stand_in}
         while True:
             outcomes: list[tuple[Any, ...]] = []
@@ -236,10 +232,8 @@ def render_corpus(stand_in: Any) -> tuple[int, int, list[str]]:
 
 @needs_corpus
 def test_corpus_renders_like_chameleon(capsys: pytest.CaptureFixture[str]) -> None:
-    """Every template rendered by both engines, as a file template (layouts through `load:`
-    macros), twice: names bound to a stand-in that is true and iterates two items, then to
-    one that is false and empty. The same output, or the same error and message. A plumbing
-    smoke test of macros, slots and everything else on real templates, not the sites' data."""
+    """The same output, or the same error and message: a smoke test of macros, slots and everything
+    else on real templates, not on the sites' data."""
     for label, stand_in in (('true', Anything()), ('false', Nothing())):
         rendered, failed, differences = render_corpus(stand_in)
         assert not differences, f'{label} stand-in: {len(differences)} templates differ: {differences}'

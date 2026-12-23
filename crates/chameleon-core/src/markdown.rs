@@ -1,4 +1,4 @@
-//! Markdown to HTML for the `markdown:` expression type (Phase 11b): `CommonMark` plus the GitHub
+//! Markdown to HTML for the `markdown:` expression type: `CommonMark` plus the GitHub
 //! extensions, through comrak. A [`Profile`] is built once, when the application configures
 //! it; [`Profile::to_html`] converts one value at render time and reads nothing else.
 
@@ -20,7 +20,7 @@ pub enum RawHtml {
     Allow,
 }
 
-/// An element `classes` can name, and the Markdown nodes that render it.
+/// An HTML element `classes` can name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Element {
     P,
@@ -37,8 +37,7 @@ pub enum Element {
     Hr,
 }
 
-/// The elements `classes` can name, by tag name: the one list `from_tag`, `tag` and the
-/// error message read.
+/// The elements `classes` can name, by tag name.
 const ELEMENTS: [(&str, Element); 17] = [
     ("p", Element::P),
     ("h1", Element::H(1)),
@@ -177,9 +176,9 @@ pub struct Profile {
 /// The table cells one conversion may create: 20 per character of text, from 5,000 up to
 /// 100,000, or one per character if that is more (a table with all its cells written has at most
 /// that many). comrak gives every row of a table as many cells as its header, so a short text can
-/// ask for many: four sparse 700-column tables in 22 KB stop only at its own limit of 500,000,
-/// over 100 MB, and 2,500 characters could ask for 100,000. Characters, not bytes: `max_length`
-/// counts them, and padding with emoji would raise a limit in bytes fourfold.
+/// ask for many: 22 KB of sparse 700-column tables stops only at its own limit of 500,000, over
+/// 100 MB, and 2,500 characters can ask for 100,000. Characters, not bytes: `max_length` counts
+/// them, and padding with emoji would raise a limit in bytes fourfold.
 fn cell_budget(text: &str) -> usize {
     let length = text.chars().count();
     (20 * length).clamp(5_000, 100_000).max(length)
@@ -187,10 +186,9 @@ fn cell_budget(text: &str) -> usize {
 
 /// At least the number of table cells comrak would create for `text`: per run of lines between
 /// blank ones (a table ends at a blank line), the widest delimiter row there times the run's
-/// lines. A delimiter row (`|:--|--:|`) has one run of `-` per cell; the `-` runs at the end
-/// of any line, among only `|`, `-`, `:` and spaces, count as one, wherever it is (in a quote,
-/// a list, a code block, after text).
-/// Lines end at `\n`, `\r\n` or `\r`, as comrak's do.
+/// lines. A delimiter row (`|:--|--:|`) has one run of `-` per cell. Whatever `|`, `-`, `:` and
+/// spaces end a line are counted as a delimiter row, wherever the line is (in a quote, a list, a
+/// code block, after text). Lines end at `\n`, `\r\n` or `\r`, as comrak's do.
 fn table_cells(text: &str) -> usize {
     let (mut total, mut columns, mut lines) = (0usize, 0usize, 0usize);
     let mut rest = text;
@@ -304,8 +302,7 @@ struct Pending<'p> {
 /// A class is armed when its node starts and only ever lands in that node's own opening tag:
 /// the writer checks the tag ([`ClassWriter`]), and whatever is left unused is dropped when
 /// the node's call returns (a paragraph in a tight list writes no tag). An image's tag ends
-/// on its exit (` />` after the alt text), so its class lasts until then. Raw HTML and the
-/// tags of other nodes never get one.
+/// on its exit (` />` after the alt text), so its class lasts until then.
 fn formatter<'a>(
     context: &mut Context<'_, '_, State<'_>>,
     node: &'a AstNode<'a>,
@@ -469,7 +466,7 @@ mod tests {
 
     #[test]
     fn wide_tables_render_in_linear_time() {
-        // A security review's DoS: 16,000 columns took 10 s in comrak 0.57's cell rendering.
+        // Guards against slow cell rendering in comrak: 0.57 took 10 s for 16,000 columns.
         let columns = 40_000;
         // Full rows: one-cell rows would make comrak fill in 320,000 cells, which `table_cells`
         // refuses for this length of text.
@@ -488,7 +485,7 @@ mod tests {
     #[test]
     fn slow_input_converts_in_linear_time() {
         // Shapes that were quadratic in some comrak release, for the extensions we turn on, and two
-        // like them. 260,000 characters of the second took 0.8 s in comrak 0.57 (optimized).
+        // like them.
         let n = 260_000;
         let nested_lists: Vec<_> = (0..20).map(|i| format!("{}{}a\n", " ".repeat(200 * i), "- ".repeat(100))).collect();
         let shapes = [
@@ -520,9 +517,8 @@ mod tests {
 
     #[test]
     fn sparse_tables_past_the_budget_convert_without_tables() {
-        // A security review's memory DoS: four sparse tables of 700 columns and 700 one-cell rows,
-        // 22 KB of text, made comrak 0.57 create two million cells (about 500 MB). comrak's limit is
-        // for the whole text since 1.2, but still five times ours.
+        // Four sparse tables of 700 columns and 700 one-cell rows, in 22 KB of text. comrak's own
+        // limit on cells is for the whole text since 1.2, but still five times ours.
         let one = format!("|{}\n|{}\n{}", "a|".repeat(700), "-|".repeat(700), "|x|\n".repeat(700));
         let text = [one.as_str(); 4].join("\n\n");
         let profile = Profile::new(Settings::default());
@@ -530,8 +526,8 @@ mod tests {
         assert!(table_cells(&text) > cell_budget(&text));
         let out = profile.to_html(&text);
         assert!(!out.contains("<table") && out.len() < 4 * text.len(), "{}", out.len());
-        // A short text gets fewer cells (this one made 2.5 million characters of HTML), and emoji
-        // count as one character each.
+        // A short text gets fewer cells (this one would make 2.5 million characters of HTML), and
+        // emoji count as one character each.
         let short = format!("{}a\n{}:-:\n{}", "a|".repeat(315), ":-:|".repeat(315), "x\n".repeat(314));
         let emoji =
             format!("{}\n\n{}a\n{}-\n{}", "😀".repeat(95_000), "a|".repeat(619), "-|".repeat(619), "x\n".repeat(612));

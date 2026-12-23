@@ -21,9 +21,8 @@ makes ``import chameleon_flask`` give this module)::
   the process-wide configuration (the same as ``chameleon_rs.configure``, so it also tells
   ``render_partial`` where templates live), or with ``app=`` one for that Flask app, kept in
   ``app.extensions['chameleon_rs']`` and used while it handles a request. ``global_init``
-  is chameleon-flask's call: it configures the views only, as it always did (partials keep
-  the folder ``register_extensions`` gave them), and its ``cache_init=True`` ignores a second
-  call.
+  is chameleon-flask's call: it configures the views only (partials keep the folder
+  ``register_extensions`` gave them), and its ``cache_init=True`` ignores a second call.
 - ``@template``, ``@template()``, ``@template('home/index.pt', content_type=...,
   status_code=...)`` (``mimetype=`` is accepted too): renders what the view returns (a
   ``dict``, any ``Mapping``, a dataclass or a Pydantic-like model) and builds a
@@ -78,8 +77,8 @@ __all__ = [
 
 EXTENSION = 'chameleon_rs'
 
-# chameleon-flask's module state: the configured folder (or 'templates', which a bare
-# `@template` falls back to when nothing was configured before the view was decorated).
+# chameleon-flask's module state, the folder a bare `@template` looks in: the configured one, or
+# 'templates' when a view was decorated before anything was configured.
 template_path: Optional[str] = None
 
 # Fallback name matching for Response implementations that predate the shared werkzeug base class.
@@ -157,9 +156,9 @@ class _Flask(_views.Integration):
             raise TypeError(msg)
 
     def watch(self, app: Any, check: Callable[[], None]) -> None:
-        # Quart: when the app starts serving (`before_serving`), and before its first request
-        # (the test client does not serve). Flask has no start event: before its first request,
-        # through a one-shot `wsgi_app` wrapper that puts the original back once the check passed.
+        # Quart: when the app starts serving, and before its first request because the test
+        # client does not serve. Flask has no start event, so only before its first request. The
+        # wrappers put the original app back once the check passed.
         if hasattr(app, 'before_serving') and hasattr(app, 'asgi_app'):
 
             async def serving() -> None:
@@ -210,9 +209,9 @@ def configure(
     With ``app``, the app also checks its views (Flask has no startup hook: before its first
     request; Quart: when it starts serving, and before its first request): a view registered by
     its route before ``@template`` wrapped it (``@template`` written above ``@app.route``) raises
-    ``chameleon_rs.web.DecoratorOrderError``. ``check_order=False`` turns that off, for an app
-    whose routes call a function raw that is also used through a ``@template`` wrapper not
-    routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
+    ``chameleon_rs.web.DecoratorOrderError``. ``check_order=False`` turns the check off, for an
+    app that routes an undecorated function on purpose while its ``@template`` wrapper is used
+    elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
     Raises ``TypeError`` if ``app`` is not a Flask or Quart application.
 
     ``builtins``: names every template can use without the view passing them (pages and
@@ -290,13 +289,13 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
 
 
 def _sync() -> None:
-    # Called by `_settings.install`: chameleon-flask's `template_path` module state.
+    # `_settings.install` calls this after every change.
     global template_path
     template_path = _flask.template_path()
 
 
 _settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the legacy global already says so
+_sync()  # for a configuration made before this module was imported
 
 
 def _current_settings() -> Optional[_settings.Settings]:
@@ -329,7 +328,7 @@ def response(
     **template_data: Any,
 ) -> flask.Response:
     """Renders a template to a ``flask.Response``. (Unlike ``@template``, ``mimetype`` is not a
-    keyword here: as in chameleon-flask, every other keyword is the model.)"""
+    keyword here: as in chameleon-flask, every other keyword goes to the model.)"""
     html = render(template_file, **template_data)
     return _response(html, content_type, status_code)
 
@@ -346,9 +345,8 @@ async def response_async(
 
 
 def _response(html: str, content_type: str, status_code: int) -> flask.Response:
-    # Flask encodes the `str` as UTF-8: a text type says so, as Flask's own `render_template`
-    # responses do (`text/html; charset=utf-8`), so browsers never have to guess the encoding.
-    # chameleon-flask sent `text/html` alone. A type that names a charset is kept as given.
+    # Flask encodes the `str` as UTF-8, and a text type says so, as Flask's own `render_template`
+    # responses do. chameleon-flask sends `text/html` alone, which leaves browsers to guess.
     if content_type.startswith('text/') and 'charset' not in content_type.lower():
         content_type = f'{content_type}; charset=utf-8'
     return flask.Response(response=html, content_type=content_type, status=status_code)
@@ -451,8 +449,7 @@ def generic_error(template_file: str, status_code: int, template_data: Optional[
     raise FlaskChameleonGenericException(template_file, status_code, msg, template_data)
 
 
-# chameleon-flask's submodules (`chameleon_flask.engine`, `chameleon_flask.exceptions`) are
-# this module (`chameleon_rs.compat.install()` maps their names here).
+# `chameleon_flask.engine` and `chameleon_flask.exceptions` are this module (`compat.INTEGRATIONS`).
 engine = exceptions = sys.modules[__name__]
 
 __author__ = 'Michael Kennedy <michael@talkpython.fm>'

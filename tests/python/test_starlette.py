@@ -1,10 +1,8 @@
 """`chameleon_rs.starlette`: `Templates`, Starlette's `Jinja2Templates` for chameleon-rs, and
 the decorator API shared with `chameleon_rs.flask` / `.fastapi`.
 
-`Templates` is compared with Starlette's own `Jinja2Templates` where the behaviour does not
-depend on the engine (status, headers, media type, background tasks, the debug event, context
-processors, `url_for`), on equivalent templates, through Starlette's test client; its HTML is
-compared with stock Chameleon's for the same template and variables."""
+`Templates` is compared with Starlette's own `Jinja2Templates`, on equivalent templates, where the
+behaviour does not depend on the engine; its HTML with stock Chameleon's."""
 
 from __future__ import annotations
 
@@ -625,7 +623,7 @@ def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:
         assert client.get('/').text == '<h1>Hello hi -!</h1>'
 
 
-# --- Review fixes: names outside the folder, TemplateNotFound, globals, error pages ----------
+# --- Names outside the folder, TemplateNotFound, globals, error pages ------------------------
 
 
 def blank_request() -> Request:
@@ -685,8 +683,8 @@ def test_names_with_surrounding_whitespace_are_not_found_as_in_jinja(
 
 
 def test_decorator_render_keeps_the_original_libraries_lookup(folder: Path) -> None:
-    # Owner's rule: render()/@template/render_partial resolve names as chameleon-flask,
-    # fastapi-chameleon and chameleon_partials do (no guard): names must not come from requests.
+    # On purpose: render() and @template resolve names as chameleon-flask and fastapi-chameleon do,
+    # with no guard, so a name must not come from a request.
     (folder.parent / 'outside.pt').write_text('<p>outside</p>')
     assert ours.render('../outside.pt') == '<p>outside</p>'
 
@@ -707,7 +705,7 @@ def test_missing_template_is_template_not_found(folder: Path) -> None:
 
 
 def test_only_templates_raise_template_not_found(folder: Path) -> None:
-    # Everything else raises Chameleon's plain ValueError, with its message, as before.
+    # Everything else raises Chameleon's plain ValueError, with its message.
     import chameleon
 
     with pytest.raises(ValueError, match='nope') as stock:
@@ -823,7 +821,7 @@ SPELLINGS = ['home/index.pt', './home/index.pt', 'home//index.pt', './/home/./in
 
 
 def test_every_spelling_of_a_name_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     templates = ours.Templates(directory=folder)
     assert len({id(templates.get_template(name)) for name in SPELLINGS}) == 1
     assert len(templates.loader.registry) == 1

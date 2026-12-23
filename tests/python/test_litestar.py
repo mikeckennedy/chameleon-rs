@@ -1,11 +1,8 @@
-"""`chameleon_rs.litestar`: `ChameleonEngine`, Litestar's `TemplateEngineProtocol` for chameleon-rs,
-its `Template` response (`.pt` served as text/html), and the decorator API shared with the other
-framework modules.
+"""`chameleon_rs.litestar`: `ChameleonEngine`, its `Template` response, and the decorator API shared
+with the other framework modules.
 
-The engine is compared with Litestar's own Jinja engine where the behaviour does not depend on
-the engine (status, headers, cookies, background tasks, the template callables, errors), on
-equivalent templates, through Litestar's test client; its HTML with litestar-chameleon's on stock
-Chameleon for the same template and context."""
+The engine is compared with Litestar's own Jinja engine, on equivalent templates, where the
+behaviour does not depend on the engine; its HTML with litestar-chameleon's on stock Chameleon."""
 
 from __future__ import annotations
 
@@ -57,8 +54,8 @@ else:
         FromPath = FromQuery = None
 from test_api import run_python
 
-# Litestar 2.25 deprecates parameters declared without `FromPath` / `FromQuery` (most tests keep
-# the older style, which every Litestar 2.x accepts; `test_annotated_parameters` uses the new).
+# Litestar 2.25 deprecates parameters declared without `FromPath` / `FromQuery`. Most tests keep
+# the older style, which every Litestar 2.x accepts.
 pytestmark = pytest.mark.filterwarnings('ignore::DeprecationWarning:litestar')
 
 # The same pages for Jinja and for chameleon-rs: equal output for these contexts.
@@ -120,8 +117,8 @@ def jinja_folder(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def require_litestar_chameleon() -> Any:
-    """litestar-chameleon (installed by `make dev`), or a skip; under `make test`
-    (`CHAMELEON_RS_REQUIRE_LITESTAR_CHAMELEON=1`) its absence fails the test instead."""
+    """litestar-chameleon. Skips the test where it is not installed, or fails it when
+    `CHAMELEON_RS_REQUIRE_LITESTAR_CHAMELEON=1` (`make test` sets it)."""
     try:
         import litestar_chameleon
     except ImportError:
@@ -354,7 +351,7 @@ def test_the_loaders_own_lookup_decides(folder: Path) -> None:
         engine.get_template('home/nope')
     assert info.value.detail == 'Template home/nope not found.'
     # Only the lookup's "not found" becomes TemplateNotFoundException: a template that fails to
-    # compile (when it first renders) raises its own error.
+    # compile raises its own error.
     (folder / 'broken.pt').write_text('<p tal:content="1 +">x</p>')
     with pytest.raises(Exception) as broken:
         ours.ChameleonEngine(folder).get_template('broken.pt').render()
@@ -412,8 +409,8 @@ def test_template_callables(folder: Path) -> None:
 
 
 def test_a_render_leaves_no_reference_cycle_holding_its_context(folder: Path) -> None:
-    # The callables were bound to the variables dict that held them: the context (the model,
-    # the request) lived until the next garbage collection.
+    # Callables bound to the variables dict that holds them would keep the context (the model, the
+    # request) alive until the next garbage collection.
     import gc
     import weakref
 
@@ -494,8 +491,7 @@ def test_render_string_is_thread_safe(folder: Path) -> None:
 
 def test_a_string_compiled_by_two_threads_at_once_is_kept_once(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # Two threads that miss the same string both compile it. The second to finish must use the
-    # first one's template, not evict another to store its own (the full cache shrank: the
-    # thread-safety test above saw 127 under load).
+    # first one's template, not evict another to store its own: that shrinks a full cache.
     engine = ours.ChameleonEngine(folder)
     for n in range(128):
         engine.render_string(f'<i>{n}</i>', {})
@@ -525,7 +521,7 @@ def test_partials_render_inside_engine_templates(folder: Path) -> None:
 @pytest.mark.parametrize('system_type', [None, 'application/vnd.snesdev-page-table'])
 def test_template_media_type(folder: Path, monkeypatch: pytest.MonkeyPatch, system_type: Optional[str]) -> None:
     # Debian's and Ubuntu's MIME table knows `.pt` as a Super Nintendo file, which a browser
-    # downloads: a page is HTML whatever the system says.
+    # downloads instead of showing.
     mimetypes.init()
     if system_type:
         monkeypatch.setitem(mimetypes.types_map, '.pt', system_type)
@@ -1097,7 +1093,7 @@ SPELLINGS = ['home/index.pt', './home/index.pt', 'home//index.pt', './/home/./in
 
 
 def test_every_spelling_of_a_name_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     engine = ours.ChameleonEngine(folder)
     pages = {id(engine.get_template(name).template) for name in SPELLINGS}
     assert len(pages) == 1

@@ -1,22 +1,22 @@
 """
-Phase 11 benchmarks: `render_async`, opt-in concurrency, and the render-offload experiment.
+Async benchmarks: `render_async`, opt-in concurrency, and rendering in a worker thread.
 
 Scenarios:
   dashboard  The dashboard with slow helpers (bench_render.py's, made async: 3 x 20 ms I/O
              through `asyncio.sleep`, 2 file hashes through `asyncio.to_thread`, 20 partials):
              sync render with blocking helpers (Chameleon's way), `render_async` awaiting each
-             helper in turn, and `render_async` with `@concurrent` helpers. Gate: near the
-             25 ms ceiling.
+             helper in turn, and `render_async` with `@concurrent` helpers. Target: near the
+             ceiling it prints.
   lag        Event-loop lag (a 1 ms ticker) while `render_async` renders a 1,000-row report
-             whose rows each await a value. Gate: under 1 ms.
-  serve      A synthetic ASGI-like server (the offload experiment): one asyncio loop, closed-
-             loop clients issuing requests, each request 2 ms of awaited I/O then a render;
+             whose rows each await a value. Target: under 1 ms.
+  serve      A synthetic ASGI-like server: one asyncio loop, closed-loop clients issuing
+             requests, each request 2 ms of awaited I/O then a render;
              heavy requests render the 1,000-row report (~1.5 ms), light ones a small page.
              Modes: `sync` (render() on the loop), `async` (render_async), `offload` (render()
              in a worker thread, `loop.run_in_executor`). Reports throughput, latency p50/p99
              per kind, and loop lag p99/max.
 
-Build first:  make build-release   (and, for free-threaded numbers, a 3.14t venv: see docs/plan.md)
+Build first:  make build-release   (and, for free-threaded numbers, a 3.14t venv)
 Run:          venv/bin/python bench/bench_async.py [dashboard|lag|serve ...] [--seconds 5]
 """
 
@@ -183,7 +183,7 @@ async def _sync(page, model):
     page.render(**model)
 
 
-# -- serve: the offload experiment ----------------------------------------------------
+# -- serve ----------------------------------------------------------------------------
 
 
 def bench_serve(

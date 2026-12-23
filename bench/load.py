@@ -3,10 +3,13 @@ The release's load check: `load_app.py` on Granian under `wrk`, one build after 
 
     python3 bench/load.py old=VENV new=VENV [chameleon=VENV] [--rounds 4] [--seconds 6]
 
-Each venv has the build to test, `quart`, `granian` and `bench/pgo-requirements.txt`; the one named
-`chameleon` needs `chameleon-flask` too (the page's data comes from modules that import chameleon_rs). Prints requests per second, the 50th and 99th percentile
-latency per route and peak memory, as medians over the rounds. Exit status 1: the wrong status under
-load, builds that answer differently (so include `chameleon`, stock Chameleon: it says what is right), or `new` more than `--tolerance` percent behind `old` in throughput or p99.
+Each venv has the build to test, `quart`, `granian` and `bench/pgo-requirements.txt`. The one named
+`chameleon` renders with stock Chameleon, so it says what the right answer is; it needs
+`chameleon-flask` too, and still a build of chameleon_rs, which the page's data modules import.
+
+Prints requests per second, the 50th and 99th percentile latency per route and peak memory, as
+medians over the rounds. Exit status 1: the wrong status under load, builds that answer differently,
+or `new` more than `--tolerance` percent behind `old` in throughput or p99.
 """
 
 from __future__ import annotations

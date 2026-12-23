@@ -4,16 +4,13 @@
 # statement) and the node types of astutil.py (`Symbol`, `Builtin`, `Static`, `Comment`,
 # `TokenRef`) as codegen.py emits them, modified: the statements become a Python function,
 # and sub-expressions the type asks the engine for are compiled natively.
-"""The custom expression-type bridge (D11).
+"""The bridge that runs custom expression types (``chameleon_rs.tales`` says what one is).
 
-Chameleon lets a template class register its own expression types
-(``PageTemplate.expression_types = {..., 'upper': UpperExpr}``): a factory called with the
-expression text, returning a callable ``(target, engine) -> list[ast.stmt]`` that assigns the
-value to ``target``. Such a type runs here at compile time, exactly as Chameleon calls it; its
-statements get Chameleon's name rewriting and become a function the Rust VM calls (at fallback
-speed). ``engine.parse(string)`` returns a compiler whose ``assign_value`` / ``assign_text`` /
-``assign_bool`` emit a call to a sub-expression the Rust compiler compiles natively, with the
-same TALES rules as everywhere else.
+The type runs at compile time, exactly as Chameleon calls it; its statements get Chameleon's
+name rewriting and become a function the Rust VM calls (at the speed of a fallback
+expression). ``engine.parse(string)`` returns a compiler whose ``assign_value`` /
+``assign_text`` / ``assign_bool`` emit a call to a sub-expression the Rust compiler compiles
+natively, with the same TALES rules as everywhere else.
 """
 
 from __future__ import annotations

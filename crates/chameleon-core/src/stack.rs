@@ -7,8 +7,8 @@
 //! outermost guarded call on this thread, or once less than [`RESERVE`] of the thread's stack is
 //! left (a small thread stack, or one the caller had mostly used already). Both are measured,
 //! not depth counts, so they hold whatever the frame sizes of the build (debug, release, PGO)
-//! and however the stages nest inside each other. The budget also keeps a compile shallow
-//! enough for the later stages, which walk the result without a guard.
+//! and however the stages nest inside each other. The later stages nest deeper than
+//! the build, so each step of their walks checks [`room`].
 
 use std::cell::Cell;
 
@@ -47,8 +47,7 @@ pub struct TooDeep;
 #[must_use]
 pub struct Guard(());
 
-/// Enters one recursive step: `Err(TooDeep)` once the recursion uses more than [`BUDGET`], or
-/// less than [`RESERVE`] of the stack is left.
+/// Enters one recursive step, which ends when the [`Guard`] is dropped.
 pub fn enter() -> Result<Guard, TooDeep> {
     // `None` where the platform doesn't tell; the budget still applies.
     if stacker::remaining_stack().is_some_and(|left| left < RESERVE) {
@@ -75,9 +74,9 @@ pub fn enter() -> Result<Guard, TooDeep> {
 /// Room for one step of a later stage's walk over the compiled tree (resolving its expressions,
 /// lowering it): `Err(TooDeep)` once less than [`RESERVE`] of the stack is left. A step of
 /// those walks is one node, and an element with many attributes is a dozen nodes deep (a
-/// define around a condition around a repeat ...), so they can nest deeper than the build
-/// that [`enter`] guarded: 90 such elements overflowed a 512 KiB stack in the lowering, killing
-/// the process, where the build stops at 123.
+/// define around a condition around a repeat ...), so they nest deeper than the build that
+/// [`enter`] guards: unchecked, a template it accepts could overflow a small stack (512 KiB)
+/// and kill the process.
 pub fn room() -> Result<(), TooDeep> {
     if stacker::remaining_stack().is_some_and(|left| left < RESERVE) {
         return Err(TooDeep);
@@ -142,9 +141,8 @@ pub const RENDER_RESERVE: usize = 128 * 1024;
 const CLONE_STACK: usize = 4 * BUDGET;
 
 /// `value.clone()` for a compiled tree as deep as the guarded compile allows, on a stack of its
-/// own when the thread's has less than that left: the derived `Clone` recurses with no guard,
-/// and on a thread with a small stack (512 KiB to 1 MiB) a fill-slot body nested just under
-/// the compile's limit overflowed it, killing the process.
+/// own when the thread's has less than `CLONE_STACK` left: the derived `Clone` recurses with
+/// no guard, and would overflow a small stack (512 KiB to 1 MiB) and kill the process.
 pub fn deep_clone<T: Clone>(value: &T) -> T {
     stacker::maybe_grow(CLONE_STACK, CLONE_STACK, || value.clone())
 }
@@ -175,8 +173,8 @@ const EVAL_LEVEL: usize = 1024;
 /// Whether an expression nested `depth` levels deep may be evaluated on this thread's stack:
 /// `Err(TooDeep)` unless its recursion and [`RENDER_RESERVE`] fit in what is left. The compile's
 /// budget is measured on the compiling thread; a render can run on another with a smaller
-/// stack, where the deepest expressions it allows (a few hundred levels of `a + a + ...`) once
-/// overflowed 256 KiB, killing the process.
+/// stack (256 KiB), which the deepest expressions it allows (a few hundred levels of
+/// `a + a + ...`) would overflow, killing the process.
 pub fn eval_room(depth: u32) -> Result<(), TooDeep> {
     let need = usize::try_from(depth).map_or(usize::MAX, |depth| depth.saturating_mul(EVAL_LEVEL));
     if stacker::remaining_stack().is_some_and(|left| left < need.saturating_add(RENDER_RESERVE)) {

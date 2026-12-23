@@ -8,7 +8,7 @@ Chameleon reads them:
   (``source``), and use a ``ModuleLoader`` in a temporary directory as their ``loader``.
 - ``CHAMELEON_CACHE``: a directory, which must exist. Chameleon stores generated Python
   modules there; chameleon-rs validates it and uses it for the templates' ``loader``, but
-  compiled programs are not written to disk (docs/architecture.md, D11).
+  compiled programs are not written to disk.
 - ``CHAMELEON_RELOAD``: file templates reload when their file changes (``auto_reload``).
 - ``CHAMELEON_STRICT_TAGS`` (chameleon-rs only): the default of ``strict_tags``, which makes an
   unclosed element carrying TAL, METAL or i18n attributes a ``ParseError`` at its start tag.
@@ -56,16 +56,13 @@ else:
 # When auto-reload is enabled, templates are reloaded on file change.
 AUTO_RELOAD = environment.pop('reload', 'false').lower() in TRUE
 
-# chameleon-rs: unclosed elements carrying TAL attributes are errors (``strict_tags``).
+# From here to `CONCURRENT_LIMIT`: chameleon-rs's own, described in the module docstring.
 STRICT_TAGS = environment.pop('strict_tags', 'false').lower() in TRUE
 
-# chameleon-rs: `@template`, `render()` and `response()` refuse names that could leave the
-# template folder (``strict_names``).
 STRICT_NAMES = environment.pop('strict_names', 'false').lower() in TRUE
 
-# chameleon-rs: how many tasks one asynchronous render starts for `@concurrent` calls and
-# concurrent partials; past it, each further call is awaited where it stands (fan-out bounded
-# however long a `tal:repeat` the data makes). Read once, at the first such call.
+# Bounds the fan-out however long a `tal:repeat` the data makes. The extension reads
+# `CONCURRENT_LIMIT` once, at the first `@concurrent` call or concurrent partial.
 _limit = environment.pop('concurrent_limit', '64')
 try:
     CONCURRENT_LIMIT = max(1, int(_limit))

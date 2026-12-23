@@ -87,7 +87,6 @@ GRID = [
     '<p tal:repeat="i 5">x</p>',
     '<p tal:repeat="i iter([1, 2])">${i}${repeat.i.length}</p>',
     '<p tal:repeat="i (x for x in [1, 2])">${i}${repeat.i.index}</p>',
-    # A user-supplied `repeat`.
     '<p tal:repeat="i [1, 2]">${i}</p>',
     # The loop variable inside attributes and defines.
     '<p tal:repeat="i [1, 2]" class="c${i}" tal:attributes="id string:i${repeat.i.number}">${i}</p>',
@@ -193,9 +192,9 @@ ITEM_ATTRIBUTES = '|'.join(f'${{r.{a}}}${{type(r.{a}).__name__}}' for a in ATTRI
 )
 @pytest.mark.parametrize('length', [3, 2, 10**20], ids=['3', '2', 'big'])
 def test_repeat_items_made_by_hand(iterator: Any, length: int) -> None:
-    """`RepeatItem` and `RepeatDict` attributes chameleon_rs computes natively (Phase 10), on
-    each engine's own classes: iterators with and without `__length_hint__`, huge lengths, a
-    missing key, the dict's own names, and a subclass."""
+    """`RepeatItem` and `RepeatDict` attributes chameleon_rs computes natively, on each engine's
+    own classes: iterators with and without `__length_hint__`, huge lengths, a missing key, the
+    dict's own names, and a subclass."""
     source = f'<p>{ITEM_ATTRIBUTES}|${{d.r.index}}|${{d.nope | "no"}}|${{d.__class__.__name__}}</p>'
     results = []
     for engine in (chameleon, chameleon_rs):
