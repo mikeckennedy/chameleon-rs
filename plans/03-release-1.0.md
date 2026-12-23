@@ -309,3 +309,9 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
 - 2026-12-23: phase 7, the version: 1.0.62 with its changelog entry. Every part of `make release-check` passes on it,
   a profile-guided build included. Run again on it, since the renderer changed after their last run: the fuzzers at
   20,000 examples, with no new differences, and Zope 6.3's suite, 1,736 tests, no failures. What remains is the merge, the TestPyPI rehearsal and the tag, which is Michael's.
+- 2026-12-23: **1.0.62 is released.** #29 merged as `19d5204`, which was built, rehearsed on TestPyPI, tagged and
+  published through trusted publishing. One of the 24 wheel jobs needed a re-run: its test could not download
+  pydantic-core. PyPI has all 25 files, equal to the build's, and they install on macOS and Linux arm64. Our suite
+  passes on the macOS wheels of all six Pythons. The GitHub release is out and `site/` is rebuilt. `strict_names`
+  stays off by default for all of 1.x (Michael's decision). Five small bugs are left for 1.x: #30 to #34. Left to
+  Michael: update the live docs site, and revoke the old PyPI upload token.
