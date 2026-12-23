@@ -158,6 +158,18 @@ def main() -> int:
         print(f'build output missing, or without the pages of docs-source/: {SITE}', file=sys.stderr)
         return 1
 
+    # Great Docs (0.18.0) still reports success without these. It happened when the extension was built only for
+    # another Python than the one Great Docs runs on; some API descriptions were missing from the pages too.
+    missing = [name for name in ('llms.txt', 'llms-full.txt') if not (SITE / name).is_file()]
+    if missing:
+        print(
+            f'build output without {" and ".join(missing)}: {SITE}\n'
+            f'Is chameleon_rs built for the Python that Great Docs runs on? This one is {sys.version.split()[0]}; '
+            '`uvx --from great-docs@latest python -V` prints the other.',
+            file=sys.stderr,
+        )
+        return 1
+
     if check_only:
         print(f'Built {SITE}; site/ left as it is')
         return 0
