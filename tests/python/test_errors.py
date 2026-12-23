@@ -15,7 +15,7 @@ import chameleon.zpt.template
 import chameleon_rs
 import chameleon_rs.exc
 import pytest
-from outcomes import canon_ids, outcome_of
+from outcomes import canon, canon_ids, outcome_of
 
 
 def outcome(engine: Any, source: str, template_class: Any = None, **kw: Any) -> tuple[Any, ...]:
@@ -667,3 +667,17 @@ def test_an_error_of_a_python_class_is_formatted_as_before() -> None:
         chameleon_rs.PageTemplate('<p>${fail()}</p>').render(fail=fail)
     assert type(caught.value) is not slotted
     assert '- Expression: "fail()"' in str(caught.value)
+
+
+@pytest.mark.parametrize('body', ['line\n${1/0}', 'line\n<p tal:content="missing"/>'])
+def test_a_message_read_after_the_file_is_gone(body: str, tmp_path: Path) -> None:
+    messages = []
+    for engine in (chameleon, chameleon_rs):
+        file = tmp_path / 'page.pt'
+        file.write_text(body)
+        with pytest.raises((ZeroDivisionError, NameError)) as info:
+            engine.PageTemplateFile(str(file))()
+        file.unlink()
+        messages.append(canon(str(info.value)))
+    assert messages[1] == messages[0]
+    assert 'line 2' in messages[0]

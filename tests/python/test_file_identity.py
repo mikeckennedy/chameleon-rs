@@ -4,10 +4,13 @@ package folders, and the cached lookups that must follow them."""
 from __future__ import annotations
 
 import os
+import zipfile
 from pathlib import Path
 from typing import Any
 
+import chameleon
 import chameleon_rs
+import chameleon_rs.web
 import pytest
 from chameleon_rs import PageTemplateFile, PageTemplateLoader, _settings
 from chameleon_rs.partials import render_partial
@@ -165,3 +168,47 @@ def test_a_package_folder_first_in_the_search_path_is_not_shadowed(tmp_path: Pat
     engine = Templates(['mixpkg:tpl', str(directory)])
     assert engine.get_template('a.pt')() == 'package a'
     assert engine.get_template('b.pt')() == 'directory a'
+
+
+def test_the_names_left_of_a_replaced_hard_link_share_a_template(tmp_path: Path) -> None:
+    # Two of three names still are the file, whose first spelling seen was the one replaced.
+    (tmp_path / 'a.pt').write_text('first')
+    os.link(tmp_path / 'a.pt', tmp_path / 'b.pt')
+    os.link(tmp_path / 'a.pt', tmp_path / 'c.pt')
+    engine = Templates(str(tmp_path), auto_reload=True)
+    assert engine.get_template('a.pt')() == 'first'
+    (tmp_path / 'next.pt').write_text('replacement')
+    os.replace(tmp_path / 'next.pt', tmp_path / 'a.pt')
+    assert engine.get_template('b.pt')() == 'first'
+    assert engine.get_template('c.pt') is engine.get_template('b.pt')
+    assert engine.get_template('a.pt')() == 'replacement'
+
+
+def test_a_file_replaced_many_times_does_not_grow_the_spellings_kept(tmp_path: Path) -> None:
+    page, coming = tmp_path / 'page.pt', tmp_path / 'next.pt'
+    page.write_text('0')
+    engine = Templates(str(tmp_path), auto_reload=True)
+    # Each new file is another identity (unless the filesystem gives it an old file's inode number).
+    for n in range(1, 2500):
+        coming.write_text(str(n))
+        os.replace(coming, page)
+        assert engine.get_template('page.pt')
+    assert len(engine.loader.__dict__['_rs_spellings']) < 2100
+
+
+def test_templates_in_a_zipped_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with zipfile.ZipFile(tmp_path / 'packages.zip', 'w') as archive:
+        archive.writestr('zipped_pkg/__init__.py', '')
+        archive.writestr('zipped_pkg/tpl/a.pt', '<p>zipped ${x}</p>')
+        archive.writestr('zipped_pkg/tpl/sub/b.pt', '<b/>')
+    monkeypatch.syspath_prepend(str(tmp_path / 'packages.zip'))
+    for module in (chameleon, chameleon_rs):
+        assert module.PageTemplateLoader(['zipped_pkg:tpl'])['a.pt'](x=1) == '<p>zipped 1</p>'
+    engine = Templates(['zipped_pkg:tpl'])
+    assert engine.get_template('a.pt')(x=1) == '<p>zipped 1</p>'
+    # A folder, and another spelling of a name: a zip's names are case-sensitive.
+    for name in ('sub', 'A.pt'):
+        with pytest.raises(chameleon_rs.web.TemplateNotFound):
+            engine.get_template(name)
+    with pytest.raises(chameleon_rs.web.TemplateNotFound):
+        Templates(['no_such_package:tpl']).get_template('a.pt')

@@ -15,6 +15,7 @@ import pytest
 from asynctest import aw, aw_raise, no_unawaited_coroutines, run
 from chameleon_rs import PageTemplate, concurrent
 from chameleon_rs.template import render_page_async
+from fresh_python import run_python
 
 # -- `@concurrent` calls ---------------------------------------------------------------------
 
@@ -696,3 +697,11 @@ def test_a_partial_nested_too_deep_closes_its_coroutine_arguments(tmp_path: Path
     page = PageTemplate('<p tal:on-error="error.type.__name__">${render_partial("loop.pt", v=aw(1), aw=aw)}</p>')
     with no_unawaited_coroutines(), pytest.raises(RecursionError):
         run(page.render_async(aw=aw))
+
+
+@pytest.mark.parametrize(('value', 'limit'), [('8', 8), ('0', 1), ('many', 64)])
+def test_the_limit_comes_from_the_environment(value: str, limit: int) -> None:
+    code = 'from chameleon_rs import config; print(config.CONCURRENT_LIMIT)'
+    done = run_python(code, CHAMELEON_CONCURRENT_LIMIT=value)
+    assert done.stdout.strip() == str(limit), done.stderr
+    assert ('must be a whole number' in done.stderr) == (value == 'many')

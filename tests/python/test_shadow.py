@@ -12,6 +12,7 @@ import chameleon.zpt.template
 import chameleon_rs.template
 import pytest
 from chameleon_rs import shadow
+from fresh_python import run_python
 
 # The engines agree on every template the suites know, so the tests make chameleon-rs's output
 # differ: a template containing MARK renders with a comment appended.
@@ -131,6 +132,22 @@ def test_settings_are_validated() -> None:
     assert not shadow.installed()
 
 
+def test_a_second_install_replaces_the_first(reports: list[Any]) -> None:
+    render = chameleon.zpt.template.PageTemplate.__dict__['render']
+    replaced: list[Any] = []
+    shadow.install(report=replaced.append)
+    shadow.install(report=reports.append)
+    chameleon.PageTemplate(DIFFERS)()
+    assert (len(replaced), len(reports)) == (0, 1)
+    shadow.uninstall()
+    assert chameleon.zpt.template.PageTemplate.__dict__['render'] is render
+
+
+def test_shadow_mode_refuses_the_compat_alias() -> None:
+    done = run_python('from chameleon_rs import compat, shadow; compat.install(); shadow.install()')
+    assert 'RuntimeError: shadow mode needs stock Chameleon' in done.stderr
+
+
 class Panic(BaseException):
     """Like `pyo3_runtime.PanicException`: not an `Exception`."""
 
@@ -152,6 +169,31 @@ def test_a_failing_twin_never_reaches_the_request(
     assert chameleon.PageTemplate('<p>${1}</p>')() == '<p>1</p>'
     [difference] = reports
     assert difference.rust.startswith(type(error).__name__)
+
+
+def test_a_twin_that_cannot_be_made_never_reaches_the_request(
+    reports: list[Any], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def fail(*args: Any, **kw: Any) -> Any:
+        raise RuntimeError('no twin')
+
+    (tmp_path / 'page.pt').write_text('<p>${1}</p>')
+    page = chameleon.PageTemplateFile(str(tmp_path / 'page.pt'))
+    shadow.install(report=reports.append)
+    monkeypatch.setattr(chameleon_rs, 'PageTemplateFile', fail)
+    assert page() == '<p>1</p>'
+    [difference] = reports
+    assert (difference.served, difference.rust) == ('chameleon', 'RuntimeError: no twin')
+
+
+def test_an_interrupt_is_not_taken_for_a_difference(reports: list[Any]) -> None:
+    def interrupt() -> None:
+        raise KeyboardInterrupt
+
+    shadow.install(report=reports.append)
+    with pytest.raises(KeyboardInterrupt):
+        chameleon.PageTemplate('${f()}')(f=interrupt)
+    assert reports == []
 
 
 def test_a_failing_report_never_reaches_the_request(caplog: pytest.LogCaptureFixture) -> None:

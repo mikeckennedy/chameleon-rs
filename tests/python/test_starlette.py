@@ -30,7 +30,7 @@ from starlette.background import BackgroundTask
 from starlette.endpoints import HTTPEndpoint
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Host, Mount, Route, Router
+from starlette.routing import Host, Mount, Route, Router, WebSocketRoute
 from starlette.templating import Jinja2Templates
 
 with warnings.catch_warnings():
@@ -566,6 +566,39 @@ def test_check_covers_mount_host_router_and_endpoint_classes(folder: Path) -> No
     with pytest.raises(chameleon_rs.web.DecoratorOrderError, match='routed'):
         ours.check_views(router)  # a Router by itself
     ours.check_views(app, ignore=list(raw.values()))
+
+
+def test_check_covers_websockets_and_views_that_take_no_weak_reference(folder: Path) -> None:
+    class View:
+        __slots__ = ()
+
+        async def __call__(self, request: Request) -> Any:
+            return {'a': 1}
+
+    async def socket(websocket: Any) -> Any:
+        return {'a': 1}
+
+    view = View()
+    wrapped = [ours.template('home/index.pt')(f) for f in (view, socket)]
+    app = Starlette(routes=[Route('/view', view), WebSocketRoute('/socket', socket)])
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError) as info:
+        ours.check_views(app)
+    assert '(route ANY /view)' in str(info.value)
+    assert '(route WEBSOCKET /socket)' in str(info.value)
+    ours.check_views(Starlette(routes=[Route('/view', wrapped[0]), WebSocketRoute('/socket', wrapped[1])]))
+
+
+def test_an_app_configured_after_its_first_request_is_checked_at_the_next(folder: Path) -> None:
+    async def detail(request: Request) -> Any:
+        return JSONResponse({'a': 2})
+
+    app = Starlette(routes=[Route('/detail', detail)])
+    client = TestClient(app)
+    assert client.get('/detail').json() == {'a': 2}
+    ours.configure(app=app)
+    ours.template('home/index.pt')(detail)
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError):
+        client.get('/detail')
 
 
 def test_correct_order_and_endpoint_classes_start(folder: Path) -> None:

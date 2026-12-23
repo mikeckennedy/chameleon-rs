@@ -5,6 +5,7 @@ where it has an observable result."""
 
 from __future__ import annotations
 
+import ast
 import functools
 import os
 import re
@@ -153,6 +154,18 @@ def test_custom_default_marker(source: str) -> None:
     want = outcome(render(chameleon))
     assert want[0] == 'ok'
     assert outcome(render(chameleon_rs)) == want
+
+
+@pytest.mark.parametrize('kind', ['builtin', 'constant'])
+@pytest.mark.parametrize(
+    'source', ['<p tal:content="m">d</p>', '<p tal:replace="default">x</p>', '<p>${m} ${default}</p>']
+)
+def test_default_marker_nodes_that_name_a_value(kind: str, source: str) -> None:
+    def render(engine: Any) -> Any:
+        marker = engine.astutil.Builtin('len') if kind == 'builtin' else ast.Constant('zz')
+        return lambda: engine.PageTemplate(source, default_marker=marker)(m=len if kind == 'builtin' else 'zz')
+
+    assert outcome(render(chameleon_rs)) == outcome(render(chameleon))
 
 
 def test_default_marker_attribute() -> None:

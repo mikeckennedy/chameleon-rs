@@ -23,7 +23,7 @@ import chameleon_rs
 import chameleon_rs._settings
 import chameleon_rs.litestar as ours
 import chameleon_rs.web
-from litestar import Controller, Litestar, Request, Response, Router, get, post
+from litestar import Controller, Litestar, Request, Response, Router, asgi, get, post
 from litestar.config.csrf import CSRFConfig
 from litestar.di import Provide
 from litestar.response import Redirect
@@ -540,6 +540,14 @@ def test_check_views_covers_routers_and_controllers(folder: Path) -> None:
     with pytest.raises(chameleon_rs.web.DecoratorOrderError, match=r'\(route GET /r/raw\)'):
         ours.check_views(Litestar([router, Pages]))
     ours.check_views(Litestar([Pages]))
+
+
+def test_check_views_covers_asgi_handlers(folder: Path) -> None:
+    async def raw(scope: Any, receive: Any, send: Any) -> None: ...
+
+    ours.template('home/index.pt')(raw)
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError, match=r'\(route ASGI /raw\)'):
+        ours.check_views(Litestar([asgi('/raw')(raw)]))
 
 
 def test_app_must_be_an_application(folder: Path) -> None:
