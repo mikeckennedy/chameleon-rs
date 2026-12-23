@@ -74,7 +74,7 @@ from typing import TYPE_CHECKING, Any, NoReturn, Optional, Protocol, overload, r
 from robyn import Headers, Response, status_codes
 
 from chameleon_rs import _settings, _views
-from chameleon_rs.template import _render_async
+from chameleon_rs.template import render_async_with
 from chameleon_rs.web import ErrorPage, NotFound, TemplateError, TemplateNotFound
 from chameleon_rs.zpt.loader import TemplateLoader
 
@@ -127,11 +127,11 @@ class ChameleonRobynGenericException(ErrorPage, ChameleonRobynException):
     ``message`` and ``template_data``) and ``status_code``."""
 
 
-def _headers(content_type: str) -> Headers:
+def content_headers(content_type: str) -> Headers:
     return Headers({'Content-Type': f'{content_type}; charset=utf-8'})
 
 
-class _Robyn(_views.Integration):
+class RobynIntegration(_views.Integration):
     name = 'robyn'
     module = __name__
     error = ChameleonRobynException
@@ -142,11 +142,11 @@ class _Robyn(_views.Integration):
         return isinstance(value, Response)
 
     def make_response(self, html: str, content_type: str, status_code: int) -> Response:
-        return Response(status_code=status_code, description=html, headers=_headers(content_type))
+        return Response(status_code=status_code, description=html, headers=content_headers(content_type))
 
     # --- Rendering: chameleon-robyn's `__response_callback__` and error-page model ------------
 
-    def _model(self, value: Any) -> tuple[Mapping[str, Any], Optional[Callable[[Response], Any]]]:
+    def model_and_callback(self, value: Any) -> tuple[Mapping[str, Any], Optional[Callable[[Response], Any]]]:
         """The model and its response callback (popped from a copy: the handler's dict may be
         shared)."""
         model = self.model(value)
@@ -169,7 +169,7 @@ class _Robyn(_views.Integration):
     ) -> Any:
         if self.is_response(value):
             return value
-        model, callback = self._model(value)
+        model, callback = self.model_and_callback(value)
         resp = self.make_response(self.render(template_file, model), content_type, status_code)
         if callback is not None:
             callback(resp)
@@ -187,11 +187,11 @@ class _Robyn(_views.Integration):
     ) -> Any:
         if self.is_response(value):
             return value
-        model, callback = self._model(value)
+        model, callback = self.model_and_callback(value)
         page = self.page(template_file)
         if concurrent is None:
             concurrent = page.concurrent
-        html = await _render_async(page, 'utf-8', dict(model), bool(concurrent), offload)
+        html = await render_async_with(page, 'utf-8', dict(model), bool(concurrent), offload)
         resp = self.make_response(html, content_type, status_code)
         if callback is not None:
             callback(resp)
@@ -200,10 +200,10 @@ class _Robyn(_views.Integration):
     def error_response(self, page: ErrorPage, extra: Optional[Mapping[str, Any]] = None) -> Any:
         # chameleon-robyn renders its 404 page with `{'message': ...}`; data given to
         # `not_found()` / `error()` is added (and wins).
-        return self.render_response(page.template_file, _error_model(page), 'text/html', page.status_code)
+        return self.render_response(page.template_file, error_model(page), 'text/html', page.status_code)
 
     async def error_response_async(self, page: ErrorPage, extra: Optional[Mapping[str, Any]] = None) -> Any:
-        return await self.render_response_async(page.template_file, _error_model(page), 'text/html', page.status_code)
+        return await self.render_response_async(page.template_file, error_model(page), 'text/html', page.status_code)
 
     # --- The decorator: the bare name is decided at the first request ------------------------
 
@@ -217,7 +217,7 @@ class _Robyn(_views.Integration):
         offload: bool = False,
     ) -> Callable[..., Any]:
         """Wraps a handler (sync or async) to render its template with what it returns."""
-        resolve = _resolver(f, template_file)
+        resolve = name_resolver(f, template_file)
 
         @wraps(f)
         def sync_view_method(*args: Any, **kwargs: Any) -> Any:
@@ -238,7 +238,7 @@ class _Robyn(_views.Integration):
                 return await self.error_response_async(page)
 
         wrapper = async_view_method if inspect.iscoroutinefunction(f) else sync_view_method
-        _views._remember(f, wrapper)
+        _views.remember_view(f, wrapper)
         return wrapper
 
     # --- The decorator-order check ----------------------------------------------------------
@@ -252,7 +252,7 @@ class _Robyn(_views.Integration):
             yield route.function.handler, f'{method} {route.route}'
 
     def check_app(self, app: Any) -> None:
-        if not (callable(getattr(app, 'start', None)) and _has_routes(app)):
+        if not (callable(getattr(app, 'start', None)) and has_routes(app)):
             msg = f'app= takes a Robyn application, not {type(app).__name__} (a SubRouter is checked through the app that includes it)'
             raise TypeError(msg)
 
@@ -267,9 +267,9 @@ class _Robyn(_views.Integration):
         guards remove themselves: the app's own code may read the route table at import time,
         before every route exists."""
         self.check_app(app)
-        if app in _views._watched:
+        if app in _views.watched_apps:
             return
-        _views._watched[app] = True
+        _views.watched_apps[app] = True
         app_ref = weakref.ref(app)
         router = app.router
         # The number of routes the last check passed with (Robyn only ever appends routes).
@@ -285,20 +285,20 @@ class _Robyn(_views.Integration):
                 self.check_views(current)
                 checked = count
 
-        unguard_routes = _guard(router, 'get_routes', check)
+        unguard_routes = guard(router, 'get_routes', check)
 
         def check_and_unguard() -> None:
             check()
             unguard_routes()
 
-        _guard(app, 'start', check_and_unguard, once=True)
+        guard(app, 'start', check_and_unguard, once=True)
 
 
-def _has_routes(app: Any) -> bool:
+def has_routes(app: Any) -> bool:
     return callable(getattr(getattr(app, 'router', None), 'get_routes', None))
 
 
-def _guard(obj: Any, attribute: str, check: Callable[[], None], *, once: bool = False) -> Callable[[], None]:
+def guard(obj: Any, attribute: str, check: Callable[[], None], *, once: bool = False) -> Callable[[], None]:
     """Replaces the bound method ``obj.attribute`` with one that runs ``check`` first (with
     ``once``, it puts the original back once ``check`` passed). Returns the function that puts
     the original back."""
@@ -322,12 +322,12 @@ def _guard(obj: Any, attribute: str, check: Callable[[], None], *, once: bool = 
     return unguard
 
 
-def _error_model(page: ErrorPage) -> dict[str, Any]:
+def error_model(page: ErrorPage) -> dict[str, Any]:
     data = page.template_data
     return {'message': page.message, **data} if data else {'message': page.message}
 
 
-def _resolver(f: Callable[..., Any], template_file: Optional[str]) -> Callable[[], str]:
+def name_resolver(f: Callable[..., Any], template_file: Optional[str]) -> Callable[[], str]:
     """chameleon-robyn's template name: ``template_file``, or for a bare ``@template`` the one
     named after the handler (``_views.bare_template``), looked for in the configured folder
     (``templates`` until one is configured) at each request until a folder is configured, then
@@ -346,7 +346,7 @@ def _resolver(f: Callable[..., Any], template_file: Optional[str]) -> Callable[[
     return resolve
 
 
-_robyn = _Robyn()
+integration = RobynIntegration()
 
 
 def configure(
@@ -378,7 +378,7 @@ def configure(
     ``TypeError`` if ``app`` is not a Robyn application (a ``SubRouter`` is checked through the
     app that includes it).
     """
-    _robyn.configure(
+    integration.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
@@ -404,14 +404,16 @@ def global_init(
     starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
 
     Raises ``ChameleonRobynException`` if the folder is missing or not a directory."""
-    _robyn.global_init(template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order)
+    integration.global_init(
+        template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
+    )
 
 
 def clear() -> None:
     """Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes
     effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
     template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
-    _robyn.clear()
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -423,20 +425,20 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     It cannot tell the mistake from a function routed raw on purpose whose ``@template``
     wrapper is used elsewhere (called from another handler, or routed on another app): list
     such functions in ``ignore``."""
-    if not _has_routes(app):
+    if not has_routes(app):
         msg = f'check_views() takes a Robyn application or SubRouter, not {type(app).__name__}'
         raise TypeError(msg)
-    _robyn.check_views(app, ignore)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
+def sync_template_path() -> None:
     # `_settings.install` calls this after every change.
     global template_path
-    template_path = _robyn.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # for a configuration made before this module was imported
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -445,13 +447,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``ChameleonRobynException`` if nothing is configured.
     """
-    return _robyn.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _robyn.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -460,7 +462,7 @@ def response(
     """Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type};
     charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)"""
     html = render(template_file, **template_data)
-    return Response(status_code=status_code, description=html, headers=_headers(content_type))
+    return Response(status_code=status_code, description=html, headers=content_headers(content_type))
 
 
 async def response_async(
@@ -468,7 +470,7 @@ async def response_async(
 ) -> Response:
     """``response`` as a coroutine, rendering with ``render_async``."""
     html = await render_async(template_file, **template_data)
-    return Response(status_code=status_code, description=html, headers=_headers(content_type))
+    return Response(status_code=status_code, description=html, headers=content_headers(content_type))
 
 
 class TemplateDecorator(Protocol):
@@ -530,7 +532,7 @@ def template(
     chosen_type = mimetype or content_type
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _robyn.decorate(f, template_file, chosen_type, status_code, concurrent, offload)
+        return integration.decorate(f, template_file, chosen_type, status_code, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 
@@ -579,12 +581,12 @@ class TemplateInterface(Protocol):
 if TYPE_CHECKING:
     # Typed as Robyn's abstract class, so it type-checks as `robyn.templating.render(...,
     # template_engine=ChameleonTemplate)`; at runtime that module would import Jinja2.
-    from robyn.templating import TemplateInterface as _EngineBase
+    from robyn.templating import TemplateInterface as EngineBase
 else:
-    _EngineBase = TemplateInterface
+    EngineBase = TemplateInterface
 
 
-class ChameleonTemplate(_EngineBase):
+class ChameleonTemplate(EngineBase):
     """Chameleon templates through Robyn's ``TemplateInterface``, as its ``JinjaTemplate``:
     owns its own loader and needs no ``global_init()``.
 
@@ -608,7 +610,9 @@ class ChameleonTemplate(_EngineBase):
         outside the directory raises ``TemplateNotFound``, as Robyn's ``JinjaTemplate`` refuses
         one."""
         rendered = self._template(template_name).render(encoding=self.encoding, **kwargs)
-        return Response(status_code=status_codes.HTTP_200_OK, description=rendered, headers=_headers('text/html'))
+        return Response(
+            status_code=status_codes.HTTP_200_OK, description=rendered, headers=content_headers('text/html')
+        )
 
     def _template(self, template_name: str) -> Any:
         if _views.outside_folder(template_name):
@@ -625,7 +629,9 @@ class ChameleonTemplate(_EngineBase):
         """``render_template`` as a coroutine, rendering with ``render_async`` (awaitable
         values are awaited where the template uses them, without blocking the event loop)."""
         rendered = await self._template(template_name).render_async(encoding=self.encoding, **kwargs)
-        return Response(status_code=status_codes.HTTP_200_OK, description=rendered, headers=_headers('text/html'))
+        return Response(
+            status_code=status_codes.HTTP_200_OK, description=rendered, headers=content_headers('text/html')
+        )
 
 
 # `chameleon_robyn.engine` and `chameleon_robyn.exceptions` are this module (`compat.INTEGRATIONS`).

@@ -228,7 +228,7 @@ def test_generated_templates_render_like_chameleon(body: str) -> None:
 # -- The same bodies as partials ---------------------------------------------------------
 
 PARTIALS_DIR = __import__('tempfile').mkdtemp(prefix='chameleon-rs-fuzz-')
-_partial_count = __import__('itertools').count()
+partial_count = __import__('itertools').count()
 
 
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -237,7 +237,7 @@ def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: b
     import chameleon_partials
     import chameleon_rs._settings
 
-    name = f'p{next(_partial_count)}.pt'
+    name = f'p{next(partial_count)}.pt'
     with open(os.path.join(PARTIALS_DIR, name), 'w') as f:
         f.write(body)
     call = '${render_partial("%s", %s)}' % (name, ', '.join(f'{k}={k}' for k in VARIABLES))  # noqa: UP031
@@ -290,7 +290,7 @@ def translate(
     return f'[{msgid!r}|{domain}|{context}|{target_language}|{items}|{default!r}]'
 
 
-def _shorter(msgid: Any, **kwargs: Any) -> Any:
+def shorter(msgid: Any, **kwargs: Any) -> Any:
     text = translate(msgid, **kwargs)
     if not isinstance(text, str):
         return text
@@ -304,7 +304,7 @@ TRANSLATIONS: dict[str, Any] = {
     # Results shorter than the message (the output shrinks), empty, and multi-byte (a mark
     # left inside them would split a character).
     'empty': lambda msgid, **kwargs: '',
-    'short': _shorter,
+    'short': shorter,
     'non-ascii': lambda msgid, **kwargs: 'é€😀' * (len(canon_ids(str(msgid))) % 4),
 }
 

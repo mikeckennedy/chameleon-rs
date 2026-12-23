@@ -122,7 +122,7 @@ listeners: dict[str, Callable[[], None]] = {}
 # Where `render_partial` looks: `'registered'` is chameleon_partials' own lookup, the registered
 # folder only. `'caller'`, the default, looks there first, then on the calling template's search
 # path, in its folder and in each folder above it, never outside its template tree
-# (`_files._folders`), so it only ever turns chameleon_partials' "not found" error into a render.
+# (`_files.search_folders`), so it only ever turns chameleon_partials' "not found" error into a render.
 PARTIAL_SEARCH = ('caller', 'registered')
 DEFAULT_SEARCH = 'caller'
 search_mode = DEFAULT_SEARCH
@@ -136,25 +136,25 @@ markdown_cache_size = DEFAULT_MARKDOWN_CACHE
 
 # A prefix as Chameleon matches it (`tales.match_prefix`), and Chameleon's own prefixes, which a
 # Markdown profile may not take.
-_PREFIX = re.compile(r'[a-z][a-z0-9\-_]*')
-_ID_PREFIX = re.compile(r'[A-Za-z0-9_-]*')
-_RESERVED = frozenset({'python', 'string', 'not', 'exists', 'import', 'structure', 'load'})
-_MARKDOWN_OPTIONS = frozenset({'raw_html', 'images', 'inline', 'heading_ids', 'classes', 'extensions', 'max_length'})
+TYPE_PREFIX = re.compile(r'[a-z][a-z0-9\-_]*')
+ID_PREFIX = re.compile(r'[A-Za-z0-9_-]*')
+RESERVED_PREFIXES = frozenset({'python', 'string', 'not', 'exists', 'import', 'structure', 'load'})
+MARKDOWN_OPTIONS = frozenset({'raw_html', 'images', 'inline', 'heading_ids', 'classes', 'extensions', 'max_length'})
 # A profile's default `max_length`, in characters: above a comment or a long page of
 # documentation. Converting costs a few hundred bytes a character: 100,000 cost about 25 MB
 # (130 MB at worst: thousands of references to one footnote), and a million near 250 MB, so a
 # handful of posted texts that long would cost gigabytes. Trusted long text sets a larger limit,
 # or None.
 MARKDOWN_MAX_LENGTH = 100_000
-_EXTENSIONS = ('table', 'strikethrough', 'tasklist', 'autolink', 'footnotes')
+MARKDOWN_EXTENSIONS = ('table', 'strikethrough', 'tasklist', 'autolink', 'footnotes')
 
 
-def _markdown_profile(name: object, options: Any) -> _native.MarkdownProfile:
+def markdown_profile(name: object, options: Any) -> _native.MarkdownProfile:
     """One validated profile: ``options`` is ``True`` (the defaults) or a mapping of them."""
-    if not isinstance(name, str) or not _PREFIX.fullmatch(name):
+    if not isinstance(name, str) or not TYPE_PREFIX.fullmatch(name):
         msg = f'markdown: profile names are expression prefixes (lowercase, like "md-comment"), not {name!r}'
         raise ValueError(msg)
-    if name in _RESERVED:
+    if name in RESERVED_PREFIXES:
         msg = f"markdown: {name!r} is one of Chameleon's own expression types"
         raise ValueError(msg)
     if options is True:
@@ -162,9 +162,9 @@ def _markdown_profile(name: object, options: Any) -> _native.MarkdownProfile:
     if not isinstance(options, Mapping):
         msg = f'markdown: the options for {name!r} must be a dict or True, not {options!r}'
         raise TypeError(msg)
-    unknown = set(options) - _MARKDOWN_OPTIONS
+    unknown = set(options) - MARKDOWN_OPTIONS
     if unknown:
-        msg = f'markdown: unknown option {min(unknown)!r} for {name!r} (one of {", ".join(sorted(_MARKDOWN_OPTIONS))})'
+        msg = f'markdown: unknown option {min(unknown)!r} for {name!r} (one of {", ".join(sorted(MARKDOWN_OPTIONS))})'
         raise ValueError(msg)
 
     def flag(key: str, default: bool) -> bool:
@@ -182,7 +182,7 @@ def _markdown_profile(name: object, options: Any) -> _native.MarkdownProfile:
     elif not isinstance(heading_ids, str):
         msg = f'markdown: heading_ids for {name!r} must be True, False or a prefix string, not {heading_ids!r}'
         raise TypeError(msg)
-    elif not _ID_PREFIX.fullmatch(heading_ids):
+    elif not ID_PREFIX.fullmatch(heading_ids):
         # comrak writes the prefix into `id` and `href` as it is.
         msg = f'markdown: heading_ids for {name!r} must be letters, digits, "-" and "_", not {heading_ids!r}'
         raise ValueError(msg)
@@ -196,11 +196,11 @@ def _markdown_profile(name: object, options: Any) -> _native.MarkdownProfile:
     if not isinstance(extensions, Mapping):
         msg = f'markdown: extensions for {name!r} must be a dict, not {extensions!r}'
         raise TypeError(msg)
-    if not set(extensions) <= set(_EXTENSIONS):
-        msg = f'markdown: extensions for {name!r} must map some of {", ".join(_EXTENSIONS)} to True or False, not {extensions!r}'
+    if not set(extensions) <= set(MARKDOWN_EXTENSIONS):
+        msg = f'markdown: extensions for {name!r} must map some of {", ".join(MARKDOWN_EXTENSIONS)} to True or False, not {extensions!r}'
         raise ValueError(msg)
     switches = {}
-    for key in _EXTENSIONS:
+    for key in MARKDOWN_EXTENSIONS:
         value = extensions.get(key, True)
         if not isinstance(value, bool):
             msg = f'markdown: extensions[{key!r}] for {name!r} must be True or False, not {value!r}'
@@ -232,7 +232,7 @@ def markdown_settings(markdown: object) -> dict[str, _native.MarkdownProfile]:
     if not isinstance(markdown, Mapping):
         msg = f'markdown must be True, False or a dict of profiles, not {markdown!r}'
         raise TypeError(msg)
-    return {name: _markdown_profile(name, options) for name, options in markdown.items()}
+    return {name: markdown_profile(name, options) for name, options in markdown.items()}
 
 
 # Names a `builtins` entry may not take: the template's own builtins, which macros, `template.*`
@@ -335,7 +335,7 @@ def changed(
     return {name: new(current or base) for name, current in slots.items()}
 
 
-_KEEP: Any = object()
+KEEP: Any = object()
 
 
 def first_configured() -> Optional[Settings]:
@@ -347,7 +347,7 @@ def first_configured() -> Optional[Settings]:
 
 
 def install(
-    *, partials_settings: Any = _KEEP, views_settings: Optional[Mapping[str, Optional[Settings]]] = None
+    *, partials_settings: Any = KEEP, views_settings: Optional[Mapping[str, Optional[Settings]]] = None
 ) -> None:
     """Sets the slots given (``None`` clears one): ``views_settings`` maps integration slot names
     (``VIEW_SLOTS``) to their new configuration."""
@@ -355,7 +355,7 @@ def install(
     from chameleon_rs import partials as partials_module
 
     with lock:
-        if partials_settings is not _KEEP:
+        if partials_settings is not KEEP:
             partials = partials_settings
         if views_settings:
             unknown = set(views_settings) - set(VIEW_SLOTS)
@@ -364,7 +364,7 @@ def install(
                 raise ValueError(msg)
             views = {**views, **views_settings}
         generation += 1
-        partials_module._configured(partials)
+        partials_module.settings_changed(partials)
         for listener in list(listeners.values()):
             listener()
 

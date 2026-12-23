@@ -67,19 +67,19 @@ prefixes: collections.Counter[str] = collections.Counter()
 python_exprs: list[str] = []
 failures: list[tuple[Path, str]] = []
 
-_orig_parser_call = tales.ExpressionParser.__call__
-_orig_python_translate = tales.PythonExpr.translate
+orig_parser_call = tales.ExpressionParser.__call__
+orig_python_translate = tales.PythonExpr.translate
 
 
 def recording_parser_call(self, expression):
     m = tales.match_prefix(expression)
     prefixes[m.group(1) if m else f'(default: {self.default})'] += 1
-    return _orig_parser_call(self, expression)
+    return orig_parser_call(self, expression)
 
 
 def recording_python_translate(self, expression, target):
     python_exprs.append(str(expression).strip())
-    return _orig_python_translate(self, expression, target)
+    return orig_python_translate(self, expression, target)
 
 
 tales.ExpressionParser.__call__ = recording_parser_call

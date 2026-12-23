@@ -474,7 +474,7 @@ fn convert_later<'py>(
     if !cx.render.awaits || !crate::awaiting::is_awaitable_with(value, Some(&cx.render.await_types))? {
         return Ok(None);
     }
-    let then = THEN.import(value.py(), "chameleon_rs._async", "_then")?;
+    let then = THEN.import(value.py(), "chameleon_rs._async", "then")?;
     Ok(Some(then.call1((value, convert()?))?))
 }
 

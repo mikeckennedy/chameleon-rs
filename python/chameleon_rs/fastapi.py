@@ -112,7 +112,7 @@ class FastAPIChameleonGenericException(ErrorPage, FastAPIChameleonException):
     ``template_file`` (with ``template_data``) and ``status_code``."""
 
 
-class _FastAPI(StarletteIntegration):
+class FastAPIIntegration(StarletteIntegration):
     name = 'fastapi'
     module = __name__
     error = FastAPIChameleonException
@@ -129,7 +129,7 @@ class _FastAPI(StarletteIntegration):
         return None
 
 
-_fastapi = _FastAPI()
+integration = FastAPIIntegration()
 
 
 def configure(
@@ -160,7 +160,7 @@ def configure(
     ``TypeError`` if ``app`` is not a FastAPI or Starlette application (an ``APIRouter`` is
     checked through the app that includes it).
     """
-    _fastapi.configure(
+    integration.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
@@ -185,7 +185,7 @@ def global_init(
     starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
 
     Raises ``FastAPIChameleonException`` if the folder is missing or not a directory."""
-    _fastapi.global_init(
+    integration.global_init(
         template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
     )
 
@@ -194,7 +194,7 @@ def clear() -> None:
     """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
     effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
     template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
-    _fastapi.clear()
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -205,18 +205,18 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     It cannot tell the mistake from a function routed raw on purpose whose ``@template``
     wrapper is used elsewhere (called from another view, or routed on another app): list such
     functions in ``ignore``."""
-    _fastapi.check_app(app)
-    _fastapi.check_views(app, ignore)
+    integration.check_app(app)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
+def sync_template_path() -> None:
     # `_settings.install` calls this after every change.
     global template_path
-    template_path = _fastapi.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # for a configuration made before this module was imported
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -224,13 +224,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``FastAPIChameleonException`` if nothing is configured.
     """
-    return _fastapi.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _fastapi.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -308,7 +308,7 @@ def template(
     chosen_type = content_type or mimetype
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _fastapi.decorate(f, template_file, chosen_type, status_code, concurrent, offload)
+        return integration.decorate(f, template_file, chosen_type, status_code, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 

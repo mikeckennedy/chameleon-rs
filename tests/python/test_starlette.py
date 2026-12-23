@@ -826,7 +826,7 @@ def test_check_walks_through_middleware(folder: Path) -> None:
 # --- Typing (checked by ty, not run) --------------------------------------------------------
 
 
-def _typing_checks() -> None:
+def typing_checks() -> None:
     @ours.template('home/index.pt')
     def view(request: Request) -> dict[str, Any]:
         return {'a': 1}

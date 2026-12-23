@@ -20,14 +20,14 @@ from collections.abc import Callable, Generator, Iterable
 from typing import Any, Optional, cast
 
 from chameleon_rs._match import CLASS_NAMES, MatchRewriter
-from chameleon_rs._names import BUILTINS, DEFAULTS, TARGET_LANGUAGE, _econtext
+from chameleon_rs._names import BUILTINS, DEFAULTS, TARGET_LANGUAGE, econtext_name
 from chameleon_rs._scan import (
-    _bindings,
-    _binds,
-    _declared_nonlocal,
-    _nonlocals,
-    _type_names,
     all_parameters,
+    binds_name,
+    declared_nonlocal,
+    names_bound,
+    nonlocal_names,
+    type_parameter_names,
     yields,
 )
 
@@ -61,7 +61,7 @@ def compile_expression(
     the template, so a template cannot be kept alive through its own expressions.
     """
     if constants is not None:
-        tree = _Constants(constants).visit(tree)
+        tree = ConstantKeeper(constants).visit(tree)
     rewriter = Rewriter(aliases_for(default_is_marker, attrs), template_builtins, local_names=local_names)
     body = rewriter.visit(tree.body)
     if rewriter.uses_locals:
@@ -99,14 +99,14 @@ def compile_code(
         # The render function is a generator: nothing runs (the caller checks `yields`).
         return None
     if constants is not None:
-        tree = _Constants(constants).visit(tree)
+        tree = ConstantKeeper(constants).visit(tree)
     # `attributes=False`: `obj.name` falling back to `obj['name']` is `PythonExpr`'s, which a
     # code block doesn't go through. (It would also turn `obj.name = 1` into an assignment to a
     # call, a `SyntaxError`.)
     rewriter = Rewriter({}, template_builtins, local_names=local_names, code_block=True, attributes=False)
-    rewriter.own_econtext = _binds(tree, 'econtext')
+    rewriter.own_econtext = binds_name(tree, 'econtext')
     body = rewriter.statements(tree.body)
-    bound_names.update(_bindings(body)[0])
+    bound_names.update(names_bound(body)[0])
     module = ast.fix_missing_locations(ast.Module(body=body, type_ignores=[]))
     return code_of(module, '<template code>', 'exec')
 
@@ -136,7 +136,7 @@ def function(
     bindings: list[ast.stmt] = [
         ast.Assign(
             targets=[ast.Name(id=local, ctx=ast.Store())],
-            value=ast.Subscript(value=_econtext(), slice=ast.Constant(DEFAULTS[local]), ctx=ast.Load()),
+            value=ast.Subscript(value=econtext_name(), slice=ast.Constant(DEFAULTS[local]), ctx=ast.Load()),
         )
         for local in sorted(rewriter.locals)
     ]
@@ -180,11 +180,11 @@ def namespace(lookup_attr: Callable[[Any, str], Any], defaults: dict[str, Any]) 
     return ns
 
 
-def _name_error(name: str) -> Any:
+def raise_name_error(name: str) -> Any:
     raise NameError(f'name {name!r} is not defined')
 
 
-class _ScopeNames:
+class ScopeNames:
     """``names.Point`` is the scope's ``Point``, looked up when the pattern is tried. Every
     attribute is a lookup (`__getattribute__`): the object has none of its own that a scope
     name could be mistaken for (``case names.x``, with ``names`` in the render data)."""
@@ -198,11 +198,11 @@ class _ScopeNames:
         econtext = object.__getattribute__(self, 'econtext')
         if name == CLASS_NAMES:
             # The caller is the class body trying the pattern, its locals the class's namespace.
-            return _ClassNames(econtext, sys._getframe(1).f_locals)
+            return ClassNames(econtext, sys._getframe(1).f_locals)
         return econtext.get_name(name)
 
 
-class _ClassNames:
+class ClassNames:
     """``names.__rs_class__.Point`` is the class body's ``Point`` if it is bound by then, and
     otherwise the scope's: what a read of a class's name is anywhere else in its body."""
 
@@ -220,11 +220,11 @@ class _ClassNames:
 
 
 # `__default` is a module global of Chameleon's generated code, which an expression can name.
-# The rest are our own: an expression naming one gets a `NameError` (see `_names._ours`).
+# The rest are our own: an expression naming one gets a `NameError` (see `_names.is_ours`).
 MODULE_GLOBALS = {
     '__default': sys.intern('__default__'),
-    '__rs_name_error': _name_error,
-    '__rs_names_of': _ScopeNames,
+    '__rs_name_error': raise_name_error,
+    '__rs_names_of': ScopeNames,
     '__rs_globals__': globals,
     '__rs_locals__': locals,
 }
@@ -261,7 +261,7 @@ class Rewriter(MatchRewriter):
         outermost = self.template_names is None
         if outermost:
             self.template_names = before
-        type_names = _type_names(node)
+        type_names = type_parameter_names(node)
         try:
             # Its type parameters are names for all of it but the decorators and the defaults.
             # Their bounds are evaluated in a scope that doesn't see its parameters, so they
@@ -278,14 +278,14 @@ class Rewriter(MatchRewriter):
                 if node.returns is not None:
                     node.returns = self.visit(node.returns)
                 self.class_names.append(None)
-                self.declared.append(_bindings(node.body)[1])
+                self.declared.append(names_bound(node.body)[1])
                 self.functions += 1
                 try:
                     # The function runs once a class being defined around it is bound. A
                     # name it or a function inside it declares `nonlocal` is a local of the
                     # function that binds it, not a store in the scope, which `nonlocal`
                     # can't name (`SyntaxError: no binding for nonlocal`, in Chameleon too).
-                    nonlocals = _nonlocals(node)
+                    nonlocals = nonlocal_names(node)
                     self.function_locals.append(nonlocals)
                     with self.plain(self.defining), self.plain(nonlocals):
                         node.body = self.statements(node.body)
@@ -388,7 +388,7 @@ class Rewriter(MatchRewriter):
             self.template_names = set(self.scopes[-1])
         try:
             # Its type parameters are names for the rest of it: `class Box[T](list[T])`.
-            with self.plain(_type_names(node)) as type_names:
+            with self.plain(type_parameter_names(node)) as type_names:
                 self.class_definition(node, type_names)
         finally:
             if outermost:
@@ -415,8 +415,8 @@ class Rewriter(MatchRewriter):
             self.bind(node.name)
         try:
             self.type_parameters(node)
-            names, global_names = _bindings(node.body, class_body=True)
-            self.class_names.append(names - global_names - _declared_nonlocal(node.body))
+            names, global_names = names_bound(node.body, class_body=True)
+            self.class_names.append(names - global_names - declared_nonlocal(node.body))
             self.declared.append(global_names)
             try:
                 node.body = self.statements(node.body)
@@ -435,7 +435,7 @@ class Rewriter(MatchRewriter):
         # later, as a bound is: once the name is bound, so `type Tree = list[Tree]` reads the
         # alias itself.
         self.bind(node.name.id)
-        with self.plain(_type_names(node)), self.annotation_scope():
+        with self.plain(type_parameter_names(node)), self.annotation_scope():
             node.type_params = [self.visit(param) for param in node.type_params]
             node.value = self.visit(node.value)
         return self.stored(node, [node.name.id])
@@ -558,7 +558,7 @@ def constant_key(value: Any) -> Any:
     return (type(value), value)
 
 
-_NO_OPS = frozenset({'RESUME', 'NOP', 'CACHE'})
+NO_OPS = frozenset({'RESUME', 'NOP', 'CACHE'})
 
 
 def fold(cache: dict[Any, Any], node: ast.expr) -> tuple[bool, Any]:
@@ -569,7 +569,7 @@ def fold(cache: dict[Any, Any], node: ast.expr) -> tuple[bool, Any]:
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         code = compile(ast.Expression(body=node), '<fold>', 'eval')
-    ops = [i for i in dis.get_instructions(code) if i.opname not in _NO_OPS]
+    ops = [i for i in dis.get_instructions(code) if i.opname not in NO_OPS]
     names = [op.opname for op in ops]
     # 3.12 and 3.13 have one instruction for it.
     if names in (['LOAD_CONST', 'RETURN_VALUE'], ['LOAD_SMALL_INT', 'RETURN_VALUE'], ['RETURN_CONST']):
@@ -577,7 +577,7 @@ def fold(cache: dict[Any, Any], node: ast.expr) -> tuple[bool, Any]:
     return False, None
 
 
-class _Constants(ast.NodeTransformer):
+class ConstantKeeper(ast.NodeTransformer):
     def __init__(self, cache: dict[Any, Any]) -> None:
         self.cache = cache
 

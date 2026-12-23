@@ -956,7 +956,7 @@ back to that Python whenever its preconditions do not hold. Measurements: plan.m
   `__html__` is `str(self)`); with the default translation function (`simple_translate`,
   checked by identity, so an `encoding` wrapper or a user function takes the call), a
   non-string value converts by reading its `default` and `mapping` attributes natively, once
-  each, a true `mapping` being interpolated by `chameleon_rs.i18n._interpolate` with the values
+  each, a true `mapping` being interpolated by `chameleon_rs.i18n.interpolate_mapping` with the values
   read (the regex substitution itself); exact `callableint`/`callablestr` skip the attribute reads (their classes have
   none). Escaping finds gate and replaced characters eight bytes at a time (SWAR in safe
   Rust; a property test checks it against the byte rule); the output buffer gets an eighth
@@ -1059,7 +1059,7 @@ chameleon_partials at `f54ca1a` on Chameleon (its `render_partial` calls
   either is lowered to the ordinary Python call, not a native frame.
 - **Per render, once:** a call site's resolution (keyed by the site, the function object and
   the path, identity first, then string equality for computed paths) and a template's
-  preparation (`_prepare`: the defaults, `cook_check()`, the compilation) are made on first
+  preparation (`prepare`: the defaults, `cook_check()`, the compilation) are made on first
   use in a render and reused for the rest of it, so `auto_reload` checks a partial's file once
   per render, not per call. Templates that cannot run as frames (another engine's, a text file
   template, which returns bytes, a `_render` function, an overridden `render`) are called as
@@ -1139,8 +1139,8 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   attributes, on-error handlers. Values computed inside an expression are not awaited
   (`coro().title` is the coroutine's attribute), nor is a native partial's keyword argument
   until the partial writes it. A value is awaited once: an awaitable result is a value.
-  *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async._Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
-  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaiting::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `_Once` wrapping pass (`await_once`).
+  *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async.Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
+  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaiting::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `Once` wrapping pass (`await_once`).
   *(Amended 2026-12-03:)* `Running` keeps the VM state as `Option<VmState>` and `drive` moves it onto its own stack frame while the VM runs, as a synchronous render keeps it. Left in the pyclass's heap box, its distance from the VM's stack variables depended on the caller's stack depth and the process's address layout, and in many layouts the VM's stores to it falsely aliased its loads from the stack: served on Linux arm64, the VM loop took up to ~28% longer under `await` than driven by `send(None)`, varying per process. `__traverse__` checks for the state anyway (PyO3 skips it while `drive` holds the borrow).
 - **Delegation (PEP 380).** `await_iter`: `type(v).__await__(v)` (a non-iterator result is
   `TypeError("__await__() returned non-iterator of type ...")`), or the iterable coroutine
@@ -1172,8 +1172,8 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   traversal of an object borrowed mutably (a running render), which only delays collection.
 - **Recursion budget.** An async render's frames are not on the interpreter's stack, but its
   caller awaits it: while it runs, the stack is the event loop's, then the coroutines awaiting
-  it, then `render_async` and `_render_async`. `frame_budget` walks `sys._getframe` there as in
-  a sync render, with one frame less reserve for `_render_async`, so a macro recursing until
+  it, then `render_async` and `render_async_with`. `frame_budget` walks `sys._getframe` there as in
+  a sync render, with one frame less reserve for `render_async_with`, so a macro recursing until
   `tal:on-error` catches the `RecursionError` renders as many levels as `render` called in
   place of `await render_async(...)`. (It was once the recursion limit less a fixed 64, which
   rendered fewer levels than Chameleon; the async tests now render Chameleon's reference at
@@ -1471,16 +1471,16 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   wrapper of that function (a view registered raw on purpose and also decorated on another
   route). The error, `web.DecoratorOrderError` (a `TemplateError`), names each view, its file
   and line, its route and the fix. `configure(app=...)` and `global_init(..., app=...)` hook
-  the check into the app once (`_views._watched`):
+  the check into the app once (`_views.watched_apps`):
   - **FastAPI/Starlette:** `app.router.lifespan_context` is wrapped, so the check runs inside
     the lifespan startup (Uvicorn/Granian report a failed startup and exit; a `TestClient`
     entered with `with` raises it); and `app.build_middleware_stack` is wrapped so the built
-    stack sits behind a `_FirstRequestCheck` that runs the check on the first HTTP/WebSocket
+    stack sits behind a `FirstRequestCheck` that runs the check on the first HTTP/WebSocket
     request when no lifespan ran (a server with lifespan off, a test client not entered,
     a mounted sub-app, whose lifespan Starlette never runs) and then puts the real stack back.
     Raising from `build_middleware_stack` itself was rejected: it runs on the lifespan scope
     too, and Uvicorn's `lifespan="auto"` treats an exception there as "lifespan unsupported"
-    and serves anyway. `_FirstRequestCheck.app` is the real stack, so FastAPI's
+    and serves anyway. `FirstRequestCheck.app` is the real stack, so FastAPI's
     OpenTelemetry detection walks through it.
   - **Flask:** there is no start event, so the earliest reliable hook is the first request:
     `app.wsgi_app` is replaced by a one-shot guard that runs the check and, once it passed,
@@ -1532,7 +1532,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `make_response` (`HTMLResponse`), `routes` (the walk over `Route`, `WebSocketRoute`, `Mount`,
   `Host`, `Router`, sub-apps, FastAPI's lazily included routers, and `HTTPEndpoint` classes
   expanded into their handler methods), `check_app`, and `watch` (the lifespan wrapper plus the
-  `_FirstRequestCheck` middleware-stack guard). `chameleon_rs.fastapi._FastAPI` subclasses it
+  `FirstRequestCheck` middleware-stack guard). `chameleon_rs.fastapi.FastAPIIntegration` subclasses it
   with fastapi-chameleon's names, `fastapi.Response` and the FastAPI wording of the `TypeError`.
   The FastAPI module therefore imports `chameleon_rs.starlette` (FastAPI depends on Starlette);
   the Starlette module never imports FastAPI.
@@ -1549,7 +1549,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `TemplateNotFound(TemplateError, ValueError, LookupError)` is raised by `Templates` only, for
   a missing template (checked against its folders before loading); the loaders and the other
   integrations keep Chameleon's plain `ValueError`. Error pages get `view_context` too (`{**extra, **data}`). The debug event's
-  template is a `_DebugTemplate` proxy adding Jinja's `name`. `Templates.globals` mirrors
+  template is a `DebugTemplate` proxy adding Jinja's `name`. `Templates.globals` mirrors
   `env.globals` (`{**globals, **context}`, `url_for` there by default). The route walk follows
   `.app` through middleware below `Mount` / `Host`.
 - **Settings:** `VIEW_SLOTS = ('flask', 'starlette', 'fastapi')`;
@@ -1558,7 +1558,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
 
 ## Integrations amendments: Robyn (2026-10-22)
 
-- **`chameleon_rs.robyn`** is chameleon-robyn's API on `_views`, with `_Robyn(Integration)`
+- **`chameleon_rs.robyn`** is chameleon-robyn's API on `_views`, with `RobynIntegration(Integration)`
   supplying `is_response` (`robyn.Response` only, as the original), `make_response`
   (`Response(status_code, description=html, headers=Headers({'Content-Type':
   f'{content_type}; charset=utf-8'}))`), `routes` and `watch`. Where chameleon-robyn differs
@@ -1579,7 +1579,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   store it in `Route.function.handler`; `routes(app)` walks `type(app.router).get_routes(...)`
   (class method, bypassing the guard below) and the shared `__wrapped__` walk does the rest.
   `include_router` copies a SubRouter's routes into the app's table, so they are covered.
-  `_Robyn.watch_app` installs two instance-attribute guards: `app.start` (the check runs in
+  `RobynIntegration.watch_app` installs two instance-attribute guards: `app.start` (the check runs in
   the main process before `run_processes`, so the app fails to start) and
   `app.router.get_routes` (read by `start()` and by `robyn.testing.TestClient.__init__`, which
   never starts the app). Only `start()` passing is final: it removes both guards. The
@@ -1637,7 +1637,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   (`to_asgi_response` renders while building the response, on the loop). An async `Template`
   (rendering in a custom `ASGIResponse`) was not built: it leans on internals 3.0 is moving.
   Async rendering is the decorator layer's.
-- **Decorator layer** on `_views` (`_Litestar(Integration)`), overriding `decorate` because
+- **Decorator layer** on `_views` (`LitestarIntegration(Integration)`), overriding `decorate` because
   Litestar reads the handler's signature: the wrapper gets `__signature__` and `__annotations__`
   with the handler's parameters, return annotation `litestar.Response` (else a `-> dict` handler
   is a JSON route: `media_type` JSON and a possible return DTO) and, when the handler has none,
@@ -1660,7 +1660,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `app.routes` (`HTTPRoute.route_handlers`, websocket/ASGI routes' `route_handler`), unwrapping
   Litestar's `AsyncCallable` (`sync_to_thread`) and bound `Controller` methods. A `Litestar` app
   cannot be weakly referenced (`__slots__`), so "already watched" is the presence of the hook,
-  not `_views._watched`.
+  not `_views.watched_apps`.
 - **Settings:** `VIEW_SLOTS` gains `litestar`; process-wide, as the others.
 - **litestar-chameleon** (third party) is not mapped by `compat.install()` (there is no
   built-in with its API); its suite runs on the compat alias in `make test-integration`
@@ -2064,7 +2064,7 @@ then `render()` setup moves into Rust while the classes stay subclassable.
   and resumes with the result. Only final values are awaited: `coro().title` is an
   `AttributeError` on the coroutine; `tal:condition="coro()"` is awaited before the truth test.
   `structure:` and `markdown:` of an awaitable make their final value a coroutine that awaits
-  it and then converts (`_async._then`), so `${structure: coro()}` renders the result.
+  it and then converts (`_async.then`), so `${structure: coro()}` renders the result.
   Async iterables in `repeat`: not supported (Phase 11; see its amendments). Nested renders that go through Python
   (a fallback expression calling another template) stay synchronous. PyO3's
   `experimental-async` is not used: it drives Rust futures, not Python awaitables.

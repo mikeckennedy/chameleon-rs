@@ -234,7 +234,7 @@ impl<'py> Partials<'py> {
             }
         }
         let py = func.py();
-        let template = TARGET.import(py, "chameleon_rs.partials", "_target")?.call1((func, path))?;
+        let template = TARGET.import(py, "chameleon_rs.partials", "target_template")?.call1((func, path))?;
         let target = if template.is_none() { None } else { self.prepare(&template)? };
         let mut sites = self.sites.borrow_mut();
         if let Some(entry) = sites.iter_mut().find(|e| e.site == site && e.func.is(func)) {
@@ -246,7 +246,7 @@ impl<'py> Partials<'py> {
         Ok(target)
     }
 
-    /// `chameleon_rs.partials._prepare(template)`, once per template per render (so
+    /// `chameleon_rs.partials.prepare(template)`, once per template per render (so
     /// `auto_reload` checks a file at most once per render).
     fn prepare(&self, template: &Bound<'py, PyAny>) -> PyResult<Option<Rc<Target<'py>>>> {
         let key = template.as_ptr() as usize;
@@ -254,7 +254,7 @@ impl<'py> Partials<'py> {
             return Ok(Some(Rc::clone(target)));
         }
         let py = template.py();
-        let prepared = PREPARE.import(py, "chameleon_rs.partials", "_prepare")?.call1((template,))?;
+        let prepared = PREPARE.import(py, "chameleon_rs.partials", "prepare")?.call1((template,))?;
         if prepared.is_none() {
             return Ok(None);
         }

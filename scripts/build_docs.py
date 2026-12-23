@@ -22,13 +22,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-_SCRIPTS = Path(__file__).resolve().parent
-PKG_DIR = _SCRIPTS.parent  # dir holding pyproject.toml + great-docs.yml
+SCRIPTS = Path(__file__).resolve().parent
+PKG_DIR = SCRIPTS.parent  # dir holding pyproject.toml + great-docs.yml
 SITE = PKG_DIR / 'great-docs' / '_site'
 DEST = PKG_DIR / 'site'
 
 
-def _site_url() -> str:
+def site_url() -> str:
     cfg = PKG_DIR / 'great-docs.yml'
     if not cfg.is_file():
         return ''
@@ -36,7 +36,7 @@ def _site_url() -> str:
     return m.group(1).strip() if m else ''
 
 
-def _md_title(md_file: Path, fallback: str) -> str:
+def md_title(md_file: Path, fallback: str) -> str:
     """The first ``# Heading`` of a rendered ``.md`` page."""
     if md_file.is_file():
         for line in md_file.read_text(encoding='utf-8').splitlines():
@@ -45,7 +45,7 @@ def _md_title(md_file: Path, fallback: str) -> str:
     return fallback
 
 
-def _append_llms_sections(dest: Path, base: str) -> None:
+def append_llms_sections(dest: Path, base: str) -> None:
     """Add the pages Great Docs (0.18.0) leaves out of ``llms.txt``: it lists only ``### API Reference``."""
     llms = dest / 'llms.txt'
     quarto_yml = PKG_DIR / 'great-docs' / '_quarto.yml'
@@ -87,7 +87,7 @@ def _append_llms_sections(dest: Path, base: str) -> None:
         for rel in re.findall(rf'href:\s*({sec_id}/\S+?)\.qmd\b', sec_match.group(1)):
             if rel.endswith('/index'):
                 continue
-            title = _md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
+            title = md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
             extra.append(f'- [{title}]({base}{rel}.html)')
         extra.append('')
 
@@ -110,9 +110,9 @@ def _append_llms_sections(dest: Path, base: str) -> None:
     print('  llms.txt: appended User Guide, Language Reference, Recipes and skill links')
 
 
-def _postprocess(dest: Path) -> None:
+def postprocess(dest: Path) -> None:
     """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses."""
-    _append_llms_sections(dest, _site_url())
+    append_llms_sections(dest, site_url())
 
     # Published links use the names Great Docs gave a class's member pages up to 0.13,
     # `PageTemplate.render.html`; they are now `chameleon_rs.PageTemplate.render.html`.
@@ -123,7 +123,7 @@ def _postprocess(dest: Path) -> None:
             continue
         old.write_text(
             f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>\n'
-            f'<link rel="canonical" href="{_site_url()}reference/{page.name}">\n'
+            f'<link rel="canonical" href="{site_url()}reference/{page.name}">\n'
             f'<meta http-equiv="refresh" content="0; url={page.name}">\n'
             f'</head><body><p>This page is now <a href="{page.name}">{page.name}</a>.</p></body></html>\n',
             encoding='utf-8',
@@ -153,7 +153,7 @@ def main() -> int:
     if DEST.exists():
         shutil.rmtree(DEST)
     shutil.copytree(SITE, DEST)
-    _postprocess(DEST)
+    postprocess(DEST)
     print(f'Mirrored -> {DEST} ({sum(1 for p in DEST.rglob("*") if p.is_file())} files)')
     return 0
 

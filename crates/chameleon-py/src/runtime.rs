@@ -28,7 +28,7 @@ use crate::eval::{eval, eval_emitted};
 use crate::macros::{Macro, MacroInclude, SlotFill};
 use crate::objects;
 use crate::program::{Program, record_error};
-use crate::render::{Cx, FrameCx, Helpers, Namespace, RenderCtx};
+use crate::render::{Cx, FrameCx, FrameI18n, Namespace, RenderCtx};
 use crate::repeat::RepeatDict;
 use crate::scope::Scope;
 
@@ -595,7 +595,7 @@ impl<const ASYNC: bool> Errors for PyRuntime<'_, '_, ASYNC> {
     /// reserve of 4 is measured: infinite macro recursion then fails at Chameleon's depth.
     ///
     /// An asynchronous render has one frame more on the stack than `render` called in its place
-    /// (`render_async` and `_render_async`), so it reserves one less and stops at the same depth.
+    /// (`render_async` and `render_async_with`), so it reserves one less and stops at the same depth.
     fn frame_budget(&mut self) -> usize {
         let py = self.py;
         let reserve = if ASYNC { 3 } else { 4 };
@@ -996,7 +996,7 @@ impl<const ASYNC: bool> PyRuntime<'_, '_, ASYNC> {
                     || h.context != i18n.context
                     || target(&h.target_language) != target(&i18n.target_language) =>
             {
-                Some(Box::new(Helpers {
+                Some(Box::new(FrameI18n {
                     domain: h.domain.as_deref().map(|d| self.source_str(d)).transpose()?,
                     context: h.context.as_deref().map(|c| self.source_str(c)).transpose()?,
                     target_language: h

@@ -155,7 +155,7 @@ def test_macro_recursion_is_not_caught_by_on_error() -> None:
         run(asynchronous())
 
 
-_partial_count = iter(range(10**9))
+partial_count = iter(range(10**9))
 
 
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -164,7 +164,7 @@ def test_generated_partials_render_async_like_chameleon_partials(body: str, in_l
     import chameleon_partials
     import chameleon_rs._settings
 
-    name = f'a{next(_partial_count)}.pt'
+    name = f'a{next(partial_count)}.pt'
     with open(os.path.join(fuzz.PARTIALS_DIR, name), 'w') as f:
         f.write(body)
     call = '${render_partial("%s", %s)}' % (name, ', '.join(f'{k}={k}' for k in fuzz.VARIABLES))  # noqa: UP031
@@ -304,23 +304,23 @@ def aw_node(depth: int) -> Any:
     return st.one_of(text, aw_element(depth), aw_guarded(depth), aw_macro(depth), aw_i18n(depth))
 
 
-def _sync_aw(v: Any) -> Any:
+def aw_called(v: Any) -> Any:
     return v
 
 
-def _sync_boom() -> Any:
+def boom_called() -> Any:
     raise LookupError('boom')
 
 
-def _async_boom() -> Any:
+def boom_awaited() -> Any:
     return aw_raise(LookupError('boom'))
 
 
 # The same names as the async helpers (a render error's message lists the arguments).
-_sync_aw.__name__ = _sync_aw.__qualname__ = 'aw'
+aw_called.__name__ = aw_called.__qualname__ = 'aw'
 
 
-_sync_boom.__name__ = _sync_boom.__qualname__ = _async_boom.__name__ = _async_boom.__qualname__ = 'boom'
+boom_called.__name__ = boom_called.__qualname__ = boom_awaited.__name__ = boom_awaited.__qualname__ = 'boom'
 
 
 def _translate(msgid: Any, mapping: Any = None, default: Any = None, **kw: Any) -> Any:
@@ -333,7 +333,7 @@ def test_awaitables_at_every_position_render_like_chameleon(body: str) -> None:
     async def asynchronous() -> Any:
         try:
             return await chameleon_rs.PageTemplate(body).render_async(
-                **fuzz.VARIABLES, aw=aw, boom=_async_boom, translate=_translate
+                **fuzz.VARIABLES, aw=aw, boom=boom_awaited, translate=_translate
             )
         except Exception as e:  # noqa: BLE001
             return e
@@ -343,8 +343,8 @@ def test_awaitables_at_every_position_render_like_chameleon(body: str) -> None:
             chameleon_render(
                 lambda: chameleon.PageTemplate(body),
                 **fuzz.VARIABLES,
-                aw=_sync_aw,
-                boom=_sync_boom,
+                aw=aw_called,
+                boom=boom_called,
                 translate=_translate,
             )
         )
@@ -365,7 +365,7 @@ def test_value_positions() -> None:
         '<input checked="${aw(True)}"/><input checked="${aw(False)}"/><p tal:omit-tag="aw(1)">o</p>'
         '</div>'
     )
-    want = chameleon.PageTemplate(body)(aw=_sync_aw, lt='<')
+    want = chameleon.PageTemplate(body)(aw=aw_called, lt='<')
     assert '<p>yes</p>' in want and '<b>kept</b>' in want and '<u/>' in want
     assert run(PageTemplate(body).render_async(aw=aw, lt='<')) == want
 
@@ -407,7 +407,7 @@ def test_suspends_inside_macros_slots_partials_and_on_error(tmp_path: Path, conf
         '<div metal:use-macro="aw(layout.macros[\'page\'])"><div metal:fill-slot="body">S${aw("fill")}'
         '${render_partial("p.pt", x=aw("px"), y=aw("py"), aw=aw)}</div></div>'
     )
-    want = page.render(aw=_sync_aw, boom=lambda: {}['k'], layout=layout)
+    want = page.render(aw=aw_called, boom=lambda: {}['k'], layout=layout)
     assert want.startswith('<html><b>L</b><div>Sfill<em>px|py<i>1</i>')
     assert want.endswith('<p>caught KeyError</p></html>')
     assert run(page.render_async(aw=aw, boom=lambda: aw_raise(KeyError('k')), layout=layout)) == want
@@ -517,13 +517,13 @@ def test_builtin_subclasses_with_await_are_awaited() -> None:
     assert run(page.render_async(s=AwaitableStr('x'), d=AwaitableDict(k=1))) == '<p>awaited str|awaited dict</p>'
 
 
-async def _later(value: Any) -> Any:
+async def later_value(value: Any) -> Any:
     await asyncio.sleep(0)
     return value
 
 
 @concurrent
-async def _later_concurrent(value: Any) -> Any:
+async def later_concurrent(value: Any) -> Any:
     await asyncio.sleep(0)
     return value
 
@@ -541,7 +541,7 @@ async def _later_concurrent(value: Any) -> Any:
 def test_structure_of_an_awaitable_is_awaited(source: str, expected: str) -> None:
     # Marked as markup before it is awaited, it would be written raw as `<coroutine object ...>`.
     async def main() -> str:
-        return await PageTemplate(source).render_async(x='<b>x</b>', later=_later, soon=_later_concurrent)
+        return await PageTemplate(source).render_async(x='<b>x</b>', later=later_value, soon=later_concurrent)
 
     with warnings.catch_warnings():
         # A coroutine that never ran warns when collected.
@@ -602,7 +602,7 @@ def test_code_blocks_and_globals_across_suspensions() -> None:
         '<div metal:define-macro="m" tal:define="global g aw(\'G\')">${aw(g)}</div>'
         "<p metal:use-macro=\"macros['m']\"/>${g}${aw(econtext.get('g'))}"
     )
-    want = chameleon.PageTemplate(body)(aw=_sync_aw)
+    want = chameleon.PageTemplate(body)(aw=aw_called)
     assert run(PageTemplate(body).render_async(aw=aw)) == want
 
 
@@ -627,12 +627,12 @@ def test_render_overrides_in_subclasses_are_honoured(tmp_path: Path) -> None:
 # -- The coroutine protocol ------------------------------------------------------------------
 
 
-def _awaitable(body: str, **kw: Any) -> Any:
+def render_awaitable(body: str, **kw: Any) -> Any:
     return chameleon_rs._native.render_page_async(PageTemplate(body), None, kw)
 
 
 def test_protocol_send_none_and_stop_iteration() -> None:
-    a = _awaitable('a${x}b', x=1)
+    a = render_awaitable('a${x}b', x=1)
     with pytest.raises(StopIteration) as stop:
         a.send(None)
     assert stop.value.value == 'a1b'
@@ -642,11 +642,11 @@ def test_protocol_send_none_and_stop_iteration() -> None:
 
 def test_protocol_send_non_none_to_a_fresh_render() -> None:
     with pytest.raises(TypeError, match='just-started'):
-        _awaitable('x').send(1)
+        render_awaitable('x').send(1)
 
 
 def test_protocol_send_non_none_to_a_fresh_render_leaves_it_usable() -> None:
-    a = _awaitable('a${x}', x=1)
+    a = render_awaitable('a${x}', x=1)
     with pytest.raises(TypeError, match='just-started'):
         a.send(1)
     with pytest.raises(StopIteration) as stop:
@@ -660,7 +660,7 @@ def test_protocol_values_are_sent_through() -> None:
             got = yield 'question'
             return got * 2
 
-    a = _awaitable('<p>${w}</p>', w=Waiter())
+    a = render_awaitable('<p>${w}</p>', w=Waiter())
     assert a.send(None) == 'question'
     with pytest.raises(StopIteration) as stop:
         a.send(21)
@@ -673,7 +673,7 @@ def test_protocol_throw_reaches_on_error_and_the_render_continues() -> None:
             yield 'waiting'
             return 'never'
 
-    a = _awaitable('<p tal:on-error="error.type.__name__">${w}</p>!', w=Waiter())
+    a = render_awaitable('<p tal:on-error="error.type.__name__">${w}</p>!', w=Waiter())
     a.send(None)
     with pytest.raises(StopIteration) as stop:
         a.throw(ValueError('thrown'))
@@ -681,7 +681,7 @@ def test_protocol_throw_reaches_on_error_and_the_render_continues() -> None:
 
 
 def test_protocol_throw_cancellation_passes_on_error() -> None:
-    a = _awaitable('<p tal:on-error="string:caught">${w}</p>', w=asyncio.sleep(0))
+    a = render_awaitable('<p tal:on-error="string:caught">${w}</p>', w=asyncio.sleep(0))
     a.send(None)
     with pytest.raises(asyncio.CancelledError):
         a.throw(asyncio.CancelledError())
@@ -691,15 +691,15 @@ def test_protocol_throw_cancellation_passes_on_error() -> None:
 
 def test_protocol_throw_into_a_fresh_render_and_legacy_signature() -> None:
     with pytest.raises(KeyError):
-        _awaitable('x').throw(KeyError)
+        render_awaitable('x').throw(KeyError)
     with pytest.raises(KeyError):
-        _awaitable('x').throw(KeyError, KeyError('k'), None)
+        render_awaitable('x').throw(KeyError, KeyError('k'), None)
     with pytest.raises(TypeError):
-        _awaitable('x').throw(1)
+        render_awaitable('x').throw(1)
 
 
 def test_protocol_throw_instance_with_a_value_is_a_type_error() -> None:
-    a = _awaitable('x')
+    a = render_awaitable('x')
     with pytest.raises(TypeError, match='instance exception may not have a separate value'):
         a.throw(KeyError('k'), 1)
 
@@ -718,7 +718,7 @@ def test_protocol_close_closes_the_awaited_value() -> None:
             closed.append(True)
 
     coro = waiting()
-    a = _awaitable('${w}', w=coro)
+    a = render_awaitable('${w}', w=coro)
     a.send(None)
     a.close()
     assert closed == [True]
@@ -740,7 +740,7 @@ def test_protocol_throw_generator_exit_closes_the_delegate() -> None:
         finally:
             closed.append(True)
 
-    a = _awaitable('${w}', w=waiting())
+    a = render_awaitable('${w}', w=waiting())
     a.send(None)
     with pytest.raises(GeneratorExit):
         a.throw(GeneratorExit())
@@ -757,7 +757,7 @@ def test_protocol_re_entry_is_an_error() -> None:
             return str(e)
         return 'no error'
 
-    a = _awaitable('${f()}', f=reenter)
+    a = render_awaitable('${f()}', f=reenter)
     holder.append(a)
     with pytest.raises(StopIteration) as stop:
         a.send(None)
@@ -851,7 +851,7 @@ def test_many_renders_on_one_loop_keep_their_output_apart() -> None:
         return await asyncio.gather(*(one(n) for n in range(300)))
 
     for n, out in run(main()):
-        assert out == page.render(aw=_sync_aw, n=n, render_partial=''), n
+        assert out == page.render(aw=aw_called, n=n, render_partial=''), n
         assert out.count(f'<li>{n}:') == n % 5
 
 
@@ -954,7 +954,7 @@ def test_suspended_and_cancelled_renders_leave_no_cycles() -> None:
         run(main())
     # Suspended renders dropped without being driven to the end, too.
     for _ in range(2000):
-        a = _awaitable('${w}${w2}', w=aw(1), w2=asyncio.sleep(0))
+        a = render_awaitable('${w}${w2}', w=aw(1), w2=asyncio.sleep(0))
         a.send(None)
         del a
     gc.collect()
@@ -968,7 +968,7 @@ def test_a_suspended_render_in_a_cycle_is_collected() -> None:
 
     holder = Holder()
     coro = aw(1)
-    a = _awaitable('${h}${w}', h=holder, w=coro)
+    a = render_awaitable('${h}${w}', h=holder, w=coro)
     holder.render = a  # the render holds the holder (its scope), the holder holds the render
     ref = weakref.ref(holder)
     a.send(None)
@@ -1002,7 +1002,7 @@ def test_values_dropped_when_a_render_ends_may_use_its_awaitable() -> None:
     assert errors == []
 
 
-def _gc_over_visits(obj: Any) -> list[str]:
+def gc_over_visits(obj: Any) -> list[str]:
     """Referents of `obj` that the collector would see visited more often (by every tracked
     object) than they have references: `tp_traverse` must visit each reference once."""
     import collections
@@ -1033,7 +1033,7 @@ def _gc_over_visits(obj: Any) -> list[str]:
     return bad
 
 
-class _Pending:
+class PendingOnce:
     def __await__(self) -> Any:
         yield 'pending'
         return 'done'
@@ -1051,7 +1051,7 @@ def test_gc_visits_each_reference_once_while_suspended(tmp_path: Path, configure
         '<p metal:use-macro="layout.macros[\'m\']"><b metal:fill-slot="s">${aw(4)}</b></p>'
     )
     layout = PageTemplateFile(str(tmp_path / 'layout.pt'))
-    a = chameleon_rs._native.render_page_async(page, None, {'aw': lambda v: _Pending(), 'layout': layout})
+    a = chameleon_rs._native.render_page_async(page, None, {'aw': lambda v: PendingOnce(), 'layout': layout})
     assert isinstance(a, chameleon_rs._native.RenderAwaitable)
     steps = 0
     while True:
@@ -1060,7 +1060,7 @@ def test_gc_visits_each_reference_once_while_suspended(tmp_path: Path, configure
         except StopIteration:
             break
         steps += 1
-        assert _gc_over_visits(a) == [], steps
+        assert gc_over_visits(a) == [], steps
     assert steps >= 6
 
 
@@ -1076,7 +1076,7 @@ def test_gc_visits_each_reference_once_while_filling_and_close() -> None:
         assert isinstance(a, chameleon_rs._native.RenderAwaitable)
         a.send(None)  # the VM finishes; the first task is awaited
         await asyncio.sleep(0)  # the tasks start
-        assert _gc_over_visits(a) == []
+        assert gc_over_visits(a) == []
         tasks = [t for t in asyncio.all_tasks() if t is not asyncio.current_task()]
         assert len(tasks) == 2
         a.close()
@@ -1133,11 +1133,11 @@ def test_a_render_in_a_cycle_through_a_slot_bodys_code_block_names_is_collected(
         render: Any
 
     holder = Holder()
-    a = chameleon_rs._native.render_page_async(page, None, {'pending': _Pending, 'layout': layout, 'holder': holder})
+    a = chameleon_rs._native.render_page_async(page, None, {'pending': PendingOnce, 'layout': layout, 'holder': holder})
     assert isinstance(a, chameleon_rs._native.RenderAwaitable)
     holder.render = a
     a.send(None)
-    assert _gc_over_visits(a) == []
+    assert gc_over_visits(a) == []
     ref = weakref.ref(holder)
     del a, holder
     gc.collect()

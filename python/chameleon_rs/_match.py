@@ -8,11 +8,11 @@ from __future__ import annotations
 import ast
 from typing import cast
 
-from chameleon_rs._names import BUILTINS, NameRewriter, _global, _globals
-from chameleon_rs._scan import _captures
+from chameleon_rs._names import BUILTINS, NameRewriter, own_global, own_globals
+from chameleon_rs._scan import captures
 
 # The plain name a `match` statement's patterns read the scope's names through (see
-# `MatchRewriter.visit_Match`). Ours (`_names._ours`), and not mangled in a class: it ends in `__`.
+# `MatchRewriter.visit_Match`). Ours (`_names.is_ours`), and not mangled in a class: it ends in `__`.
 SCOPE_NAMES = '__rs_names__'
 # Its attribute for the names of the class body trying the pattern. No scope name can be this
 # one: a name starting with `__` is never looked up in the scope.
@@ -36,13 +36,13 @@ class MatchRewriter(NameRewriter):
             self.scope_names = before
         if not used:
             return node
-        names = ast.Call(func=_global('__rs_names_of', self.in_class()), args=[self.econtext()], keywords=[])
+        names = ast.Call(func=own_global('__rs_names_of', self.in_class()), args=[self.econtext()], keywords=[])
         target: ast.expr = ast.Name(id=SCOPE_NAMES, ctx=ast.Store())
         if self.code_block:
             # A global of the render's namespace, wherever the `match` is: an assignment
             # would make it an attribute of a class, or a local of a function that a `match`
             # in a class inside that function then reads unbound.
-            target = ast.Subscript(value=_globals(), slice=ast.Constant(SCOPE_NAMES), ctx=ast.Store())
+            target = ast.Subscript(value=own_globals(), slice=ast.Constant(SCOPE_NAMES), ctx=ast.Store())
         return [ast.Assign(targets=[target], value=names), node]
 
     def visit_MatchClass(self, node: ast.MatchClass) -> ast.AST:
@@ -81,7 +81,7 @@ class MatchRewriter(NameRewriter):
         # one named like a builtin is stored too (`case {"id": id}`), and a case whose guard is
         # false stores nothing. In a class, whose code is Python's, a pattern that matches binds
         # its captures whatever its guard then says.
-        names = list(dict.fromkeys(_captures(node.pattern)))
+        names = list(dict.fromkeys(captures(node.pattern)))
         node.pattern = self.visit(node.pattern)
         if node.guard is not None:
             with self.plain(names):

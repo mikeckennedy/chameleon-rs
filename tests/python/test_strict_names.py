@@ -93,7 +93,7 @@ def test_remembered_names_are_bounded(folder: Path) -> None:
     assert settings is not None
     for i in range(3000):
         assert chameleon_rs.flask.render('./' * (i % 3) + 'sub/' + '/' * i + 'p.pt', x=i) == f'<p>{i}</p>'
-    assert 0 < len(settings.loader.__dict__['_rs_names']) <= chameleon_rs._views._NAMES_LIMIT
+    assert 0 < len(settings.loader.__dict__['_rs_names']) <= chameleon_rs._views.NAMES_LIMIT
     assert len(settings.loader.registry) == 1
 
 

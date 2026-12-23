@@ -352,7 +352,7 @@ static INTERPOLATE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 /// return default
 /// ```
 ///
-/// A true `mapping` is interpolated by `chameleon_rs.i18n._interpolate` with the values
+/// A true `mapping` is interpolated by `chameleon_rs.i18n.interpolate_mapping` with the values
 /// already read, so each attribute is read once, as in the Python function.
 fn simple_translate_value<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
     let py = value.py();
@@ -363,7 +363,7 @@ fn simple_translate_value<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py,
     if let Some(mapping) = value.getattr_opt(intern!(py, "mapping"))?
         && mapping.is_truthy()?
     {
-        return INTERPOLATE.import(py, "chameleon_rs.i18n", "_interpolate")?.call1((default, mapping));
+        return INTERPOLATE.import(py, "chameleon_rs.i18n", "interpolate_mapping")?.call1((default, mapping));
     }
     Ok(default)
 }

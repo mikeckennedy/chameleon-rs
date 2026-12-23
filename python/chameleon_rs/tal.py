@@ -208,17 +208,17 @@ def prepare_attributes(attrs, dyn_attributes, i18n_attributes, ns_attributes, dr
     return attributes
 
 
-_MISSING = object()
+MISSING = object()
 
 
-def _part(item: Any, name: Optional[str]) -> Any:
+def grouping_part(item: Any, name: Optional[str]) -> Any:
     """The part of a repeated item that ``first`` and ``last`` compare: the item itself, or its
     attribute ``name`` (its key ``name``, for a mapping)."""
     if name is None:
         return item
     if isinstance(item, Mapping):
-        return item.get(name, _MISSING)
-    return getattr(item, name, _MISSING)
+        return item.get(name, MISSING)
+    return getattr(item, name, MISSING)
 
 
 class RepeatItem:
@@ -286,9 +286,9 @@ class RepeatItem:
         index = self.index
         if index == (0 if step < 0 else self.length - 1):
             return True
-        part = _part(self._items[index], name)
+        part = grouping_part(self._items[index], name)
         # As in Zope: a part missing from either item counts as different.
-        return part is _MISSING or part != _part(self._items[index + step], name)
+        return part is MISSING or part != grouping_part(self._items[index + step], name)
 
     def next(self) -> None:
         raise NotImplementedError("Method not implemented (can't update local variable).")

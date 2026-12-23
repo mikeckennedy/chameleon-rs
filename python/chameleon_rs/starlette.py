@@ -80,7 +80,7 @@ from starlette.responses import HTMLResponse
 from starlette.types import Receive, Scope, Send
 
 from chameleon_rs import _settings, _views
-from chameleon_rs.template import PageTemplateFile, _render_async
+from chameleon_rs.template import PageTemplateFile, render_async_with
 from chameleon_rs.web import DecoratorOrderError, ErrorPage, NotFound, TemplateError, TemplateNotFound
 from chameleon_rs.zpt.loader import TemplateLoader
 
@@ -110,13 +110,13 @@ __all__ = [
 template_path: Optional[str] = None
 
 # The HTTP methods an `HTTPEndpoint` class answers with a method of that name.
-_ENDPOINT_METHODS = ('get', 'head', 'post', 'put', 'patch', 'delete', 'options', 'query')
+ENDPOINT_METHODS = ('get', 'head', 'post', 'put', 'patch', 'delete', 'options', 'query')
 
 
 # --- Shared with chameleon_rs.fastapi (FastAPI is Starlette) ----------------------------------
 
 
-class _FirstRequestCheck:
+class FirstRequestCheck:
     """The app's middleware stack until the decorator-order check passed: runs it before the
     first request (an app served without lifespan events, or a test client used without
     ``with``), then puts the real stack back. ``app`` is the stack, as middleware name it."""
@@ -134,14 +134,14 @@ class _FirstRequestCheck:
         await self.app(scope, receive, send)
 
 
-def _endpoint_views(route: Any, endpoint: Any, path: str) -> Iterator[tuple[Any, str]]:
+def endpoint_views(route: Any, endpoint: Any, path: str) -> Iterator[tuple[Any, str]]:
     """The views a route calls: its endpoint, or each handler method of an ``HTTPEndpoint``
     class (``GET /path (Page.get)``)."""
     if isinstance(route, starlette.routing.WebSocketRoute):
         yield endpoint, f'WEBSOCKET {path}'
         return
     if inspect.isclass(endpoint):
-        for name in _ENDPOINT_METHODS:
+        for name in ENDPOINT_METHODS:
             handler = getattr(endpoint, name, None)
             if callable(handler):
                 yield handler, f'{name.upper()} {path} ({endpoint.__name__}.{name})'
@@ -151,7 +151,7 @@ def _endpoint_views(route: Any, endpoint: Any, path: str) -> Iterator[tuple[Any,
     yield endpoint, f'{kind} {path}'
 
 
-def _walk(routes: Iterable[Any], prefix: str, seen: set[int]) -> Iterator[tuple[Any, str]]:
+def walk_endpoints(routes: Iterable[Any], prefix: str, seen: set[int]) -> Iterator[tuple[Any, str]]:
     """Every endpoint of these routes and the routes they mount (sub-applications, routers
     mounted with ``Mount``, ``Host``), with ``METHODS /path``."""
     for route in routes:
@@ -161,19 +161,19 @@ def _walk(routes: Iterable[Any], prefix: str, seen: set[int]) -> Iterator[tuple[
         path = prefix + str(getattr(route, 'path', '') or '')
         endpoint = getattr(route, 'endpoint', None)
         if endpoint is not None:
-            yield from _endpoint_views(route, endpoint, path)
-        sub = _sub_routes(route)
+            yield from endpoint_views(route, endpoint, path)
+        sub = sub_routes(route)
         if sub:
-            yield from _walk(sub, path, seen)
+            yield from walk_endpoints(sub, path, seen)
         # A router included into another (FastAPI 0.13x and later include lazily: the app's
         # routes hold the included router, not copies of its routes).
         included = getattr(route, 'original_router', None)
         if included is not None:
             include_prefix = getattr(getattr(route, 'include_context', None), 'prefix', '') or ''
-            yield from _walk(getattr(included, 'routes', ()), prefix + str(include_prefix), seen)
+            yield from walk_endpoints(getattr(included, 'routes', ()), prefix + str(include_prefix), seen)
 
 
-def _sub_routes(route: Any) -> Any:
+def sub_routes(route: Any) -> Any:
     """The routes a route mounts: its own (``Mount``, ``Host``), or those of the app it mounts
     found through a chain of middleware (``Mount('/g', app=GZipMiddleware(Starlette(...)))``),
     each middleware's ``app`` followed a bounded number of times."""
@@ -213,11 +213,11 @@ class StarletteIntegration(_views.Integration):
         # `url_for` on it, as `Templates` gives them.
         for arg in args:
             if isinstance(arg, Request):
-                return {'request': arg, 'url_for': _url_for(arg)}
+                return {'request': arg, 'url_for': url_for_function(arg)}
         return None
 
     def routes(self, app: Any) -> Iterator[tuple[Any, str]]:
-        yield from _walk(getattr(app, 'routes', ()), '', set())
+        yield from walk_endpoints(getattr(app, 'routes', ()), '', set())
 
     def check_app(self, app: Any) -> None:
         if not (hasattr(app, 'router') and hasattr(app, 'build_middleware_stack') and hasattr(app, 'routes')):
@@ -249,17 +249,17 @@ class StarletteIntegration(_views.Integration):
 
         def build_middleware_stack() -> Any:
             stack = original_build()
-            return stack if passed else _FirstRequestCheck(app, stack, run)
+            return stack if passed else FirstRequestCheck(app, stack, run)
 
         app.build_middleware_stack = build_middleware_stack
         if getattr(app, 'middleware_stack', None) is not None:
-            app.middleware_stack = _FirstRequestCheck(app, app.middleware_stack, run)
+            app.middleware_stack = FirstRequestCheck(app, app.middleware_stack, run)
 
 
-_starlette = StarletteIntegration()
+integration = StarletteIntegration()
 
 
-def _url_for(request: Request) -> Callable[..., Any]:
+def url_for_function(request: Request) -> Callable[..., Any]:
     """``url_for(name, /, **path_params)`` for templates, as Starlette's Jinja2 global."""
 
     def url_for(name: str, /, **path_params: Any) -> Any:
@@ -271,7 +271,7 @@ def _url_for(request: Request) -> Callable[..., Any]:
 # --- Templates: Starlette's Jinja2Templates for chameleon-rs ----------------------------------
 
 
-def _check_name(name: str) -> None:
+def check_name(name: str) -> None:
     """Refuses a name that could load a template outside the folder, as Jinja's
     ``FileSystemLoader`` does (``_views.outside_folder``)."""
     if _views.outside_folder(name):
@@ -279,7 +279,7 @@ def _check_name(name: str) -> None:
         raise TemplateNotFound(msg)
 
 
-class _DebugTemplate:
+class DebugTemplate:
     """The template in the ``http.response.debug`` event (``response.template`` in tests): the
     page template, plus Jinja's ``name`` (the name it was loaded by). Every other attribute is
     the page template's."""
@@ -297,7 +297,7 @@ class _DebugTemplate:
         return f'<{type(self._page).__name__} {self.name!r}>'
 
 
-class _UrlFor:
+class UrlFor:
     """``Templates.globals['url_for']`` by default: ``request.url_for`` for the request being
     rendered (Jinja's global is a ``pass_context`` function)."""
 
@@ -305,7 +305,7 @@ class _UrlFor:
         return '<url_for of the request>'
 
 
-_URL_FOR = _UrlFor()
+URL_FOR = UrlFor()
 
 
 class _TemplateResponse(HTMLResponse):
@@ -355,7 +355,7 @@ class Templates:
         self.context_processors = context_processors or []
         # Jinja's `env.globals`: variables of every template, below the context.
         self.globals: dict[str, Any] = {}
-        self.globals.setdefault('url_for', _URL_FOR)
+        self.globals.setdefault('url_for', URL_FOR)
         self._loader: Optional[TemplateLoader] = None
         if directory is None:
             if auto_reload is not None or restricted_namespace is not None:
@@ -387,7 +387,7 @@ class Templates:
         or if the name could reach outside the folder (absolute, ``..``, a backslash, a drive
         letter or a package spec), as Jinja's ``FileSystemLoader`` refuses such names. (Only
         here: ``PageTemplateLoader`` and the decorator API raise Chameleon's ``ValueError``.)"""
-        _check_name(name)
+        check_name(name)
         loader = self.loader
         spec = _views.known_spelling(loader, name)
         if spec is None:
@@ -407,8 +407,8 @@ class Templates:
         for context_processor in self.context_processors:
             context.update(context_processor(request))
         variables = {**self.globals, **context}
-        if variables.get('url_for') is _URL_FOR:
-            variables['url_for'] = _url_for(context['request'])
+        if variables.get('url_for') is URL_FOR:
+            variables['url_for'] = url_for_function(context['request'])
         return context, variables
 
     def TemplateResponse(
@@ -427,9 +427,7 @@ class Templates:
         context, variables = self._context(request, context)
         page = self.get_template(name)
         html = page.render(encoding='utf-8', **variables)
-        return _TemplateResponse(
-            _DebugTemplate(page, name), context, html, status_code, headers, media_type, background
-        )
+        return _TemplateResponse(DebugTemplate(page, name), context, html, status_code, headers, media_type, background)
 
     async def TemplateResponse_async(
         self,
@@ -452,10 +450,8 @@ class Templates:
         page = self.get_template(name)
         if concurrent is None:
             concurrent = page.concurrent
-        html = await _render_async(page, 'utf-8', variables, bool(concurrent), offload)
-        return _TemplateResponse(
-            _DebugTemplate(page, name), context, html, status_code, headers, media_type, background
-        )
+        html = await render_async_with(page, 'utf-8', variables, bool(concurrent), offload)
+        return _TemplateResponse(DebugTemplate(page, name), context, html, status_code, headers, media_type, background)
 
 
 # --- The decorator API ------------------------------------------------------------------------
@@ -488,7 +484,7 @@ def configure(
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory, and
     ``TypeError`` if ``app`` is not a Starlette application.
     """
-    _starlette.configure(
+    integration.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
@@ -513,7 +509,7 @@ def global_init(
     ``configure(app=...)`` does.
 
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory."""
-    _starlette.global_init(
+    integration.global_init(
         template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
     )
 
@@ -522,7 +518,7 @@ def clear() -> None:
     """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
     effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
     template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
-    _starlette.clear()
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -537,17 +533,17 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     if not hasattr(app, 'routes'):
         msg = f'check_views() takes a Starlette application or router, not {type(app).__name__}'
         raise TypeError(msg)
-    _starlette.check_views(app, ignore)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
+def sync_template_path() -> None:
     # `_settings.install` calls this after every change.
     global template_path
-    template_path = _starlette.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # for a configuration made before this module was imported
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -555,13 +551,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``chameleon_rs.web.TemplateError`` if nothing is configured.
     """
-    return _starlette.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _starlette.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -569,7 +565,7 @@ def response(
 ) -> starlette.responses.Response:
     """Renders a template to an ``HTMLResponse`` (every keyword but ``content_type`` and
     ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``)."""
-    return _starlette.make_response(render(template_file, **template_data), content_type, status_code)
+    return integration.make_response(render(template_file, **template_data), content_type, status_code)
 
 
 async def response_async(
@@ -577,7 +573,7 @@ async def response_async(
 ) -> starlette.responses.Response:
     """``response`` as a coroutine, rendering with ``render_async``."""
     html = await render_async(template_file, **template_data)
-    return _starlette.make_response(html, content_type, status_code)
+    return integration.make_response(html, content_type, status_code)
 
 
 class TemplateDecorator(Protocol):
@@ -635,7 +631,7 @@ def template(
     content_type = mimetype or content_type
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _starlette.decorate(f, template_file, content_type, status_code, concurrent, offload)
+        return integration.decorate(f, template_file, content_type, status_code, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 

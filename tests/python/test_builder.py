@@ -487,7 +487,7 @@ class Nested:
         return self.Zero()
 
 
-class _HtmlOf:
+class HtmlOf:
     """`__html__` returning a fixed object."""
 
     def __init__(self, value: Any) -> None:
@@ -501,16 +501,16 @@ class _HtmlOf:
     'value',
     [
         Nested(),
-        _HtmlOf(_HtmlOf('')),
-        _HtmlOf(_HtmlOf(0.0)),
-        _HtmlOf(_HtmlOf(None)),
-        _HtmlOf(_HtmlOf('x')),
-        _HtmlOf(_HtmlOf(())),
-        _HtmlOf(''),
-        _HtmlOf(b''),
-        _HtmlOf(0),
-        _HtmlOf([]),
-        _HtmlOf([0]),
+        HtmlOf(HtmlOf('')),
+        HtmlOf(HtmlOf(0.0)),
+        HtmlOf(HtmlOf(None)),
+        HtmlOf(HtmlOf('x')),
+        HtmlOf(HtmlOf(())),
+        HtmlOf(''),
+        HtmlOf(b''),
+        HtmlOf(0),
+        HtmlOf([]),
+        HtmlOf([0]),
     ],
     ids=repr,
 )
@@ -531,12 +531,12 @@ def test_attribute_dictionary_membership_is_hashed() -> None:
     # `name in set(...)`: an unhashable name raises TypeError in both engines.
     source = '<p tal:attributes="d"/>'
     with pytest.raises(TypeError):
-        chameleon.PageTemplate(source)(d=_Unhashable())
+        chameleon.PageTemplate(source)(d=Unhashable())
     with pytest.raises(TypeError):
-        chameleon_rs.PageTemplate(source)(d=_Unhashable())
+        chameleon_rs.PageTemplate(source)(d=Unhashable())
 
 
-class _Unhashable:
+class Unhashable:
     def items(self) -> list[tuple[Any, Any]]:
         return [([], 'x')]
 

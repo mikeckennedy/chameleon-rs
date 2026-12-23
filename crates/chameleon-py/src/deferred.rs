@@ -102,7 +102,7 @@ static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// `loop.create_task(...)` for `awaitable`. A `@concurrent` call's coroutine becomes the task
 /// itself, so a task cancelled before it starts closes it (wrapped in another, it would be left
-/// never awaited, which Python warns about); anything else goes through `_await`. Returned with
+/// never awaited, which Python warns about); anything else goes through `await_value`. Returned with
 /// the task: the call's `convert`, if its result still has to be converted.
 pub(crate) fn start_task<'py>(
     event_loop: &Bound<'py, PyAny>,
@@ -117,7 +117,7 @@ pub(crate) fn start_task<'py>(
             return Ok((task, convert.map(Bound::unbind)));
         }
     }
-    let coroutine = AWAIT.import(py, "chameleon_rs._async", "_await")?.call1((awaitable,))?;
+    let coroutine = AWAIT.import(py, "chameleon_rs._async", "await_value")?.call1((awaitable,))?;
     Ok((event_loop.call_method1(intern!(py, "create_task"), (coroutine,))?, None))
 }
 
@@ -183,11 +183,11 @@ pub(crate) fn join<'py>(py: Python<'py>, entries: &[Deferred]) -> PyResult<Bound
 
 static WAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// `chameleon_rs._async._wait_failed(tasks)`: what wakes the render when every task is done,
+/// `chameleon_rs._async.wait_failed(tasks)`: what wakes the render when every task is done,
 /// or one failed or was cancelled (`asyncio.wait`'s `FIRST_EXCEPTION` waits on past a
 /// cancelled one).
 pub(crate) fn wait_first_failure<'py>(py: Python<'py>, tasks: Vec<Bound<'py, PyAny>>) -> PyResult<Bound<'py, PyAny>> {
-    WAIT.import(py, "chameleon_rs._async", "_wait_failed")?.call1((pyo3::types::PyList::new(py, tasks)?,))
+    WAIT.import(py, "chameleon_rs._async", "wait_failed")?.call1((pyo3::types::PyList::new(py, tasks)?,))
 }
 
 /// A partial render's output (a `str`) as UTF-8 bytes, and whether they hold lone surrogates.

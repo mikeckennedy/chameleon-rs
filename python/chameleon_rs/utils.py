@@ -60,17 +60,17 @@ _xml_prefixes = tuple(
 
 _xml_decl = encode_string('<?xml')
 
-# Chameleon's regex. Not used to search: see `_search_meta`.
+# Chameleon's regex. Not used to search: see `search_meta`.
 RE_META = re.compile(
     r'<meta\s+http-equiv=["\']?Content-Type["\']?\s+'
     r'content=["\']?([^;]+);\s*charset=([^"\'\s]+)\s*(?:["\']\s*)?(?:/\s*)?>',
     re.IGNORECASE,
 )
 # `RE_META` in parts. Up to `charset=` it matches one way only, wherever it starts.
-_META_HEAD = re.compile(r'<meta\s+http-equiv=["\']?Content-Type["\']?\s+content=(["\']?)', re.IGNORECASE)
-_META_CHARSET_KEY = re.compile(r'\s*charset=', re.IGNORECASE)
-_META_CHARSET = re.compile(r'[^"\'\s]+')
-_META_END = re.compile(r'\s*(?:["\']\s*)?(?:/\s*)?>')
+META_HEAD = re.compile(r'<meta\s+http-equiv=["\']?Content-Type["\']?\s+content=(["\']?)', re.IGNORECASE)
+META_CHARSET_KEY = re.compile(r'\s*charset=', re.IGNORECASE)
+META_CHARSET = re.compile(r'[^"\'\s]+')
+META_END = re.compile(r'\s*(?:["\']\s*)?(?:/\s*)?>')
 
 RE_ENCODING = re.compile(rb'encoding\s*=\s*(?:"|\')(?P<encoding>[\w\-]+)(?:"|\')', re.IGNORECASE)
 
@@ -102,7 +102,7 @@ def detect_encoding(body: str | bytes, default_encoding: str) -> tuple[Optional[
     if not isinstance(body, str):
         body = body.decode('ascii', 'ignore')
 
-    match = _search_meta(body)
+    match = search_meta(body)
     if match is not None:
         content_type, encoding = match
         return content_type, encoding
@@ -110,7 +110,7 @@ def detect_encoding(body: str | bytes, default_encoding: str) -> tuple[Optional[
     return None, default_encoding
 
 
-def _search_meta(body: str) -> Optional[tuple[str, str]]:
+def search_meta(body: str) -> Optional[tuple[str, str]]:
     r"""``RE_META.search(body).groups()``, in linear time. The charset the regex settles on
     is the longest that its end follows: the whole run (up to a quote, whitespace or the end)
     if the end matches after it, else the run up to its last ``>``.
@@ -121,7 +121,7 @@ def _search_meta(body: str) -> Optional[tuple[str, str]]:
     pos = 0
     semi = -2  # the `;` last worked out, and the charset after it (`None`: no match)
     charset: Optional[str] = None
-    while (head := _META_HEAD.search(body, pos)) is not None:
+    while (head := META_HEAD.search(body, pos)) is not None:
         content = head.end()
         # The first `;` after an earlier head is the first after this one too, if not passed.
         found = semi if content <= semi else body.find(';', content)
@@ -129,7 +129,7 @@ def _search_meta(body: str) -> Optional[tuple[str, str]]:
             # No `;` after this head, so none after any later one.
             return None
         if found != semi:
-            semi, charset = found, _charset_after(body, found)
+            semi, charset = found, charset_after(body, found)
         if charset is not None:
             if found > content:
                 return body[content:found], charset
@@ -140,17 +140,17 @@ def _search_meta(body: str) -> Optional[tuple[str, str]]:
     return None
 
 
-def _charset_after(body: str, semi: int) -> Optional[str]:
+def charset_after(body: str, semi: int) -> Optional[str]:
     r"""What ``;\s*charset=([^"'\s]+)\s*(?:["']\s*)?(?:/\s*)?>`` captures at ``semi``, or ``None``."""
-    key = _META_CHARSET_KEY.match(body, semi + 1)
+    key = META_CHARSET_KEY.match(body, semi + 1)
     if key is None:
         return None
     start = key.end()
-    run = _META_CHARSET.match(body, start)
+    run = META_CHARSET.match(body, start)
     if run is None:
         return None
     end = run.end()
-    if _META_END.match(body, end):
+    if META_END.match(body, end):
         return body[start:end]
     close = body.rfind('>', start + 1, end)
     if close != -1:
@@ -180,7 +180,7 @@ class callableint(int):
         return self
 
 
-class _Getter[R](Protocol):
+class Getter[R](Protocol):
     """A named function of the instance (what ``descriptorstr`` / ``descriptorint`` wrap)."""
 
     __name__: str
@@ -191,7 +191,7 @@ class _Getter[R](Protocol):
 class descriptorstr:
     __slots__ = '__name__', 'function'
 
-    def __init__(self, function: _Getter[str]) -> None:
+    def __init__(self, function: Getter[str]) -> None:
         self.function = function
         self.__name__ = function.__name__
 
@@ -202,7 +202,7 @@ class descriptorstr:
 class descriptorint:
     __slots__ = '__name__', 'function'
 
-    def __init__(self, function: _Getter[int]) -> None:
+    def __init__(self, function: Getter[int]) -> None:
         self.function = function
         self.__name__ = function.__name__
 
@@ -286,7 +286,7 @@ def safe_native(s: str | bytes, encoding: str = 'utf-8') -> str:
     return s
 
 
-_NUMBERS = (int, float, bool)
+NUMBERS = (int, float, bool)
 
 
 def limit_string(s: str, max_length: int = 53) -> str:
@@ -303,7 +303,7 @@ def value_repr(value: object) -> str | int | float:
         # of a long value (the characters are what Chameleon shows of one).
         short = limit_string(value if type(value) is str else str.__str__(value))
         return short.replace('\n', '\\n')
-    if isinstance(value, (int, float)) and type(value) in _NUMBERS:
+    if isinstance(value, (int, float)) and type(value) in NUMBERS:
         return value  # a number as is, as in Chameleon
     if isinstance(value, (int, float)):
         # A subclass shows as it formats, which it decides: the same text, cut as a string is

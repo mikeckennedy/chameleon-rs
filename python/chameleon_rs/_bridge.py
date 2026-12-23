@@ -27,32 +27,32 @@ from chameleon_rs._rewrite import PARAMS, Rewriter, aliases_for, function
 Request = tuple[str, str, Any, Any]
 
 
-class _Engine:
+class Engine:
     """What a custom type sees as ``engine``."""
 
     def __init__(self) -> None:
         self.requests: list[Request] = []
 
-    def parse(self, string: str, handle_errors: bool = True, char_escape: Any = None) -> _Compiler:
-        return _Compiler(self, str(string), char_escape)
+    def parse(self, string: str, handle_errors: bool = True, char_escape: Any = None) -> Compiler:
+        return Compiler(self, str(string), char_escape)
 
 
-class _Compiler:
-    def __init__(self, engine: _Engine, string: str, char_escape: Any) -> None:
+class Compiler:
+    def __init__(self, engine: Engine, string: str, char_escape: Any) -> None:
         self.engine = engine
         self.string = string
         self.char_escape = char_escape
 
     def assign_value(self, target: ast.expr) -> list[ast.stmt]:
-        return self._assign(target, 'value', None)
+        return self.assign(target, 'value', None)
 
     def assign_text(self, target: ast.expr) -> list[ast.stmt]:
-        return self._assign(target, 'text', None)
+        return self.assign(target, 'text', None)
 
     def assign_bool(self, target: ast.expr, s: Any) -> list[ast.stmt]:
-        return self._assign(target, 'bool', s)
+        return self.assign(target, 'bool', s)
 
-    def _assign(self, target: ast.expr, kind: str, s: Any) -> list[ast.stmt]:
+    def assign(self, target: ast.expr, kind: str, s: Any) -> list[ast.stmt]:
         index = len(self.engine.requests)
         char_escape = None if self.char_escape is None else tuple(self.char_escape)
         self.engine.requests.append((self.string, kind, char_escape, s))
@@ -60,10 +60,10 @@ class _Compiler:
         return [ast.Assign(targets=[target], value=call)]
 
 
-class _Lower(ast.NodeTransformer):
+class Lower(ast.NodeTransformer):
     """Chameleon's own node types, by class name (they may come from Chameleon's or our
     ``astutil``): a ``Symbol`` becomes a global bound to its value, a ``Builtin`` what that
-    name is in Chameleon's render function (see ``_builtin``), a ``Static`` a global evaluated
+    name is in Chameleon's render function (see ``builtin``), a ``Static`` a global evaluated
     once (codegen hoists it to module level); ``Comment`` and ``TokenRef`` statements are
     dropped."""
 
@@ -71,7 +71,7 @@ class _Lower(ast.NodeTransformer):
         self.env = env
         self.template_builtins = frozenset(template_builtins)
 
-    def _builtin(self, name: str) -> ast.expr:
+    def builtin(self, name: str) -> ast.expr:
         """A ``Builtin`` is a bare name in Chameleon's generated code, not rewritten: one of
         the render function's locals (``econtext``, ``rcontext``, ``get``, ``getname``), a
         template builtin (z3c.pt's ``tales``), or a Python builtin. Any other name is left to
@@ -86,10 +86,10 @@ class _Lower(ast.NodeTransformer):
                 value=ast.Name(id='__rs_tpl', ctx=ast.Load()), slice=ast.Constant(name), ctx=ast.Load()
             )
         if hasattr(builtins, name):
-            return self._bind(getattr(builtins, name))
+            return self.bind(getattr(builtins, name))
         return ast.Name(id=name, ctx=ast.Load())
 
-    def _bind(self, value: Any) -> ast.Name:
+    def bind(self, value: Any) -> ast.Name:
         name = f'__rs_symbol_{len(self.env)}'
         self.env[name] = value
         return ast.Name(id=name, ctx=ast.Load())
@@ -97,15 +97,15 @@ class _Lower(ast.NodeTransformer):
     def visit(self, node: ast.AST) -> Any:
         kind = type(node).__name__
         if kind == 'Symbol' and hasattr(node, 'value'):
-            return self._bind(node.value)
+            return self.bind(node.value)
         if kind == 'Builtin' and hasattr(node, 'id'):
-            return self._builtin(cast('str', node.id))
+            return self.builtin(cast('str', node.id))
         if kind == 'Static' and hasattr(node, 'value'):
             value = self.visit(cast('ast.AST', node.value))
             expression = ast.Expression(body=value)
             ast.fix_missing_locations(expression)
             namespace = {'__builtins__': builtins, **self.env}
-            return self._bind(eval(compile(expression, '<static>', 'eval'), namespace))
+            return self.bind(eval(compile(expression, '<static>', 'eval'), namespace))
         if kind in ('Comment', 'TokenRef'):
             return None
         return super().visit(node)
@@ -137,7 +137,7 @@ class _Lower(ast.NodeTransformer):
         return new
 
 
-def _bridge_name(name: str) -> bool:
+def is_bridge_name(name: str) -> bool:
     """The names the bridge's own statements use (not reachable from template text, whose
     expressions are compiled by the native compiler)."""
     return name in ('__rs_sub', '__rs_result', '__rs_tpl') or name.startswith('__rs_symbol_')
@@ -159,13 +159,13 @@ def build(
     Exceptions the type raises propagate (``ExpressionError`` drives the Interpolator's retry,
     as in Chameleon).
     """
-    engine = _Engine()
+    engine = Engine()
     target = ast.Name(id='__rs_result', ctx=ast.Store())
     statements = list(factory(expression)(target, engine))
     env: dict[str, Any] = {'__lookup_attr': lookup_attr, '__rs_attrs': attrs}
-    lower = _Lower(env, template_builtins)
+    lower = Lower(env, template_builtins)
     lowered = [s for s in (lower.visit(stmt) for stmt in statements) if s is not None]
-    rewriter = Rewriter(aliases_for(default_is_marker, attrs), template_builtins, own=_bridge_name, attributes=False)
+    rewriter = Rewriter(aliases_for(default_is_marker, attrs), template_builtins, own=is_bridge_name, attributes=False)
     body = [rewriter.visit(stmt) for stmt in lowered]
     body.append(ast.Return(value=ast.Name(id='__rs_result', ctx=ast.Load())))
     # Chameleon generates source from these statements, so contexts do not matter there (a

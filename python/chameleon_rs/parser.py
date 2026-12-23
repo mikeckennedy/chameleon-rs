@@ -197,7 +197,7 @@ class ElementParser:
 
     def __iter__(self) -> Iterator[tuple[str, tuple[Any, ...]]]:
         tokens = list(self.stream)
-        convert = _Convert(tokens)
+        convert = TokenConverter(tokens)
         try:
             items = parse_elements(
                 ''.join(tokens), [len(t) for t in tokens], self.namespaces[0], self.restricted_namespace
@@ -209,7 +209,7 @@ class ElementParser:
         return iter(self.queue)
 
 
-class _Convert:
+class TokenConverter:
     """Native items (``(text, pos)`` tokens, positions in the tokens joined) to Chameleon's:
     slices of the original tokens."""
 

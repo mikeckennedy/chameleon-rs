@@ -487,7 +487,7 @@ def test_concurrent_false_turns_a_page_setting_off(folder: Path) -> None:
         '<ul><tal:x repeat="i items">${render_partial("shared/_p.pt", v=fetch(i))}</tal:x></ul>'
     )
     app = flask.Flask('f')
-    page = ours._flask.page('home/cards2.pt')
+    page = ours.integration.page('home/cards2.pt')
     page.concurrent = True
 
     async def fetch(i: int) -> int:

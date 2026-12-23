@@ -313,7 +313,7 @@ EXPRESSIONS = [
 SCOPES = [{'x': '<b>&"\''}, {'x': 0}, {'x': 1}, {'x': None}, {'x': ''}, {'x': [1, '<']}, {'x': Html()}]
 
 
-def _attribute(e: str) -> str:
+def attribute(e: str) -> str:
     return e.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
 
 
@@ -321,7 +321,7 @@ def _attribute(e: str) -> str:
 def test_expression_types_in_every_site(site: str) -> None:
     differences = []
     for expression, scope in itertools.product(EXPRESSIONS, SCOPES):
-        source = site.format(e=_attribute(expression) if '"' in site.split('{e}')[0][-12:] else expression)
+        source = site.format(e=attribute(expression) if '"' in site.split('{e}')[0][-12:] else expression)
         want = render(chameleon, source, scope)
         got = render(chameleon_rs, source, scope)
         if got != want:
@@ -351,7 +351,7 @@ NON_STRICT = [
 ]
 
 
-def _non_strict(engine: Any, source: str) -> Any:
+def non_strict(engine: Any, source: str) -> Any:
     try:
         return engine.PageTemplate(source, strict=False)()
     except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
@@ -361,8 +361,8 @@ def _non_strict(engine: Any, source: str) -> Any:
 
 @pytest.mark.parametrize('source', NON_STRICT)
 def test_non_strict_errors_at_render_time(source: str) -> None:
-    want = _non_strict(chameleon, source)
-    got = _non_strict(chameleon_rs, source)
+    want = non_strict(chameleon, source)
+    got = non_strict(chameleon_rs, source)
     assert got == want
 
 
@@ -639,7 +639,7 @@ def test_a_registered_partial_subclass_or_a_lookalike_class_is_not_lowered_nativ
     # Only Chameleon's very classes, and exact partials of them, take the native fast path: a
     # `functools.partial` subclass, or a class that only names itself after Chameleon's, may do
     # something else.
-    from chameleon_rs.tales import _spec
+    from chameleon_rs.tales import native_spec
 
     class Partial(functools.partial):  # type: ignore[type-arg]
         pass
@@ -648,10 +648,10 @@ def test_a_registered_partial_subclass_or_a_lookalike_class_is_not_lowered_nativ
         __module__ = 'chameleon.tales'
         __qualname__ = 'PythonExpr'
 
-    assert _spec(Partial(chameleon.tales.StringExpr))[0] == 'custom'
-    assert _spec(Lookalike)[0] == 'custom'
-    assert _spec(chameleon.tales.PythonExpr) == ('python',)
-    assert _spec(functools.partial(chameleon.tales.StringExpr, braces_required=True)) == ('string', True)
+    assert native_spec(Partial(chameleon.tales.StringExpr))[0] == 'custom'
+    assert native_spec(Lookalike)[0] == 'custom'
+    assert native_spec(chameleon.tales.PythonExpr) == ('python',)
+    assert native_spec(functools.partial(chameleon.tales.StringExpr, braces_required=True)) == ('string', True)
 
 
 # `load:` (file templates): relative paths, interpolated specs, pipes, packages.
@@ -765,14 +765,14 @@ def test_type_names_in_messages(source: str) -> None:
     assert "'Scope'" in str(got.value) or "'ImportableMarker'" in str(got.value)
 
 
-class _HtmlNone:
+class HtmlNone:
     __html__ = None
 
     def __str__(self) -> str:
         return '<hn>'
 
 
-class _AnyNone:
+class AnyNone:
     def __getattr__(self, name: str) -> None:
         return None
 
@@ -780,7 +780,7 @@ class _AnyNone:
         return '<an>'
 
 
-@pytest.mark.parametrize('value', [_HtmlNone(), _AnyNone(), _HtmlNone], ids=['instance', 'getattr', 'class'])
+@pytest.mark.parametrize('value', [HtmlNone(), AnyNone(), HtmlNone], ids=['instance', 'getattr', 'class'])
 @pytest.mark.parametrize(
     'source',
     [
@@ -798,7 +798,7 @@ def test_an_html_attribute_of_none_falls_back_to_str(source: str, value: Any) ->
     def outcome(engine: Any) -> str:
         return brief_outcome(engine.PageTemplate, source, x=value, d={'title': value})
 
-    if source == '<p tal:attributes="d"/>' and isinstance(value, _AnyNone):
+    if source == '<p tal:attributes="d"/>' and isinstance(value, AnyNone):
         # Chameleon crashes here itself (its `translate` fallback gives `None`, which a
         # dictionary attribute concatenates: TypeError); ours writes an empty value.
         assert outcome(chameleon_rs) == '<p title=""/>'

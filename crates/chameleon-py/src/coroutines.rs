@@ -13,10 +13,10 @@ use crate::objects::is_type;
 use crate::scope::Scope;
 
 /// Wraps each coroutine among a partial's arguments so that it is awaited where the partial
-/// first uses it, and that result is its value from then on (`chameleon_rs._async._Once`).
+/// first uses it, and that result is its value from then on (`chameleon_rs._async.Once`).
 /// One coroutine passed under two keywords (`a=v, b=v`) gets one wrapper: with one each, it
 /// would be awaited twice. One the partial never uses is closed when its wrapper is collected
-/// (`_Once.__del__`), not when the partial returns: a helper may have kept the wrapper to await
+/// (`Once.__del__`), not when the partial returns: a helper may have kept the wrapper to await
 /// later.
 pub(crate) fn await_once<'py>(
     py: Python<'py>,
@@ -50,9 +50,9 @@ pub(crate) fn await_once<'py>(
 
 static ONCE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 
-/// `chameleon_rs._async._Once`: a coroutine argument of a native partial, awaited at most once.
+/// `chameleon_rs._async.Once`: a coroutine argument of a native partial, awaited at most once.
 fn once_type(py: Python<'_>) -> PyResult<&Bound<'_, PyType>> {
-    ONCE.import(py, "chameleon_rs._async", "_Once")
+    ONCE.import(py, "chameleon_rs._async", "Once")
 }
 
 static COROUTINE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
@@ -83,7 +83,7 @@ pub(crate) fn close_unstarted(py: Python<'_>, scope: &Bound<'_, Scope>) {
     // A list of the values (iterating the dict itself panics in PyO3 if it changes size).
     for value in scope.as_super().values().iter() {
         // A partial's argument wrapped to be awaited once closes its own coroutine, when the
-        // last holder of the wrapper is gone (`_Once.__del__`).
+        // last holder of the wrapper is gone (`Once.__del__`).
         if once.as_ref().is_some_and(|once| value.is_exact_instance(once)) || refs(&value) > HELD {
             continue;
         }

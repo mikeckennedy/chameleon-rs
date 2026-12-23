@@ -653,7 +653,7 @@ def test_correct_order_starts_and_serves(folder: Path) -> None:
         assert client.get('/').text == '<h1>Hello 1 -!</h1>'
         stack.append(app.middleware_stack)
     # The first-request check took itself out of the stack.
-    assert type(stack[0]).__name__ != '_FirstRequestCheck'
+    assert type(stack[0]).__name__ != 'FirstRequestCheck'
     plain = TestClient(app)
     assert plain.get('/').text == '<h1>Hello 1 -!</h1>'
 
@@ -728,7 +728,7 @@ def test_import_does_not_check_unwatched_apps(folder: Path) -> None:
 # --- Typing (checked by ty, not run) --------------------------------------------------------
 
 
-def _typing_checks() -> None:
+def typing_checks() -> None:
     @ours.template('home/index.pt')
     def view(n: int, name: str = 'x') -> dict[str, Any]:
         return {'a': n}
@@ -796,7 +796,7 @@ def test_a_wrapper_used_elsewhere_needs_the_escape_hatch(folder: Path) -> None:
         assert client.get('/html').text == '<h1>Hello 2 -!</h1>'
     app = make()
     ours.global_init(str(folder), app=app, check_order=False)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
 
 
 def test_the_check_runs_once(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -839,10 +839,10 @@ def test_global_init_checks_the_folder_before_hooking_the_app(tmp_path: Path) ->
     app = fastapi.FastAPI()
     with pytest.raises(ours.FastAPIChameleonException):
         ours.global_init(str(tmp_path / 'missing'), cache_init=False, app=app)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
     with pytest.raises(ours.FastAPIChameleonException):
         ours.configure(str(tmp_path / 'missing'), app=app)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
 
 
 def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:

@@ -169,8 +169,8 @@ class NameRewriter(ast.NodeTransformer):
         if node.id in self.late and isinstance(node.ctx, ast.Load):
             # The class, a name of the namespace once its statement has run; until then what
             # the name is outside it.
-            bound = ast.Compare(left=ast.Constant(node.id), ops=[ast.In()], comparators=[_globals()])
-            value = ast.Subscript(value=_globals(), slice=ast.Constant(node.id), ctx=ast.Load())
+            bound = ast.Compare(left=ast.Constant(node.id), ops=[ast.In()], comparators=[own_globals()])
+            value = ast.Subscript(value=own_globals(), slice=ast.Constant(node.id), ctx=ast.Load())
             return ast.IfExp(test=bound, body=value, orelse=cast('ast.expr', self.transform(node)))
         return self.transform(node)
 
@@ -179,9 +179,9 @@ class NameRewriter(ast.NodeTransformer):
         if name.startswith('__'):
             # Left alone: a parameter of the render function if it is a template builtin.
             if name in self.template_builtins and isinstance(node.ctx, ast.Load):
-                return _tpl(name, self.in_class())
-            if _ours(name) and not self.own(name) and isinstance(node.ctx, ast.Load):
-                error = _global('__rs_name_error', self.in_class())
+                return tpl_entry(name, self.in_class())
+            if is_ours(name) and not self.own(name) and isinstance(node.ctx, ast.Load):
+                error = own_global('__rs_name_error', self.in_class())
                 return ast.Call(func=error, args=[ast.Constant(name)], keywords=[])
             return node
         if name in INTERNALS:
@@ -216,7 +216,7 @@ class NameRewriter(ast.NodeTransformer):
         self.reads.add(name)
         get = ast.Attribute(value=self.econtext(), attr='get', ctx=ast.Load())
         if name in self.template_builtins:
-            return ast.Call(func=get, args=[ast.Constant(name), _tpl(name, self.in_class())], keywords=[])
+            return ast.Call(func=get, args=[ast.Constant(name), tpl_entry(name, self.in_class())], keywords=[])
         if name in BUILTINS and rebound(name) in self.scopes[0]:
             # A builtin a code block assigned: still `get(name, name)`, its fallback that
             # render-local value (the expression runs in the code blocks' namespace).
@@ -237,7 +237,7 @@ class NameRewriter(ast.NodeTransformer):
         if not self.attributes:
             return self.generic_visit(node)
         return ast.Call(
-            func=_global('__lookup_attr', self.in_class()),
+            func=own_global('__lookup_attr', self.in_class()),
             args=[self.visit(node.value), ast.Constant(node.attr)],
             keywords=[],
         )
@@ -251,8 +251,8 @@ class NameRewriter(ast.NodeTransformer):
         never names (`locals()['econtext'] = 1`), and anywhere in a block that binds the name
         at all (`econtext = 1`, `for econtext in ...`, a parameter)."""
         if self.code_block and (self.own_econtext or self.in_class_body() or 'econtext' in self.scopes[-1]):
-            return ast.Subscript(value=_globals(), slice=ast.Constant(ECONTEXT), ctx=ast.Load())
-        return _econtext()
+            return ast.Subscript(value=own_globals(), slice=ast.Constant(ECONTEXT), ctx=ast.Load())
+        return econtext_name()
 
     def visit_arg(self, node: ast.arg) -> ast.arg:
         self.scopes[-1].add(node.arg)
@@ -317,7 +317,7 @@ class NameRewriter(ast.NodeTransformer):
 
     def in_class(self) -> bool:
         """Whether the code is anywhere inside a class, its methods included: where Python
-        mangles names (see `_global`). A lambda or a function alone is not a class: `__rs_tpl`
+        mangles names (see `own_global`). A lambda or a function alone is not a class: `__rs_tpl`
         must stay a plain name there, as a compiled expression has it as a parameter, which
         `globals()` doesn't have."""
         return any(names is not None for names in self.class_names)
@@ -343,7 +343,7 @@ class NameRewriter(ast.NodeTransformer):
         return out
 
 
-def _ours(name: str) -> bool:
+def is_ours(name: str) -> bool:
     """A name of the compiled function itself (parameters, globals): Chameleon's generated
     code has none of these, so an expression naming one gets a `NameError`, as there."""
     return name.startswith('__rs_') or name == '__lookup_attr'
@@ -355,23 +355,23 @@ def rebound(name: str) -> str:
     return f'{name}='
 
 
-def _econtext() -> ast.Name:
+def econtext_name() -> ast.Name:
     return ast.Name(id='econtext', ctx=ast.Load())
 
 
-def _global(name: str, in_class: bool) -> ast.expr:
+def own_global(name: str, in_class: bool) -> ast.expr:
     """One of the generated code's own globals (`__rs_tpl`, ...). Inside a class Python mangles a
     name with two leading underscores (`_C__rs_tpl`), so there it is read from the globals:
     through `__rs_globals__`, which isn't mangled (it ends in `__`) and which a class attribute
     named `globals` doesn't hide."""
     if not in_class:
         return ast.Name(id=name, ctx=ast.Load())
-    return ast.Subscript(value=_globals(), slice=ast.Constant(name), ctx=ast.Load())
+    return ast.Subscript(value=own_globals(), slice=ast.Constant(name), ctx=ast.Load())
 
 
-def _globals() -> ast.expr:
+def own_globals() -> ast.expr:
     return ast.Call(func=ast.Name(id='__rs_globals__', ctx=ast.Load()), args=[], keywords=[])
 
 
-def _tpl(name: str, in_class: bool = False) -> ast.Subscript:
-    return ast.Subscript(value=_global('__rs_tpl', in_class), slice=ast.Constant(name), ctx=ast.Load())
+def tpl_entry(name: str, in_class: bool = False) -> ast.Subscript:
+    return ast.Subscript(value=own_global('__rs_tpl', in_class), slice=ast.Constant(name), ctx=ast.Load())

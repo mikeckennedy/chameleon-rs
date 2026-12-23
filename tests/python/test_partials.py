@@ -664,7 +664,7 @@ def test_every_spelling_of_a_partial_is_one_template(folder: Path) -> None:
     assert len(page.__dict__['_partial_cache']) == 1
 
 
-def _case_insensitive(folder: Path) -> bool:
+def case_insensitive(folder: Path) -> bool:
     probe = folder / 'CaseProbe'
     probe.write_text('')
     try:
@@ -719,7 +719,7 @@ def test_a_loader_inside_the_packages_templates_folder_still_finds_shared_partia
 
 
 def test_case_spellings_of_a_partial_are_one_template(folder: Path) -> None:
-    if not _case_insensitive(folder):
+    if not case_insensitive(folder):
         pytest.skip('a case-sensitive filesystem: each spelling is another file')
     write(folder, {'page.pt': '${render_partial(name)}', 'shared/card.pt': 'card'})
     chameleon_rs.configure(template_folder=str(folder))
@@ -756,22 +756,22 @@ def test_partials_with_the_same_builtins_load_as_registered(configured: Path) ->
     assert page() == '<i>S</i>'
 
 
-_MACRO = '<div metal:define-macro="m"><p i18n:translate="">Hi <h1 metal:define-slot="s">def</h1>!</p></div>'
+MACRO = '<div metal:define-macro="m"><p i18n:translate="">Hi <h1 metal:define-slot="s">def</h1>!</p></div>'
 
 
-_USE = (
+USE = (
     '<i metal:use-macro="template.macros[\'m\']"><b metal:fill-slot="s"><u tal:on-error="string:ERR">{body}</u></b></i>'
 )
 
 
 # A partial whose own slot body writes a value of several parts.
-_INNER = (
+INNER = (
     '<div metal:define-macro="m2"><h1 metal:define-slot="s2">def</h1></div>'
     '<i metal:use-macro="template.macros[\'m2\']"><b metal:fill-slot="s2">${1} ${2}</b></i>'
 )
 
 
-def _boom() -> None:
+def raise_boom() -> None:
     raise ValueError('boom')
 
 
@@ -785,7 +785,7 @@ def _boom() -> None:
 def test_a_partial_inside_a_value_of_several_parts_leaves_it_whole(configured: Path, body: str) -> None:
     # A handler in a slot body takes back a value of several parts that fails, also with a
     # native partial in one of the parts whose own slot body wrote such a value.
-    (configured / 'page.pt').write_text(_MACRO + _USE.format(body=body))
-    (configured / 'inner.pt').write_text(_INNER)
+    (configured / 'page.pt').write_text(MACRO + USE.format(body=body))
+    (configured / 'inner.pt').write_text(INNER)
     page = chameleon_rs.PageTemplateFile(configured / 'page.pt')
-    assert page(a='A', boom=_boom) == '<div><p>Hi <h1>def</h1>!</p></div><div><p>Hi <b><u>ERR</u></b>!</p></div>'
+    assert page(a='A', boom=raise_boom) == '<div><p>Hi <h1>def</h1>!</p></div><div><p>Hi <b><u>ERR</u></b>!</p></div>'

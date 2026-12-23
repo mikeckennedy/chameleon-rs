@@ -353,8 +353,8 @@ def test_the_first_partials_on_many_threads_at_once(configured: Path, monkeypatc
 
     with ThreadPoolExecutor(4) as pool:
         for _ in range(300):
-            monkeypatch.setattr(chameleon_rs.partials, '_PageTemplate', None)
-            monkeypatch.setattr(chameleon_rs.partials, '_PageTextTemplateFile', None)
+            monkeypatch.setattr(chameleon_rs.partials, 'page_template_class', None)
+            monkeypatch.setattr(chameleon_rs.partials, 'text_file_class', None)
             assert set(pool.map(first, range(4))) == {'<i>1</i>'}
 
 

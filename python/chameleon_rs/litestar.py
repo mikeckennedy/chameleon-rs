@@ -94,7 +94,7 @@ from litestar import Litestar, Request, Response
 from litestar.enums import MediaType
 from litestar.exceptions import ImproperlyConfiguredException, TemplateNotFoundException
 from litestar.handlers import BaseRouteHandler
-from litestar.response import Template as _LitestarTemplate
+from litestar.response import Template as LitestarTemplate
 from litestar.routes import HTTPRoute
 from litestar.template.base import (
     TemplateCallableType,
@@ -146,14 +146,14 @@ template_path: Optional[str] = None
 type TemplateContext = Mapping[str, Any]
 
 # The callables every Litestar template engine registers (litestar/plugins/jinja.py, mako.py).
-_DEFAULT_CALLABLES: dict[str, Callable[..., Any]] = {
+DEFAULT_CALLABLES: dict[str, Callable[..., Any]] = {
     'url_for_static_asset': url_for_static_asset,
     'csrf_token': csrf_token,
     'url_for': url_for,
 }
 
 
-def _variables(context: Mapping[str, Any], callables: Mapping[str, Callable[..., Any]]) -> dict[str, Any]:
+def template_variables(context: Mapping[str, Any], callables: Mapping[str, Callable[..., Any]]) -> dict[str, Any]:
     """A template's variables: the context, with each template callable bound to it (called as
     ``url_for('name', ...)``, it receives the context first, as Litestar's callables expect). The
     context's own keys win, as over Jinja's globals.
@@ -186,13 +186,13 @@ class ChameleonTemplate(TemplateProtocol):
         if args:
             msg = 'ChameleonTemplate.render() takes the context as keyword arguments'
             raise TypeError(msg)
-        return self.template.render(encoding='utf-8', **_variables(kwargs, self.template_callables))
+        return self.template.render(encoding='utf-8', **template_variables(kwargs, self.template_callables))
 
     async def render_async(self, **kwargs: Any) -> str:
         """``render`` as a coroutine: the template's ``render_async`` (awaitable values are
         awaited where the template uses them). Litestar's ``Template`` response never calls it;
         it is for code rendering a template itself."""
-        return await self.template.render_async(encoding='utf-8', **_variables(kwargs, self.template_callables))
+        return await self.template.render_async(encoding='utf-8', **template_variables(kwargs, self.template_callables))
 
 
 class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]):
@@ -233,7 +233,7 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
                 search_path = [os.fspath(folder) for folder in directory]
             self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace)
         # Replaced whole when a callable is registered (templates already handed out keep theirs).
-        self.template_callables: Mapping[str, Callable[..., Any]] = dict(_DEFAULT_CALLABLES)
+        self.template_callables: Mapping[str, Callable[..., Any]] = dict(DEFAULT_CALLABLES)
         # Compiled `render_string` templates by (loader, string). The lock guards them because
         # sync handlers render in worker threads.
         self._strings: dict[tuple[Optional[TemplateLoader], str], PageTemplate] = {}
@@ -302,7 +302,7 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
                     while len(self._strings) >= 128:
                         self._strings.pop(next(iter(self._strings)))
                     self._strings[key] = page
-        return page.render(encoding='utf-8', **_variables(context, self.template_callables))
+        return page.render(encoding='utf-8', **template_variables(context, self.template_callables))
 
     def register_template_callable[**P, T](
         self, key: str, template_callable: TemplateCallableType[TemplateContext, P, T]
@@ -327,7 +327,7 @@ def page_type(template_name: str) -> str:
     return MediaType.HTML
 
 
-class Template(_LitestarTemplate):
+class Template(LitestarTemplate):
     """Litestar's ``Template`` response, served as ``text/html`` when the template's name doesn't
     say otherwise (``.pt``, which Litestar serves as ``text/plain``, or as whatever the system's
     MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and
@@ -368,7 +368,7 @@ class Template(_LitestarTemplate):
 # --- The decorator API -------------------------------------------------------------------------
 
 
-def _request_context(request: Any) -> Optional[dict[str, Any]]:
+def request_context(request: Any) -> Optional[dict[str, Any]]:
     """What a Litestar template gets besides its context (``Template.create_template_context``
     and the engine's callables): ``request``, ``csrf_input``, and the template callables of the
     app's ``ChameleonEngine`` (Litestar's defaults otherwise), bound to these variables."""
@@ -377,11 +377,11 @@ def _request_context(request: Any) -> Optional[dict[str, Any]]:
     base: dict[str, Any] = {'request': request}
     base['csrf_input'] = f'<input type="hidden" name="_csrf_token" value="{html.escape(csrf_token(base))}" />'
     engine = request.app.template_engine
-    callables = engine.template_callables if isinstance(engine, ChameleonEngine) else _DEFAULT_CALLABLES
-    return _variables(base, callables)
+    callables = engine.template_callables if isinstance(engine, ChameleonEngine) else DEFAULT_CALLABLES
+    return template_variables(base, callables)
 
 
-def _annotations(f: Callable[..., Any]) -> dict[str, Any]:
+def unevaluated_annotations(f: Callable[..., Any]) -> dict[str, Any]:
     """The handler's annotations, unevaluated where they cannot be evaluated yet (Litestar
     resolves them when the route registers)."""
     if sys.version_info >= (3, 14):
@@ -391,7 +391,7 @@ def _annotations(f: Callable[..., Any]) -> dict[str, Any]:
     return dict(getattr(f, '__annotations__', None) or {})
 
 
-def _signature(f: Callable[..., Any]) -> inspect.Signature:
+def unevaluated_signature(f: Callable[..., Any]) -> inspect.Signature:
     if sys.version_info >= (3, 14):
         import annotationlib
 
@@ -399,13 +399,13 @@ def _signature(f: Callable[..., Any]) -> inspect.Signature:
     return inspect.signature(f)
 
 
-def _handler_signature(f: Callable[..., Any]) -> tuple[inspect.Signature, dict[str, Any], bool]:
+def handler_signature(f: Callable[..., Any]) -> tuple[inspect.Signature, dict[str, Any], bool]:
     """The wrapper's signature and annotations for Litestar: the handler's parameters, plus a
     keyword-only ``request`` when it has none (Litestar injects the request by that name; the
     wrapper takes it out before calling the handler), returning ``litestar.Response``. The third
     value is whether ``request`` was added."""
-    signature = _signature(f)
-    annotations = _annotations(f)
+    signature = unevaluated_signature(f)
+    annotations = unevaluated_annotations(f)
     params = list(signature.parameters.values())
     added = 'request' not in signature.parameters
     if added:
@@ -417,7 +417,7 @@ def _handler_signature(f: Callable[..., Any]) -> tuple[inspect.Signature, dict[s
     return signature.replace(parameters=params, return_annotation=Response), annotations, added
 
 
-def _handler_function(handler: Any) -> Any:
+def handler_function(handler: Any) -> Any:
     """The function a route handler calls: through Litestar's ``AsyncCallable`` (a sync handler
     run in a thread) and a bound method (a ``Controller``'s handler)."""
     try:
@@ -429,7 +429,7 @@ def _handler_function(handler: Any) -> Any:
     return getattr(fn, '__func__', fn)
 
 
-class _FirstRequestCheck:
+class FirstRequestCheck:
     """The app's ``asgi_handler`` until the decorator-order check passed: runs it before the first
     request (an app served without lifespan events), then puts the real handler back."""
 
@@ -446,9 +446,9 @@ class _FirstRequestCheck:
         await self.app(scope, receive, send)
 
 
-class _StartupCheck:
+class StartupCheck:
     """The ``on_startup`` hook running the decorator-order check. Its type marks the app as
-    watched: a ``Litestar`` app cannot be weakly referenced, as ``_views._watched`` needs."""
+    watched: a ``Litestar`` app cannot be weakly referenced, as ``_views.watched_apps`` needs."""
 
     def __init__(self, run: Callable[[], None]) -> None:
         self.run = run
@@ -457,7 +457,7 @@ class _StartupCheck:
         self.run()
 
 
-class _Litestar(_views.Integration):
+class LitestarIntegration(_views.Integration):
     name = 'litestar'
     module = __name__
     error = TemplateError
@@ -483,20 +483,20 @@ class _Litestar(_views.Integration):
         """Wraps a handler (sync or async) to render its template with what it returns, with
         Litestar's template variables, and the signature Litestar reads."""
         if isinstance(f, BaseRouteHandler):
-            function = _handler_function(f)
+            function = handler_function(f)
             msg = (
                 f'@template must be placed below the route decorator ({self.route_decorators}) on '
-                f'{_views._describe(function) if function is not None else repr(f)}: it was given '
+                f'{_views.describe_view(function) if function is not None else repr(f)}: it was given '
                 'the route handler, so its template would never render. Put the route decorator first '
                 '(outermost) and @template under it.'
             )
             raise DecoratorOrderError(msg)
         view_template = self.view_template(f, template_file)
-        signature, annotations, added = _handler_signature(f)
+        signature, annotations, added = handler_signature(f)
 
         @wraps(f)
         def sync_view_method(*args: Any, **kwargs: Any) -> Any:
-            extra = _request_context(kwargs.pop('request', None) if added else kwargs.get('request'))
+            extra = request_context(kwargs.pop('request', None) if added else kwargs.get('request'))
             try:
                 value = f(*args, **kwargs)
                 return self.render_response(view_template, value, content_type, status_code, extra)
@@ -505,7 +505,7 @@ class _Litestar(_views.Integration):
 
         @wraps(f)
         async def async_view_method(*args: Any, **kwargs: Any) -> Any:
-            extra = _request_context(kwargs.pop('request', None) if added else kwargs.get('request'))
+            extra = request_context(kwargs.pop('request', None) if added else kwargs.get('request'))
             try:
                 value = await f(*args, **kwargs)
                 return await self.render_response_async(
@@ -517,7 +517,7 @@ class _Litestar(_views.Integration):
         wrapper = async_view_method if inspect.iscoroutinefunction(f) else sync_view_method
         wrapper.__signature__ = signature  # ty: ignore[invalid-assignment] - read by inspect.signature
         wrapper.__annotations__ = annotations
-        _views._remember(f, wrapper)
+        _views.remember_view(f, wrapper)
         return wrapper
 
     # --- The decorator-order check ----------------------------------------------------------
@@ -527,12 +527,12 @@ class _Litestar(_views.Integration):
             if isinstance(route, HTTPRoute):
                 for handler in route.route_handlers:
                     methods = ','.join(sorted(handler.http_methods))
-                    yield _handler_function(handler), f'{methods} {route.path}'
+                    yield handler_function(handler), f'{methods} {route.path}'
             else:
                 handler = getattr(route, 'route_handler', None)
                 if handler is not None:
                     kind = 'WEBSOCKET' if 'websocket' in type(route).__name__.lower() else 'ASGI'
-                    yield _handler_function(handler), f'{kind} {route.path}'
+                    yield handler_function(handler), f'{kind} {route.path}'
 
     def check_app(self, app: Any) -> None:
         if not isinstance(app, Litestar):
@@ -543,7 +543,7 @@ class _Litestar(_views.Integration):
         """Runs ``check_views(app)`` when the app starts (an ``on_startup`` hook, first in the
         list), or before its first request when no lifespan runs; once per app."""
         self.check_app(app)
-        if any(isinstance(hook, _StartupCheck) for hook in app.on_startup):
+        if any(isinstance(hook, StartupCheck) for hook in app.on_startup):
             return
         passed = False
 
@@ -553,11 +553,11 @@ class _Litestar(_views.Integration):
                 self.check_views(app)
                 passed = True
 
-        app.on_startup.insert(0, _StartupCheck(run))
-        app.asgi_handler = _FirstRequestCheck(app, app.asgi_handler, run)
+        app.on_startup.insert(0, StartupCheck(run))
+        app.asgi_handler = FirstRequestCheck(app, app.asgi_handler, run)
 
 
-_litestar = _Litestar()
+integration = LitestarIntegration()
 
 
 def configure(
@@ -586,7 +586,7 @@ def configure(
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory, and
     ``TypeError`` if ``app`` is not a Litestar application.
     """
-    _litestar.configure(
+    integration.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
@@ -611,7 +611,7 @@ def global_init(
     starts, as ``configure(app=...)`` does.
 
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory."""
-    _litestar.global_init(
+    integration.global_init(
         template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
     )
 
@@ -620,7 +620,7 @@ def clear() -> None:
     """Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes
     effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
     template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
-    _litestar.clear()
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -635,17 +635,17 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     if not hasattr(app, 'routes'):
         msg = f'check_views() takes a Litestar application or Router, not {type(app).__name__}'
         raise TypeError(msg)
-    _litestar.check_views(app, ignore)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
+def sync_template_path() -> None:
     # `_settings.install` calls this after every change.
     global template_path
-    template_path = _litestar.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # for a configuration made before this module was imported
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -653,13 +653,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``chameleon_rs.web.TemplateError`` if nothing is configured.
     """
-    return _litestar.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _litestar.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -668,7 +668,7 @@ def response(
     """Renders a template into a ``litestar.Response`` (every keyword but ``content_type`` and
     ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``).
     ``status_code=None``: the route's (200, 201 for ``@post``)."""
-    return _litestar.make_response(render(template_file, **template_data), content_type, status_code or 0)
+    return integration.make_response(render(template_file, **template_data), content_type, status_code or 0)
 
 
 async def response_async(
@@ -676,7 +676,7 @@ async def response_async(
 ) -> Response[str]:
     """``response`` as a coroutine, rendering with ``render_async``."""
     html = await render_async(template_file, **template_data)
-    return _litestar.make_response(html, content_type, status_code or 0)
+    return integration.make_response(html, content_type, status_code or 0)
 
 
 class TemplateDecorator(Protocol):
@@ -737,7 +737,7 @@ def template(
     content_type = mimetype or content_type
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _litestar.decorate(f, template_file, content_type, status_code or 0, concurrent, offload)
+        return integration.decorate(f, template_file, content_type, status_code or 0, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 

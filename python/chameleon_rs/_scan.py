@@ -30,7 +30,7 @@ def yields(node: ast.AST) -> bool:
     return False
 
 
-def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str], set[str]]:
+def names_bound(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str], set[str]]:
     """Names the statements bind at their own level (not inside a nested function, class,
     lambda or comprehension), and the names they declare ``global``.
 
@@ -49,7 +49,7 @@ def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str],
         elif isinstance(node, ast.alias):
             names.add(node.asname or node.name.split('.')[0])
         elif class_body and isinstance(node, ast.match_case):
-            names.update(_captures(node.pattern))
+            names.update(captures(node.pattern))
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Del):
             names.add(node.id)
         elif class_body and isinstance(node, ast.ExceptHandler) and node.name is not None:
@@ -59,11 +59,11 @@ def _bindings(body: list[ast.stmt], class_body: bool = False) -> tuple[set[str],
         if not isinstance(node, (*NESTED, *COMPREHENSIONS)):
             stack.extend(ast.iter_child_nodes(node))
         elif class_body:
-            stack.extend(_header(node))
+            stack.extend(evaluated_at_definition(node))
     return names, global_names
 
 
-def _header(node: ast.AST) -> list[ast.expr]:
+def evaluated_at_definition(node: ast.AST) -> list[ast.expr]:
     """What a function, a lambda or a class evaluates where it is defined."""
     out: list[ast.expr] = []
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -77,30 +77,30 @@ def _header(node: ast.AST) -> list[ast.expr]:
     return out
 
 
-def _nonlocals(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+def nonlocal_names(node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     """The names that are plain locals of the function ``node`` for a ``nonlocal``: the ones
     it declares so itself, and the ones it binds that a function or class inside it does."""
     inner = {name for n in ast.walk(node) if isinstance(n, ast.Nonlocal) for name in n.names}
     if not inner:
         return inner
-    bound = _bindings(node.body)[0] | {arg.arg for arg in all_parameters(node.args)}
+    bound = names_bound(node.body)[0] | {arg.arg for arg in all_parameters(node.args)}
     # Also what a statement-level scan for stores misses: a `match` capture, a `del`, and a
     # walrus in a comprehension, which binds its target in the function around it.
     stack: list[ast.AST] = list(node.body)
     while stack:
         child = stack.pop()
         if isinstance(child, ast.match_case):
-            bound.update(_captures(child.pattern))
+            bound.update(captures(child.pattern))
         elif isinstance(child, ast.NamedExpr):
             bound.add(child.target.id)
         elif isinstance(child, ast.Name) and isinstance(child.ctx, ast.Del):
             bound.add(child.id)
         if not isinstance(child, NESTED):
             stack.extend(ast.iter_child_nodes(child))
-    return _declared_nonlocal(node.body) | (inner & bound)
+    return declared_nonlocal(node.body) | (inner & bound)
 
 
-def _declared_nonlocal(body: list[ast.stmt]) -> set[str]:
+def declared_nonlocal(body: list[ast.stmt]) -> set[str]:
     """The names the statements declare ``nonlocal`` at their own level."""
     names: set[str] = set()
     stack: list[ast.AST] = list(body)
@@ -118,7 +118,7 @@ def all_parameters(args: ast.arguments) -> list[ast.arg]:
     return [arg for arg in params if arg is not None]
 
 
-def _binds(tree: ast.AST, name: str) -> bool:
+def binds_name(tree: ast.AST, name: str) -> bool:
     """Whether code anywhere in ``tree`` binds ``name``, in whatever scope and way."""
     for node in ast.walk(tree):
         if isinstance(node, ast.Name):
@@ -139,13 +139,13 @@ def _binds(tree: ast.AST, name: str) -> bool:
     return False
 
 
-def _type_names(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.TypeAlias) -> list[str]:
+def type_parameter_names(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | ast.TypeAlias) -> list[str]:
     """The names of the type parameters of ``node`` (`T`, `*Ts`, `**P`)."""
     kinds = (ast.TypeVar, ast.TypeVarTuple, ast.ParamSpec)
     return [param.name for param in node.type_params if isinstance(param, kinds)]
 
 
-def _captures(pattern: ast.pattern) -> Iterator[str]:
+def captures(pattern: ast.pattern) -> Iterator[str]:
     """The names a ``match`` pattern binds, in order."""
     for node in ast.walk(pattern):
         name = node.rest if isinstance(node, ast.MatchMapping) else getattr(node, 'name', None)

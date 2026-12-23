@@ -113,7 +113,7 @@ class FlaskChameleonGenericException(ErrorPage, FlaskChameleonException):
     ``template_data``) and ``status_code``."""
 
 
-class _Flask(_views.Integration):
+class FlaskIntegration(_views.Integration):
     name = 'flask'
     module = __name__
     error = FlaskChameleonException
@@ -140,7 +140,7 @@ class _Flask(_views.Integration):
         return isinstance(value, werkzeug.sansio.response.Response) or str(type(value)) in response_classes
 
     def make_response(self, html: str, content_type: str, status_code: int) -> flask.Response:
-        return _response(html, content_type, status_code)
+        return html_response(html, content_type, status_code)
 
     def routes(self, app: Any) -> Iterator[tuple[Any, str]]:
         rules: dict[str, list[str]] = {}
@@ -187,7 +187,7 @@ class _Flask(_views.Integration):
         app.wsgi_app = guard
 
 
-_flask = _Flask()
+integration = FlaskIntegration()
 
 
 def configure(
@@ -221,10 +221,10 @@ def configure(
     Raises ``FlaskChameleonException`` if the folder is missing or not a directory.
     """
     if app is not None:
-        _flask.check_app(app)
+        integration.check_app(app)
         if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
             if check_order:
-                _flask.watch_app(app)
+                integration.watch_app(app)
             return
         base = app.extensions.get(EXTENSION) or _settings.views['flask'] or _settings.partials
         app.extensions[EXTENSION] = _settings.build(
@@ -236,7 +236,7 @@ def configure(
             error=FlaskChameleonException,
         )
         if check_order:
-            _flask.watch_app(app)
+            integration.watch_app(app)
         return
     _settings.configure_view(
         'flask',
@@ -262,14 +262,16 @@ def global_init(
     the views' folder is configured does nothing. ``app``: check that app's views before its
     first request, as ``configure(app=...)`` does (the settings stay process-wide;
     ``check_order=False`` turns the check off)."""
-    _flask.global_init(template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order)
+    integration.global_init(
+        template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
+    )
 
 
 def clear() -> None:
     """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
     effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
     template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
-    _flask.clear()
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -280,18 +282,18 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     It cannot tell the mistake from a function routed raw on purpose whose ``@template``
     wrapper is used elsewhere (called from another view, or routed on another app): list such
     functions in ``ignore``."""
-    _flask.check_app(app)
-    _flask.check_views(app, ignore)
+    integration.check_app(app)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
+def sync_template_path() -> None:
     # `_settings.install` calls this after every change.
     global template_path
-    template_path = _flask.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # for a configuration made before this module was imported
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -299,13 +301,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``FlaskChameleonException`` if nothing is configured.
     """
-    return _flask.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _flask.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -317,7 +319,7 @@ def response(
     """Renders a template to a ``flask.Response``. (Unlike ``@template``, ``mimetype`` is not a
     keyword here: as in chameleon-flask, every other keyword goes to the model.)"""
     html = render(template_file, **template_data)
-    return _response(html, content_type, status_code)
+    return html_response(html, content_type, status_code)
 
 
 async def response_async(
@@ -328,10 +330,10 @@ async def response_async(
 ) -> flask.Response:
     """``response`` as a coroutine, rendering with ``render_async``."""
     html = await render_async(template_file, **template_data)
-    return _response(html, content_type, status_code)
+    return html_response(html, content_type, status_code)
 
 
-def _response(html: str, content_type: str, status_code: int) -> flask.Response:
+def html_response(html: str, content_type: str, status_code: int) -> flask.Response:
     # Flask encodes the `str` as UTF-8, and a text type says so, as Flask's own `render_template`
     # responses do. chameleon-flask sends `text/html` alone, which leaves browsers to guess.
     if content_type.startswith('text/') and 'charset' not in content_type.lower():
@@ -400,7 +402,7 @@ def template(
     content_type = mimetype or content_type
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _flask.decorate(f, template_file, content_type, status_code, concurrent, offload)
+        return integration.decorate(f, template_file, content_type, status_code, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 

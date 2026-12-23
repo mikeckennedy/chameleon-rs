@@ -54,7 +54,7 @@ def cache[F: Callable[..., Any]](func: F) -> F:
             # Threads loading the same spec at once may each create a template; `setdefault`
             # (atomic on a dict, free-threaded builds included) makes them all use the first.
             template = func(self, *args, **kwargs)
-            if _missing(template):
+            if is_missing(template):
                 # Not kept: an absolute path or a package spec is taken as it is, and a
                 # directory for a template, so names built from request data could grow the
                 # registry without bound, one entry per name and spelling. Reading this
@@ -66,7 +66,7 @@ def cache[F: Callable[..., Any]](func: F) -> F:
     return cast('F', load)
 
 
-def _missing(template: Any) -> bool:
+def is_missing(template: Any) -> bool:
     """Whether a file template has no file to read: none of that name, or a directory, which
     the loader takes for a template under every spelling it is asked for (``False`` for any
     other template)."""

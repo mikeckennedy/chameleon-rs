@@ -23,7 +23,7 @@ attributes is a ``ParseError`` at its start tag.
 from __future__ import annotations
 
 import asyncio
-import builtins as _builtins_module
+import builtins as builtins_module
 import datetime
 import hashlib
 import importlib
@@ -48,7 +48,7 @@ from chameleon_rs._native import (
     render_page,
     render_page_async,
 )
-from chameleon_rs._surrogates import _map_surrogates, _surrogate_error
+from chameleon_rs._surrogates import map_surrogates, surrogate_error
 from chameleon_rs.astutil import Symbol
 from chameleon_rs.codegen import reverse_builtin_map
 from chameleon_rs.compiler import ExpressionEngine
@@ -580,22 +580,22 @@ class Macros:
         return list(template._macro_order or template._program.macro_names)
 
 
-def _marker_value(node: Any) -> Any:
+def marker_value(node: Any) -> Any:
     """The object a ``default_marker`` setting stands for: Chameleon takes an AST node
     (``Symbol(obj)`` by default). A ``Symbol``'s object must be importable, as Chameleon's
     generated module imports it: ``TypeError`` for an object without a ``__name__``,
     ``ImportError`` if its module does not have it."""
     kind = type(node).__name__
     if kind == 'Symbol':
-        return _importable(node.value)
+        return importable(node.value)
     if kind == 'Builtin':
-        return getattr(_builtins_module, node.id)
+        return getattr(builtins_module, node.id)
     if kind == 'Constant':
         return node.value
     return DEFAULT_MARKER if node is None else node
 
 
-def _importable(value: Any) -> Any:
+def importable(value: Any) -> Any:
     if value is DEFAULT_MARKER or isinstance(value, types.ModuleType):
         return value
     if not hasattr(value, '__name__'):
@@ -727,9 +727,9 @@ class PageTemplate(BaseTemplate):
             tokens = list(tokenizer(body, self.filename))
             body = ''.join(tokens)
             token_lengths = [len(t) for t in tokens]
-        marker = _marker_value(self.default_marker)
+        marker = marker_value(self.default_marker)
         options = {name: getattr(self, name) for name in PROGRAM_OPTIONS}
-        body, surrogate_base = _map_surrogates(body)
+        body, surrogate_base = map_surrogates(body)
         if surrogate_base is not None:
             options['surrogate_base'] = surrogate_base
         try:
@@ -749,7 +749,7 @@ class PageTemplate(BaseTemplate):
         except UnicodeEncodeError as exc:
             if exc.object is not body:
                 raise
-            raise _surrogate_error(body, exc.start) from None
+            raise surrogate_error(body, exc.start) from None
 
     @property
     def include(self) -> MacroInclude | Callable[..., Any]:
@@ -856,7 +856,7 @@ class PageTemplate(BaseTemplate):
         other; on a GIL build it helps only renders dominated by long text, whose escaping
         releases the GIL. ``offload`` is an argument here, so it can't be a template variable.
         """
-        return await _render_async(self, encoding, kw, self.concurrent, offload)
+        return await render_async_with(self, encoding, kw, self.concurrent, offload)
 
     def _encoded_defaults(self, encoding: Optional[str], translate: Optional[Callable[..., Any]]) -> dict[str, Any]:
         """The defaults for an `encoding` or `translate` argument, kept while the arguments and
@@ -894,15 +894,15 @@ class PageTemplate(BaseTemplate):
         return digest.hexdigest()[:32]
 
 
-async def _render_async(
+async def render_async_with(
     template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], concurrent: bool, offload: bool = False
 ) -> str:
     """``PageTemplate.render_async`` with ``concurrent`` and ``offload`` given (the
     integrations' per-view settings)."""
-    if type(template).render not in _BASE_RENDERS:
+    if type(template).render not in BASE_RENDERS:
         # A subclass's own `render` (adding defaults, post-processing): honoured, as
         # synchronous (awaitable values are not awaited).
-        return await _overridden(template, encoding, kw, offload)  # type: ignore[no-any-return]
+        return await render_overridden(template, encoding, kw, offload)  # type: ignore[no-any-return]
     if offload:
         # `to_thread`, not `run_in_executor`: the worker sees the caller's context variables
         # (a request's, a framework's current app, tracing).
@@ -913,7 +913,7 @@ async def _render_async(
     return result  # type: ignore[no-any-return]
 
 
-async def _overridden(template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], offload: bool) -> Any:
+async def render_overridden(template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], offload: bool) -> Any:
     """The template's own `render` (a subclass's), in a worker thread with `offload`."""
     call = partial(template.render, **kw) if encoding is None else partial(template.render, encoding, **kw)
     if offload:
@@ -1017,13 +1017,13 @@ class PageTextTemplateFile(PageTemplateFile):
         self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any
     ) -> bytes:
         if type(self).render is not PageTextTemplateFile.render:
-            return await _overridden(self, encoding, kw, offload)  # type: ignore[no-any-return]
+            return await render_overridden(self, encoding, kw, offload)  # type: ignore[no-any-return]
         result = await super().render_async(encoding, offload=offload, **kw)
         return result.encode(self.encoding or 'utf-8')
 
 
 # The `render` methods `render_async` stands in for; a subclass's own is called instead.
-_BASE_RENDERS = (PageTemplate.render, PageTextTemplateFile.render)
+BASE_RENDERS = (PageTemplate.render, PageTextTemplateFile.render)
 
 
 __all__ = [

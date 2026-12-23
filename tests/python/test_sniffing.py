@@ -116,7 +116,7 @@ def test_meta_charset_with_whitespace_around_it(text: str) -> None:
 @settings(max_examples=2000)
 def test_meta_search_is_the_regex(text: str) -> None:
     match = utils.RE_META.search(text)
-    assert utils._search_meta(text) == (match.groups() if match else None)
+    assert utils.search_meta(text) == (match.groups() if match else None)
 
 
 @pytest.mark.parametrize(
@@ -132,7 +132,7 @@ def test_meta_search_is_the_regex(text: str) -> None:
 )
 def test_meta_search_backtracks_as_the_regex(text: str) -> None:
     match = utils.RE_META.search(text)
-    assert utils._search_meta(text) == (match.groups() if match else None)
+    assert utils.search_meta(text) == (match.groups() if match else None)
 
 
 @pytest.mark.parametrize('tail', [' ' * 20_000, ' x' * 10_000, ' >' * 10_000, '\n/ ' * 7_000])
@@ -149,11 +149,11 @@ def test_meta_charset_without_an_end_is_linear(tail: str) -> None:
 
 def test_the_meta_charset_search_is_linear_in_the_number_of_heads() -> None:
     from chameleon.utils import RE_META
-    from chameleon_rs.utils import _search_meta
+    from chameleon_rs.utils import search_meta
 
     body = '<meta http-equiv=Content-Type content=' * 50_000 + ';x'
     start = time.perf_counter()
-    assert _search_meta(body) is None
+    assert search_meta(body) is None
     assert time.perf_counter() - start < 1  # minutes when quadratic
     for text in (
         '<meta http-equiv="Content-Type" content="text/html; charset=latin-1" />',
@@ -162,4 +162,4 @@ def test_the_meta_charset_search_is_linear_in_the_number_of_heads() -> None:
         '<meta http-equiv=Content-Type content=a; charset=b <meta http-equiv=Content-Type content=c; charset=d>',
     ):
         match = RE_META.search(text)
-        assert _search_meta(text) == (match.groups() if match else None)
+        assert search_meta(text) == (match.groups() if match else None)

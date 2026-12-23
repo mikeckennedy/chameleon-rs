@@ -49,14 +49,14 @@ from typing import Any, Optional
 
 from chameleon_rs import _settings
 from chameleon_rs._files import (
-    _CACHE_LIMIT,
+    CACHE_LIMIT,
     FileId,
-    _file_id,
-    _folders,
-    _in_folder,
-    _inside,
-    _spelling,
+    file_id,
+    in_folder,
+    is_inside,
+    one_spelling,
     remembered_spelling,
+    search_folders,
 )
 from chameleon_rs.web import TemplateError
 
@@ -168,7 +168,7 @@ def clear() -> None:
     _settings.install(partials_settings=None)
 
 
-def _configured(settings: Optional[_settings.Settings]) -> None:
+def settings_changed(settings: Optional[_settings.Settings]) -> None:
     # Called by `_settings.install`.
     global has_registered_extensions, template_path
     has_registered_extensions = settings is not None
@@ -189,69 +189,69 @@ def resolve(caller: Any, template_file: str) -> Any:
     generation = (_settings.generation, has_registered_extensions, search)
     cache = None if caller is None else caller.__dict__.get('_partial_cache')
     if cache is None:
-        cache = _GLOBAL_CACHE if caller is None else caller.__dict__.setdefault('_partial_cache', {})
-    key = _spelling(template_file)
+        cache = GLOBAL_CACHE if caller is None else caller.__dict__.setdefault('_partial_cache', {})
+    key = one_spelling(template_file)
     hit = cache.get(key)
-    if hit is not None and hit[0] == generation and (hit[2] is None or _same_file(hit[1], *hit[2])):
+    if hit is not None and hit[0] == generation and (hit[2] is None or same_file(hit[1], *hit[2])):
         return hit[1]
-    template, path = _find(caller, template_file)
-    if len(cache) >= _CACHE_LIMIT:
+    template, path = find_template(caller, template_file)
+    if len(cache) >= CACHE_LIMIT:
         # Spellings that reach one file (`A.pt`, `a.PT` on a case-insensitive filesystem) share
         # its template, but each keeps an entry here, and names can come from requests.
         cache.clear()
-    # A template that reloads is checked against the files on each hit (`_same_file`).
-    cache[key] = (generation, template, (path, _file_id(path)) if getattr(template, 'auto_reload', False) else None)
+    # A template that reloads is checked against the files on each hit (`same_file`).
+    cache[key] = (generation, template, (path, file_id(path)) if getattr(template, 'auto_reload', False) else None)
     return template
 
 
-def _same_file(template: Any, path: str, identity: Optional[FileId]) -> bool:
+def same_file(template: Any, path: str, identity: Optional[FileId]) -> bool:
     """Whether ``path`` (the file a name was found as) and ``template``'s own file are still the
     file ``identity`` they were. Once a deployment replaces one of two hard links, the name must
     not keep the other name's template, nor the template read the other file."""
     filename = getattr(template, 'filename', None)
     return (
         identity is not None
-        and _file_id(path) == identity
+        and file_id(path) == identity
         # One `stat` when they are the same name, the usual case.
-        and (not isinstance(filename, str) or filename == path or _file_id(filename) == identity)
+        and (not isinstance(filename, str) or filename == path or file_id(filename) == identity)
     )
 
 
-_GLOBAL_CACHE: dict[str, tuple[tuple[int, bool, bool], Any, Optional[tuple[str, Optional[FileId]]]]] = {}
+GLOBAL_CACHE: dict[str, tuple[tuple[int, bool, bool], Any, Optional[tuple[str, Optional[FileId]]]]] = {}
 
 
-def _find(caller: Any, template_file: str) -> tuple[Any, str]:
+def find_template(caller: Any, template_file: str) -> tuple[Any, str]:
     """The template for ``template_file``, and the path it was found as."""
     spec = template_file.strip()
-    name = _spelling(spec)
+    name = one_spelling(spec)
     settings = _settings.partials if has_registered_extensions else None
     search = caller is not None and _settings.search_mode == 'caller'
     if settings is not None:
         try:
-            if not _in_folder(name, settings.template_folder):
-                raise _not_found(spec)
-            identity = _file_id(os.path.join(os.path.abspath(settings.template_folder), name))
+            if not in_folder(name, settings.template_folder):
+                raise not_found(spec)
+            identity = file_id(os.path.join(os.path.abspath(settings.template_folder), name))
             if identity is None:
-                raise _not_found(spec)
+                raise not_found(spec)
             folder = os.path.abspath(settings.template_folder)
             if own_builtins(caller, settings):
                 # A page with `builtins` of its own (a Flask app's `configure(app=...,
                 # builtins=...)`, or a loader's `extra_builtins`): its partials get them too.
-                return _sibling(caller, os.path.join(folder, name), identity), os.path.join(folder, name)
+                return sibling_template(caller, os.path.join(folder, name), identity), os.path.join(folder, name)
             # One template per file, whatever the spelling: the first one seen loads it.
-            first = remembered_spelling(settings.loader, identity, name, lambda f: _file_id(os.path.join(folder, f)))
+            first = remembered_spelling(settings.loader, identity, name, lambda f: file_id(os.path.join(folder, f)))
             return settings.loader.load(first), os.path.join(folder, name)
         except ValueError:
             if not search:
                 raise
-    for folder, root in _folders(caller, settings):
+    for folder, root in search_folders(caller, settings):
         path = os.path.normpath(os.path.join(folder, name))
         # Never outside the root the folder belongs to: no `..` or absolute path out of it.
-        if _inside(path, root):
-            identity = _file_id(path)
+        if is_inside(path, root):
+            identity = file_id(path)
             if identity is not None:
-                return _sibling(caller, path, identity), path
-    raise _not_found(spec)
+                return sibling_template(caller, path, identity), path
+    raise not_found(spec)
 
 
 def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
@@ -268,7 +268,7 @@ def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
     )
 
 
-def _not_found(spec: str) -> ValueError:
+def not_found(spec: str) -> ValueError:
     # The loader's own error for a missing file.
     return ValueError(f'Template not found: {spec}.')
 
@@ -276,69 +276,69 @@ def _not_found(spec: str) -> ValueError:
 # Templates found on a caller's search path or folders (`partial_search='caller'`), shared by
 # every caller that finds the same file with the same template class and (hashable) settings.
 # Weak: a sibling lives as long as a caller's `_partial_cache` holds it. Its key holds plain
-# settings by value and the class and other settings by `id` (`_setting_key`), never the
+# settings by value and the class and other settings by `id` (`setting_key`), never the
 # objects themselves: one that refers back to its caller would keep the caller, and so the
 # sibling, alive for the life of the process. A sibling with an unhashable setting (a dict,
 # which can change after it compiled) is not shared.
-_SIBLINGS: weakref.WeakValueDictionary[Any, Any] = weakref.WeakValueDictionary()
+SIBLINGS: weakref.WeakValueDictionary[Any, Any] = weakref.WeakValueDictionary()
 
 # Settings a sibling's key holds by value; any other is held by `id`.
-_PLAIN = (str, int, float, bool, bytes, type(None))
-_BY_ID = object()
+PLAIN = (str, int, float, bool, bytes, type(None))
+BY_ID = object()
 
 
-def _sibling(caller: Any, path: str, identity: FileId) -> Any:
+def sibling_template(caller: Any, path: str, identity: FileId) -> Any:
     cls = type(caller)
     config = getattr(caller, '_partial_config', {})
     paths = getattr(caller, '_partial_paths', [])
     try:
         # By the file, not the path's spelling: the first spelling seen builds the template.
-        settings = tuple(sorted((k, _setting_key(v)) for k, v in config.items()))
-        key: Any = (identity, (_BY_ID, id(cls)), tuple(_setting_key(p) for p in paths), settings)
+        settings = tuple(sorted((k, setting_key(v)) for k, v in config.items()))
+        key: Any = (identity, (BY_ID, id(cls)), tuple(setting_key(p) for p in paths), settings)
     except TypeError:
         # Unhashable settings or search path entries: not shared (the caller's own cache keeps
         # it).
         return cls(path, search_path=list(paths), **config)
-    template = _SIBLINGS.get(key)
+    template = SIBLINGS.get(key)
     # One built by a hard link that has since been replaced (the file `identity` is gone from
     # its path) is not this file's any more.
-    if template is not None and _file_id(getattr(template, 'filename', path)) == identity:
+    if template is not None and file_id(getattr(template, 'filename', path)) == identity:
         return template
     template = cls(path, search_path=list(paths), **config)
     try:
         # What the key holds by `id`, alive while the entry is (the class is the template's
         # own): no other object can take an `id` the key still has.
         template.__dict__['_rs_settings'] = (tuple(paths), tuple(config.values()))
-        _SIBLINGS[key] = template
+        SIBLINGS[key] = template
     except (AttributeError, TypeError):
         # A template class without a `__dict__` or weak references: not shared.
         pass
     return template
 
 
-def _setting_key(value: Any) -> Any:
-    if type(value) in _PLAIN:
+def setting_key(value: Any) -> Any:
+    if type(value) in PLAIN:
         return value
     if type(value) is tuple:
-        return tuple(_setting_key(v) for v in value)
-    # Raises `TypeError` for an unhashable value, which `_sibling` then doesn't share.
+        return tuple(setting_key(v) for v in value)
+    # Raises `TypeError` for an unhashable value, which `sibling_template` then doesn't share.
     hash(value)
-    return (_BY_ID, id(value))
+    return (BY_ID, id(value))
 
 
 # --- Native frames (called by the extension, once per call site or template per render) ---
 
 
-def _target(func: Any, template_file: Any) -> Any:
+def target_template(func: Any, template_file: Any) -> Any:
     """The template a native ``render_partial`` frame renders for ``func(template_file, ...)``,
     or ``None`` when ``func`` must be called as Python. A renderer resolves as calling it would
     (relative to its own template, not the caller: the global one, passed in a model, has none)."""
     if type(func) is PartialRenderer:
         return resolve(func.template, template_file)
-    return _legacy_target(func, template_file)
+    return legacy_target(func, template_file)
 
 
-def _legacy_target(func: Any, template_file: Any) -> Any:
+def legacy_target(func: Any, template_file: Any) -> Any:
     # chameleon_partials' own function (the original package, rendering through the compat
     # alias): its module state, read as the function itself reads it.
     if not isinstance(func, types.FunctionType) or func.__module__ != 'chameleon_partials':
@@ -359,7 +359,7 @@ def _legacy_target(func: Any, template_file: Any) -> Any:
         # chameleon_partials 0.2.1 on: its own check and spelling (one template per file).
         name = name_of(template_file, folder)
     else:
-        name = template_file if _in_folder(template_file.strip(), folder) else None
+        name = template_file if in_folder(template_file.strip(), folder) else None
     if name is None:
         # A name outside its folder or missing: called as Python, so the function decides (it
         # refuses one from 0.2.1 on), never loaded here around its check.
@@ -367,25 +367,25 @@ def _legacy_target(func: Any, template_file: Any) -> Any:
     return loader[name]
 
 
-# The template classes `_prepare` checks for, imported on first use.
-_PageTemplate: Any = None
-_PageTextTemplateFile: Any = None
+# The template classes `prepare` checks for, imported on first use.
+page_template_class: Any = None
+text_file_class: Any = None
 
 
-def _prepare(template: Any) -> Optional[tuple[Any, Any, Any]]:
+def prepare(template: Any) -> Optional[tuple[Any, Any, Any]]:
     """What ``template.render(encoding='utf-8', ...)`` would use, in its order (defaults, then
     ``cook_check()``): ``(program, builtins, defaults)``, or ``None`` when the template cannot
     render as a native frame (another engine's, a text template, a ``_render`` function)."""
-    global _PageTemplate, _PageTextTemplateFile
-    if _PageTemplate is None:
+    global page_template_class, text_file_class
+    if page_template_class is None:
         # `template` imports this module. An import statement here would look the module up in
         # `sys.modules` on every call, a dict every thread shares (a lock on free-threaded Python).
         from chameleon_rs.template import PageTemplate, PageTextTemplateFile
 
-        # `_PageTemplate` last: another thread that sees it set uses both.
-        _PageTextTemplateFile = PageTextTemplateFile
-        _PageTemplate = PageTemplate
-    PageTemplate, PageTextTemplateFile = _PageTemplate, _PageTextTemplateFile
+        # `page_template_class` last: another thread that sees it set uses both.
+        text_file_class = PageTextTemplateFile
+        page_template_class = PageTemplate
+    PageTemplate, PageTextTemplateFile = page_template_class, text_file_class
     if not isinstance(template, PageTemplate) or isinstance(template, PageTextTemplateFile):
         return None
     defaults = template._encoded_defaults('utf-8', None)

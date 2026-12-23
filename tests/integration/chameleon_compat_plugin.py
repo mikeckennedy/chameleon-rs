@@ -31,8 +31,8 @@ except ImportError:
 
 # Processes the suite starts (a multiprocessing pool's workers) get the alias too: Python runs
 # the sitecustomize module it finds on PYTHONPATH at startup.
-_CHILD_ALIAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'child_alias')
-os.environ['PYTHONPATH'] = os.pathsep.join(filter(None, [_CHILD_ALIAS, os.environ.get('PYTHONPATH')]))
+CHILD_ALIAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'child_alias')
+os.environ['PYTHONPATH'] = os.pathsep.join(filter(None, [CHILD_ALIAS, os.environ.get('PYTHONPATH')]))
 
 
 def pytest_report_header(config):

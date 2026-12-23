@@ -24,7 +24,7 @@ from typing import Any, Optional
 from chameleon_rs import _settings
 from chameleon_rs._files import FileId, remembered_spelling, stat_identity
 from chameleon_rs.loader import import_package_resource
-from chameleon_rs.template import _render_async
+from chameleon_rs.template import render_async_with
 from chameleon_rs.web import DecoratorOrderError, ErrorPage, TemplateError, model_of
 from chameleon_rs.zpt.loader import TemplateLoader
 
@@ -164,7 +164,7 @@ class Integration:
         # The model as a dict, not keywords: a variable named `offload` is the template's, not
         # `PageTemplate.render_async`'s own argument.
         page = self.page(template_file)
-        return await _render_async(page, 'utf-8', dict(template_data), page.concurrent, False)  # type: ignore[no-any-return]
+        return await render_async_with(page, 'utf-8', dict(template_data), page.concurrent, False)  # type: ignore[no-any-return]
 
     def model(self, value: Any, extra: Optional[Mapping[str, Any]] = None) -> Mapping[str, Any]:
         model = model_of(value)
@@ -204,16 +204,16 @@ class Integration:
         page = self.page(template_file)
         if concurrent is None:
             concurrent = page.concurrent
-        html = await _render_async(page, 'utf-8', model, bool(concurrent), offload)
+        html = await render_async_with(page, 'utf-8', model, bool(concurrent), offload)
         return self.make_response(html, content_type, status_code)
 
     def error_response(self, page: ErrorPage, extra: Optional[Mapping[str, Any]] = None) -> Any:
         # Always text/html, whatever the view's own content type, as in the original libraries.
-        html = self.render(page.template_file, _error_model(page, extra))
+        html = self.render(page.template_file, error_model(page, extra))
         return self.make_response(html, 'text/html', page.status_code)
 
     async def error_response_async(self, page: ErrorPage, extra: Optional[Mapping[str, Any]] = None) -> Any:
-        html = await self.render_async(page.template_file, _error_model(page, extra))
+        html = await self.render_async(page.template_file, error_model(page, extra))
         return self.make_response(html, 'text/html', page.status_code)
 
     # --- The decorator ----------------------------------------------------------------------
@@ -260,7 +260,7 @@ class Integration:
                 return await self.error_response_async(page, self.view_context(args))
 
         wrapper = async_view_method if inspect.iscoroutinefunction(f) else sync_view_method
-        _remember(f, wrapper)
+        remember_view(f, wrapper)
         return wrapper
 
     # --- The decorator-order check ----------------------------------------------------------
@@ -274,7 +274,7 @@ class Integration:
             return
         lines = [
             f'@template must be placed below the route decorator ({self.route_decorators}) on '
-            f'{_describe(view)} (route {where}): the route was registered with the undecorated view, '
+            f'{describe_view(view)} (route {where}): the route was registered with the undecorated view, '
             'so its template never renders. Put the route decorator first (outermost) and @template under it.'
             for view, where in problems
         ]
@@ -288,9 +288,9 @@ class Integration:
         """Runs ``check_views(app)`` when the app starts (once per app, however often this is
         called; once the check passed, it does nothing)."""
         self.check_app(app)
-        if app in _watched:
+        if app in watched_apps:
             return
-        _watched[app] = True
+        watched_apps[app] = True
         app_ref = weakref.ref(app)
         passed = False
 
@@ -375,19 +375,19 @@ def spelling(loader: Any, name: str) -> Optional[str]:
     loader."""
     if not os.path.isabs(name):
         name = canonical(name)
-    identity = _identity(loader, name)
+    identity = loader_identity(loader, name)
     if identity is None:
         return None
-    if identity is _PACKAGED:
+    if identity is PACKAGED:
         return name
-    return remembered_spelling(loader, identity, name, lambda first: _identity(loader, first))
+    return remembered_spelling(loader, identity, name, lambda first: loader_identity(loader, first))
 
 
-# `_identity` of a name a package folder of the search path has: loaded as it is spelled.
-_PACKAGED: Any = object()
+# `loader_identity` of a name a package folder of the search path has: loaded as it is spelled.
+PACKAGED: Any = object()
 
 
-def _identity(loader: Any, name: str) -> Optional[FileId]:
+def loader_identity(loader: Any, name: str) -> Optional[FileId]:
     """The file ``loader`` would load for ``name`` (device and inode), or ``None`` if it finds
     no regular file (``spelling``'s search)."""
     absolute = os.path.isabs(name)
@@ -397,8 +397,8 @@ def _identity(loader: Any, name: str) -> Optional[FileId]:
         if folder and not os.path.isabs(folder) and ':' in folder:
             # A package's folder (`pkg:dir`), which the loader tries in this order: if it has
             # the name, that is what loads.
-            found = _in_package(folder, filename)
-            if found is _MISSING:
+            found = find_in_package(folder, filename)
+            if found is MISSING:
                 continue
             return found  # type: ignore[no-any-return]
         path = os.path.join(folder, filename) if folder else filename
@@ -410,54 +410,54 @@ def _identity(loader: Any, name: str) -> Optional[FileId]:
     return None
 
 
-_MISSING: Any = object()
+MISSING: Any = object()
 
 
-def _in_package(folder: str, filename: str) -> Any:
+def find_in_package(folder: str, filename: str) -> Any:
     """What the package folder ``folder`` (``pkg:dir``) has for ``filename``, found as
-    ``TemplateLoader.load`` finds it: ``_MISSING`` if nothing, ``None`` for a directory (not a
+    ``TemplateLoader.load`` finds it: ``MISSING`` if nothing, ``None`` for a directory (not a
     template), else the file's identity. A resource without a file (in a zip, whose names are
-    case-sensitive) is ``_PACKAGED``: loaded as it is spelled."""
+    case-sensitive) is ``PACKAGED``: loaded as it is spelled."""
     package, path = folder.split(':', 1)
     try:
         with import_package_resource(package) as files:
             resource = files.joinpath(path).joinpath(filename)
             if not resource.exists():  # ty: ignore[unresolved-attribute]
-                return _MISSING
+                return MISSING
             if not resource.is_file():
                 return None
             if isinstance(resource, os.PathLike):
                 found = os.fspath(resource)
                 return stat_identity(found, os.stat(found))
-            return _PACKAGED
+            return PACKAGED
     except Exception:  # noqa: BLE001 - the loader's own lookup raises it, when it loads
-        return _MISSING
+        return MISSING
 
 
 # How many names a loader remembers before it starts over: names built from request data must
 # not grow its caches without bound.
-_NAMES_LIMIT = 1024
+NAMES_LIMIT = 1024
 
 
 def known_spelling(loader: Any, name: str) -> Optional[str]:
     """``spelling``, remembered per name (``_rs_known`` on ``loader``, bounded by
-    ``_NAMES_LIMIT``), so a name seen before costs no ``stat``. A loader that reloads checks
+    ``NAMES_LIMIT``), so a name seen before costs no ``stat``. A loader that reloads checks
     every time: two names of one file (a hard link) part once a deployment replaces that file.
     Missing files aren't remembered."""
-    if _reloads(loader):
+    if may_reload(loader):
         return spelling(loader, name)
     names = loader.__dict__.setdefault('_rs_known', {})
     found = names.get(name)
     if found is None:
         found = spelling(loader, name)
         if found is not None:
-            if len(names) >= _NAMES_LIMIT:
+            if len(names) >= NAMES_LIMIT:
                 names.clear()
             names[name] = found
     return found  # type: ignore[no-any-return]
 
 
-def _reloads(loader: Any) -> bool:
+def may_reload(loader: Any) -> bool:
     """Whether ``loader``'s templates may reload: its ``auto_reload`` option, else the defaults
     of the template classes it loads with (``formats``: a subclass may set its own). A loader
     that shows neither counts as reloading."""
@@ -476,7 +476,7 @@ def view_spelling(loader: Any, name: Any) -> Any:
     Anything that is not a regular file found that way (a missing file, a package spec, a
     directory, not a string) is returned as given, for the loader to resolve or refuse. Only
     names that reached a file are remembered (``_rs_names`` on the loader, bounded by
-    ``_NAMES_LIMIT``)."""
+    ``NAMES_LIMIT``)."""
     if not isinstance(name, str):
         return name
     # The loader strips its spec too.
@@ -487,7 +487,7 @@ def view_spelling(loader: Any, name: Any) -> Any:
     if found is None:
         return name
     names = loader.__dict__.setdefault('_rs_names', {})
-    if len(names) >= _NAMES_LIMIT:
+    if len(names) >= NAMES_LIMIT:
         names.clear()
     names[name] = found
     return found
@@ -499,7 +499,7 @@ def is_not_found(exc: ValueError) -> bool:
     return type(exc) is ValueError and str(exc).startswith('Template not found: ')
 
 
-def _error_model(page: ErrorPage, extra: Optional[Mapping[str, Any]]) -> Mapping[str, Any]:
+def error_model(page: ErrorPage, extra: Optional[Mapping[str, Any]]) -> Mapping[str, Any]:
     data = page.template_data or {}
     return {**extra, **data} if extra else data
 
@@ -510,15 +510,15 @@ def _error_model(page: ErrorPage, extra: Optional[Mapping[str, Any]]) -> Mapping
 # the wrappers @template made. Weak: views defined in tests come and go. Membership is by
 # equality, so a bound method (a new object each time `obj.method` is read) matches.
 # Callables that cannot be weakly referenced (instances of classes without `__weakref__`) are
-# kept by identity in `_strong_originals`.
-_originals: weakref.WeakSet[Any] = weakref.WeakSet()
-_wrappers: weakref.WeakSet[Any] = weakref.WeakSet()
-_strong_originals: dict[int, Any] = {}
+# kept by identity in `strong_originals`.
+originals: weakref.WeakSet[Any] = weakref.WeakSet()
+wrappers: weakref.WeakSet[Any] = weakref.WeakSet()
+strong_originals: dict[int, Any] = {}
 # The apps whose start is watched (`watch_app`), so watching twice does nothing.
-_watched: weakref.WeakKeyDictionary[Any, bool] = weakref.WeakKeyDictionary()
+watched_apps: weakref.WeakKeyDictionary[Any, bool] = weakref.WeakKeyDictionary()
 
 
-def _chain(f: Any) -> Iterator[Any]:
+def wrapped_chain(f: Any) -> Iterator[Any]:
     """``f`` and what it wraps (``__wrapped__``), in order."""
     seen: set[int] = set()
     while f is not None and id(f) not in seen and len(seen) < 100:
@@ -537,27 +537,27 @@ def view_identity(f: Any) -> Any:
     return id(f)
 
 
-def _remember(f: Any, wrapper: Any) -> None:
-    for g in _chain(f):
+def remember_view(f: Any, wrapper: Any) -> None:
+    for g in wrapped_chain(f):
         try:
-            _originals.add(g)
+            originals.add(g)
         except TypeError:
-            _strong_originals[id(g)] = g
-    _wrappers.add(wrapper)
+            strong_originals[id(g)] = g
+    wrappers.add(wrapper)
 
 
-def _is_original(f: Any) -> bool:
-    if _strong_originals.get(id(f)) is f:
+def is_original(f: Any) -> bool:
+    if strong_originals.get(id(f)) is f:
         return True
     try:
-        return f in _originals
+        return f in originals
     except TypeError:
         return False
 
 
-def _is_wrapper(f: Any) -> bool:
+def is_wrapper(f: Any) -> bool:
     try:
-        return f in _wrappers
+        return f in wrappers
     except TypeError:
         return False
 
@@ -570,24 +570,24 @@ def misordered(routes: Iterable[tuple[Any, str]], ignore: Iterable[Any] = ()) ->
     routes = list(routes)
     covered: set[Any] = set()
     for view in ignore:
-        covered.update(view_identity(h) for h in _chain(view))
+        covered.update(view_identity(h) for h in wrapped_chain(view))
     for endpoint, _where in routes:
-        for g in _chain(endpoint):
-            if _is_wrapper(g):
-                covered.update(view_identity(h) for h in _chain(getattr(g, '__wrapped__', None)))
+        for g in wrapped_chain(endpoint):
+            if is_wrapper(g):
+                covered.update(view_identity(h) for h in wrapped_chain(getattr(g, '__wrapped__', None)))
                 break
     problems = []
     for endpoint, where in routes:
-        for g in _chain(endpoint):
-            if _is_wrapper(g):
+        for g in wrapped_chain(endpoint):
+            if is_wrapper(g):
                 break
-            if _is_original(g) and view_identity(g) not in covered:
+            if is_original(g) and view_identity(g) not in covered:
                 problems.append((g, where))
                 break
     return problems
 
 
-def _describe(view: Any) -> str:
+def describe_view(view: Any) -> str:
     """A view and where it is defined, for an error message: ``detail() at file:line``."""
     name = getattr(view, '__qualname__', None) or getattr(view, '__name__', None) or repr(view)
     code = getattr(view, '__code__', None)

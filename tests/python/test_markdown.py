@@ -85,13 +85,13 @@ def test_in_an_attribute_the_result_is_escaped(source: str) -> None:
     # an event handler (`onmouseover=...`) to the element.
     x = '[a](onmouseover=alert(1)//)'
     out = md(source, {'md': {'inline': True}}, x=x, d={'alt': chameleon_rs.utils.MarkdownMarkup('<a href="x">')})
-    tags = _tags(out)
+    tags = tags_of(out)
     assert [name for name, _ in tags] == ['img'], out
     assert [name for name, _ in tags[0][1]] == ['alt'], out
     assert '<a href=' in (tags[0][1][0][1] or ''), out
 
 
-def _tags(html: str) -> list[tuple[str, list[tuple[str, Optional[str]]]]]:
+def tags_of(html: str) -> list[tuple[str, list[tuple[str, Optional[str]]]]]:
     from html.parser import HTMLParser
 
     found: list[tuple[str, list[tuple[str, Optional[str]]]]] = []

@@ -163,7 +163,7 @@ class TalesExpr:
         raise NotImplementedError('Must be implemented by a subclass.')
 
 
-class _NativeExpr:
+class NativeExpr:
     """A type compiled natively that Chameleon also compiles by delegating to the engine.
     Calling an instance (a custom type delegating to it, or a subclass) asks the engine for
     the same expression under this type's usual prefix."""
@@ -226,7 +226,7 @@ class PythonExpr(TalesExpr):
         return [ast.Assign(targets=[target], value=result)]
 
 
-class StringExpr(_NativeExpr):
+class StringExpr(NativeExpr):
     """Text with ``${expression}`` and ``$name`` substitutions (``$$`` is a dollar)."""
 
     prefix = 'string'
@@ -344,7 +344,7 @@ class StructureExpr:
         )
 
 
-class ProxyExpr(_NativeExpr):
+class ProxyExpr(NativeExpr):
     """An interpolated string (braces optional) passed to the function bound to ``name``,
     with TALES pipes: ``load:`` is ``partial(ProxyExpr, '__loader', ignore_prefix=False)``."""
 
@@ -354,7 +354,7 @@ class ProxyExpr(_NativeExpr):
         self.ignore_prefix = ignore_prefix
 
 
-_SIMPLE: dict[type, tuple[Any, ...]] = {
+SIMPLE_SPECS: dict[type, tuple[Any, ...]] = {
     PythonExpr: ('python',),
     NotExpr: ('not',),
     ExistsExpr: ('exists',),
@@ -363,23 +363,23 @@ _SIMPLE: dict[type, tuple[Any, ...]] = {
 }
 
 # Chameleon's own classes (a template class may name them when chameleon is importable).
-_CHAMELEON = {'PythonExpr', 'StringExpr', 'NotExpr', 'ExistsExpr', 'ImportExpr', 'StructureExpr', 'ProxyExpr'}
+CHAMELEON_TYPES = {'PythonExpr', 'StringExpr', 'NotExpr', 'ExistsExpr', 'ImportExpr', 'StructureExpr', 'ProxyExpr'}
 
 
 def our_class(cls: Any) -> Any:
     """Our class for Chameleon's own ``cls`` (the very class: one that only names itself after
     it is another class, kept on the bridge), else ``cls``."""
-    if isinstance(cls, type) and cls.__module__ == 'chameleon.tales' and cls.__qualname__ in _CHAMELEON:
+    if isinstance(cls, type) and cls.__module__ == 'chameleon.tales' and cls.__qualname__ in CHAMELEON_TYPES:
         tales = sys.modules.get('chameleon.tales')
         if tales is not None and getattr(tales, cls.__qualname__, None) is cls:
             return globals()[cls.__qualname__]
     return cls
 
 
-def _spec(factory: Any) -> tuple[Any, ...]:
+def native_spec(factory: Any) -> tuple[Any, ...]:
     cls = our_class(factory)
-    if cls in _SIMPLE:
-        return _SIMPLE[cls]
+    if cls in SIMPLE_SPECS:
+        return SIMPLE_SPECS[cls]
     if cls is StringExpr:
         return ('string', False)
     # Exactly a partial: a subclass may change what calling it does.
@@ -399,7 +399,7 @@ def native_types(expression_types: Mapping[str, Any]) -> list[tuple[str, tuple[A
     doesn't define itself (a custom ``markdown`` type an application registers wins)."""
     from chameleon_rs import _settings
 
-    specs = [(prefix, _spec(factory)) for prefix, factory in expression_types.items()]
+    specs = [(prefix, native_spec(factory)) for prefix, factory in expression_types.items()]
     specs.extend(
         (prefix, ('markdown', profile))
         for prefix, profile in _settings.markdown_profiles.items()

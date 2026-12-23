@@ -148,7 +148,7 @@ def test_a_helper_module_failing_to_import_is_raised_and_retried(case: str) -> N
 # -- Panics ----------------------------------------------------------------------------------
 
 
-class _Mutating:
+class Mutating:
     """A key whose hash changes the scope it is looked up in. PyO3's own dict iterator panics on that
     (`PanicException`, a `BaseException` that `except Exception` misses)."""
 
@@ -168,7 +168,7 @@ def test_a_scope_changed_while_copied_is_no_panic() -> None:
 
     scope = Scope()
     scope['a'] = 1
-    scope[_Mutating(scope)] = 2  # ty: ignore[invalid-assignment] - a key that is not a str
+    scope[Mutating(scope)] = 2  # ty: ignore[invalid-assignment] - a key that is not a str
     scope['b'] = 3
     try:
         scope.copy()
@@ -181,7 +181,7 @@ def test_a_scope_changed_during_a_macro_call_is_no_panic() -> None:
     page = PageTemplate('<p tal:define="q grab(econtext)"><x metal:use-macro="layout.macros[\'m\']"/></p>')
 
     def grab(econtext: Any) -> str:
-        econtext[_Mutating(econtext)] = 1
+        econtext[Mutating(econtext)] = 1
         econtext['b'] = 1
         return ''
 
@@ -213,12 +213,12 @@ def test_a_key_that_changes_rcontext_while_a_macro_is_called_is_no_internal_erro
 # -- Interned names --------------------------------------------------------------------------
 
 
-def _mortal_interning() -> bool:
+def mortal_interning() -> bool:
     is_immortal = getattr(sys, '_is_immortal', None)
     return is_immortal is not None and not is_immortal(sys.intern('chameleon_rs_probe_' + str(id(object()))))
 
 
-@pytest.mark.skipif(not _mortal_interning(), reason='this CPython interns only immortally (3.12, free-threaded)')
+@pytest.mark.skipif(not mortal_interning(), reason='this CPython interns only immortally (3.12, free-threaded)')
 @pytest.mark.parametrize(
     'body',
     [
@@ -265,7 +265,7 @@ def test_bare_names_and_paths_compile_as_python_does() -> None:
 # -- Memory and time a small input can take --------------------------------------------------
 
 
-def _peak_rss(code: str) -> tuple[str, int]:
+def peak_rss(code: str) -> tuple[str, int]:
     """Runs ``code`` in a fresh interpreter: what it prints, and its peak resident memory."""
     # Not `ru_maxrss` on Linux: a child starts with its parent's there, so it would measure pytest.
     script = textwrap.dedent(code) + textwrap.dedent("""
@@ -285,7 +285,7 @@ def test_sparse_markdown_tables_take_bounded_memory() -> None:
     # Four tables of 700 columns and 700 one-cell rows, 22 KB. comrak fills in the missing cells:
     # two million, about 500 MB and 20 MB of HTML. Past the budget, the text converts without
     # tables.
-    out, peak = _peak_rss("""
+    out, peak = peak_rss("""
         import chameleon_rs
         from chameleon_rs import PageTemplate
         chameleon_rs.configure(markdown=True, markdown_cache=0)
@@ -305,7 +305,7 @@ def test_sparse_markdown_tables_take_bounded_memory() -> None:
 def test_nested_namespace_declarations_take_linear_memory() -> None:
     # A copy of the parent's prefix map per start tag is quadratic: 2,000 nested declarations (45
     # KB) take 330 MB, 8,000 about 5 GB, before the compile rejects the depth.
-    out, peak = _peak_rss("""
+    out, peak = peak_rss("""
         from chameleon_rs import PageTemplate
         n = 20_000
         body = ''.join(f'<p xmlns:n{i}="x">' for i in range(n)) + '</p>' * n
@@ -330,7 +330,7 @@ def test_trailing_attribute_whitespace_compiles_in_linear_time() -> None:
 # -- How long caches hold templates ----------------------------------------------------------
 
 
-class _Translator:
+class Translator:
     page: Any = None
 
     def __call__(self, msgid: Any, **kwargs: Any) -> str:
@@ -348,7 +348,7 @@ def test_sibling_partials_of_discarded_templates_are_freed(tmp_path: Path) -> No
     (tmp_path / 'card.pt').write_text('card')
     refs = []
     for _ in range(20):
-        translator = _Translator()
+        translator = Translator()
         page = PageTemplateFile(tmp_path / 'page.pt', translate=translator)
         # A setting referring back to its caller: if the key held the translator, it would hold the
         # caller, its partial cache and the sibling too, and the weak value would never be freed.
@@ -358,7 +358,7 @@ def test_sibling_partials_of_discarded_templates_are_freed(tmp_path: Path) -> No
     del translator, page
     gc.collect()
     assert [ref for ref in refs if ref() is not None] == []
-    assert not any(str(tmp_path) in str(template.filename) for template in partials._SIBLINGS.values())
+    assert not any(str(tmp_path) in str(template.filename) for template in partials.SIBLINGS.values())
 
 
 def test_sibling_partials_of_discarded_template_classes_are_freed(tmp_path: Path) -> None:
@@ -370,7 +370,7 @@ def test_sibling_partials_of_discarded_template_classes_are_freed(tmp_path: Path
     (tmp_path / 'card.pt').write_text('card')
     refs = []
     for _ in range(20):
-        translator = _Translator()
+        translator = Translator()
         cls = type('Page', (PageTemplateFile,), {'translator': translator})
         page = cls(tmp_path / 'page.pt')
         translator.page = page

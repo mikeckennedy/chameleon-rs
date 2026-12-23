@@ -47,11 +47,11 @@ Each of these gets a changelog entry:
 - **The exact HTML of unusual Markdown.** `markdown:` follows CommonMark and GitHub's extensions, but a
   new version of the converter may treat a corner case differently.
 - **Speed and memory figures.** They describe one version on one machine.
-- **Internals:** `chameleon_rs._native`, any other module or name that starts with an underscore, and
-  what `template.source` contains. Also Chameleon's parser and code generator, which are here for libraries
-  that import them: `astutil`, `codegen` (but for `template`, which
-  [custom expression types](../language/expressions.qmd#custom-expression-types) use), `compiler`, `metal`,
-  `namespaces`, `parser` and `tokenize`.
+- **Internals:** any name that "The Python API" above doesn't cover, `chameleon_rs._native` and every other
+  module that starts with an underscore, and what `template.source` contains. Also Chameleon's parser and
+  code generator, which are here for libraries that import them: `astutil`, `codegen` (but for `template`,
+  which [custom expression types](../language/expressions.qmd#custom-expression-types) use), `compiler`,
+  `metal`, `namespaces`, `parser` and `tokenize`.
 
 ## Version numbers
 

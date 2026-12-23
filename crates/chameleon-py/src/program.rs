@@ -1,3 +1,6 @@
+// `formatted_error` is ported from Chameleon's src/chameleon/template.py (`BaseTemplate.render`'s
+// error handler), modified: one function for the page and for a native partial.
+
 //! The native `Program`: a compiled template plus its expression table.
 
 use std::sync::Arc;

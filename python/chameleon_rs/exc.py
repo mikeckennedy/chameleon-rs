@@ -56,7 +56,7 @@ class TemplateError(Exception):
             if self.token.source:
                 lines = iter_source_marker_lines(self.token.source.splitlines(), self.token, lineno, column)
             elif self.filename and not self.filename.startswith('<'):
-                lines = _file_marker_lines(self.filename, self.token, lineno, column)
+                lines = file_marker_lines(self.filename, self.token, lineno, column)
             else:
                 lines = ()
 
@@ -219,7 +219,7 @@ def iter_source_marker_lines(source: Iterable[str], expression: str, line: int, 
         break
 
 
-def _file_marker_lines(filename: str, expression: str, line: int, column: int) -> list[str]:
+def file_marker_lines(filename: str, expression: str, line: int, column: int) -> list[str]:
     """The source marker lines for ``line`` of the file ``filename``, or none if it can't be
     read. Chameleon opens the file with the locale's encoding and lets a decode error escape,
     so ``str()`` of the error raises and its message is lost; this decodes as UTF-8 with
@@ -305,7 +305,7 @@ class ExceptionFormatter:
             out.append(' - Location:   (line %d: col %d)' % (line, column))  # noqa: UP031
 
             if filename and not filename.startswith('<') and line and column:
-                out.extend(_file_marker_lines(filename, expression, line, column))
+                out.extend(file_marker_lines(filename, expression, line, column))
 
         out.append(' - Arguments:  %s' % '\n'.join(formatted_args))  # noqa: UP031
 

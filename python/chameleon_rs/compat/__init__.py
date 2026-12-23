@@ -59,7 +59,7 @@ INTEGRATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-def _public_modules() -> list[str]:
+def public_modules() -> list[str]:
     """chameleon-rs's public modules (relative names): each is Chameleon's module of the same
     name. Private ones (`_native`, `_rewrite`, ...) and this package are not aliased."""
     package = importlib.import_module('chameleon_rs')
@@ -73,10 +73,10 @@ def _public_modules() -> list[str]:
     return sorted(names)
 
 
-MODULES: tuple[str, ...] = tuple(_public_modules())
+MODULES: tuple[str, ...] = tuple(public_modules())
 
 
-class _Unprovided(importlib.abc.MetaPathFinder):
+class UnprovidedFinder(importlib.abc.MetaPathFinder):
     """While the alias is installed, a ``chameleon.X`` that is not aliased is not searched for
     in chameleon-rs's directory (it would load a second copy of a module, or of the native
     extension): it is a ``ModuleNotFoundError``."""
@@ -92,10 +92,10 @@ class _Unprovided(importlib.abc.MetaPathFinder):
         return None
 
 
-_FINDER = _Unprovided()
+UNPROVIDED = UnprovidedFinder()
 
 
-class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+class AliasFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     """While installed with ``integrations``, the old names in ``INTEGRATIONS`` import the
     built-in module (on first import, so Flask is imported only when ``chameleon_flask`` is)."""
 
@@ -119,10 +119,10 @@ class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         pass
 
 
-_ALIAS = _Alias()
+ALIAS = AliasFinder()
 
 
-def _is_old(name: str, prefixes: tuple[str, ...]) -> bool:
+def is_old(name: str, prefixes: tuple[str, ...]) -> bool:
     return any(name == p or name.startswith(p + '.') for p in prefixes)
 
 
@@ -136,7 +136,7 @@ def install(*, integrations: bool = True) -> ModuleType:
     top = importlib.import_module('chameleon_rs')
     old = ('chameleon', *INTEGRATIONS) if integrations else ('chameleon',)
     evicted = []
-    for name in [name for name in sys.modules if _is_old(name, old)]:
+    for name in [name for name in sys.modules if is_old(name, old)]:
         module = sys.modules[name]
         if module is None or getattr(module, '__name__', '').startswith('chameleon_rs'):
             continue
@@ -158,11 +158,11 @@ def install(*, integrations: bool = True) -> ModuleType:
     sys.modules['chameleon'] = top
     for name in MODULES:
         sys.modules[f'chameleon.{name}'] = importlib.import_module(f'chameleon_rs.{name}')
-    if _FINDER not in sys.meta_path:
-        sys.meta_path.insert(0, _FINDER)
-    _ALIAS.enabled = integrations
-    if _ALIAS not in sys.meta_path:
-        sys.meta_path.insert(0, _ALIAS)
+    if UNPROVIDED not in sys.meta_path:
+        sys.meta_path.insert(0, UNPROVIDED)
+    ALIAS.enabled = integrations
+    if ALIAS not in sys.meta_path:
+        sys.meta_path.insert(0, ALIAS)
     if integrations:
         sys.modules['chameleon_partials'] = importlib.import_module('chameleon_rs.partials')
     return top

@@ -347,13 +347,13 @@ pub(crate) struct FrameCx<'py> {
     pub(crate) target_language: Bound<'py, PyAny>,
     /// A slot body's: the i18n settings its conversion helpers use, when they are not the
     /// frame's own (`Translate::i18n_changed`).
-    pub(crate) helpers: Option<Box<Helpers<'py>>>,
+    pub(crate) helpers: Option<Box<FrameI18n<'py>>>,
 }
 
-/// The i18n settings Chameleon's conversion helpers (`__convert`, `__quote`) see in a slot
-/// body: those of the render function they are closures of.
+/// A frame's i18n settings, held apart from it: for a slot body, those Chameleon's conversion
+/// helpers (`__convert`, `__quote`) see, which are the render function's they are closures of.
 #[derive(Clone)]
-pub(crate) struct Helpers<'py> {
+pub(crate) struct FrameI18n<'py> {
     pub(crate) domain: Option<Bound<'py, PyString>>,
     pub(crate) context: Option<Bound<'py, PyString>>,
     pub(crate) target_language: Bound<'py, PyAny>,
@@ -408,7 +408,7 @@ pub(crate) struct SavedFrame {
 
 impl SavedFrame {
     pub(crate) fn bind<'py>(&self, py: Python<'py>) -> FrameCx<'py> {
-        let Helpers { domain, context, target_language } = self.i18n.bind(py);
+        let FrameI18n { domain, context, target_language } = self.i18n.bind(py);
         FrameCx {
             builtins: self.builtins.as_ref().map(|b| b.bind(py).clone()),
             unit: 0,
@@ -432,7 +432,7 @@ impl SavedFrame {
     }
 }
 
-/// The i18n settings of a [`SavedFrame`], and those of its [`Helpers`].
+/// [`FrameI18n`] kept with a [`SavedFrame`].
 struct SavedI18n {
     domain: Option<Py<PyString>>,
     context: Option<Py<PyString>>,
@@ -452,8 +452,8 @@ impl SavedI18n {
         }
     }
 
-    fn bind<'py>(&self, py: Python<'py>) -> Helpers<'py> {
-        Helpers {
+    fn bind<'py>(&self, py: Python<'py>) -> FrameI18n<'py> {
+        FrameI18n {
             domain: self.domain.as_ref().map(|d| d.bind(py).clone()),
             context: self.context.as_ref().map(|c| c.bind(py).clone()),
             target_language: self.target_language.bind(py).clone(),

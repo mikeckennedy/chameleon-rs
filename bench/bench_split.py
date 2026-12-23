@@ -29,20 +29,20 @@ def expressions_only():
         '{:,}'.format(video.views)
 
 
-_esc = str.maketrans({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})
+ESCAPES = str.maketrans({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})
 
 
 def handwritten():
     out = []
     a = out.append
     for v in videos:
-        vid = v.id.translate(_esc)
-        title = v.title.translate(_esc)
+        vid = v.id.translate(ESCAPES)
+        title = v.title.translate(ESCAPES)
         a(
             f'<span class="video">\n<div>\n<a href="https://www.youtube.com/watch?v={vid}" target="_blank">\n'
             f'<img src="https://img.youtube.com/vi/{vid}/maxresdefault.jpg" class="img img-responsive {" ".join([])}" '
             f'alt="{title}" title="{title}">\n</a>\n'
-            f'<a href="https://www.youtube.com/watch?v={vid}" target="_blank" class="author">{v.author.translate(_esc)}</a>\n'
+            f'<a href="https://www.youtube.com/watch?v={vid}" target="_blank" class="author">{v.author.translate(ESCAPES)}</a>\n'
             f'<div class="views">{"{:,}".format(v.views)} views</div>\n</div>\n</span>'
         )
     return ''.join(out)

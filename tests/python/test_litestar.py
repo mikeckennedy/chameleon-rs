@@ -489,8 +489,8 @@ def test_misordered_route_fails_at_startup(folder: Path) -> None:
     app, _ = misordered_app()
     ours.configure(app=app)
     ours.configure(app=app)  # watched once
-    assert sum(isinstance(hook, ours._StartupCheck) for hook in app.on_startup) == 1
-    assert isinstance(app.on_startup[0], ours._StartupCheck)
+    assert sum(isinstance(hook, ours.StartupCheck) for hook in app.on_startup) == 1
+    assert isinstance(app.on_startup[0], ours.StartupCheck)
     error = startup_error(TestClient(app))
     assert isinstance(error, chameleon_rs.web.DecoratorOrderError)
     assert 'raw_view() at' in str(error) and '(route GET /raw)' in str(error)
@@ -509,7 +509,7 @@ def test_correct_order_passes_and_unhooks(folder: Path) -> None:
     app = decorator_app()
     ours.configure(app=app)
     guard = app.asgi_handler
-    assert isinstance(guard, ours._FirstRequestCheck)
+    assert isinstance(guard, ours.FirstRequestCheck)
     client = TestClient(app)
     assert client.get('/sync/1').text == '<h1>Hello 1 q!</h1>'
     assert app.asgi_handler is guard.app
@@ -560,7 +560,7 @@ def test_exports(folder: Path) -> None:
 # --- Typing (checked by ty, not run) --------------------------------------------------------
 
 
-def _typing_checks() -> None:
+def typing_checks() -> None:
     @ours.template('home/index.pt')
     def view(n: int) -> dict[str, Any]:
         return {'a': n}

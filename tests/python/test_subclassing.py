@@ -126,8 +126,8 @@ def test_named_types_still_compile_natively() -> None:
         chameleon_rs.tales.StructureExpr,
         chameleon_rs.tales.ImportExpr,
     ):
-        assert chameleon_rs.tales._spec(cls)[0] != 'custom'
-        assert chameleon_rs.tales._spec(type('Sub', (cls,), {}))[0] == 'custom'
+        assert chameleon_rs.tales.native_spec(cls)[0] != 'custom'
+        assert chameleon_rs.tales.native_spec(type('Sub', (cls,), {}))[0] == 'custom'
 
 
 @pytest.mark.parametrize('engine', ENGINES)

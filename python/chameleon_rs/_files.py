@@ -13,37 +13,37 @@ from typing import Any, Optional
 from chameleon_rs import _settings
 
 
-def _folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[str, str]]:
+def search_folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[str, str]]:
     """``(folder, root)`` pairs: the caller's search path (without its own folder, which comes
     next), each its own root; then its folder and each one above it, up to the outermost root
     that holds it: a configured folder (partials' or an integration's), a search path entry or its
-    package's ``templates`` folder (``_package_templates``)."""
+    package's ``templates`` folder (``package_templates``)."""
     paths = [
-        os.path.abspath(p) for p in getattr(caller, '_partial_paths', ()) if isinstance(p, str) and not _is_package(p)
+        os.path.abspath(p) for p in getattr(caller, '_partial_paths', ()) if isinstance(p, str) and not is_package(p)
     ]
     folders = [(p, p) for p in paths]
     filename = getattr(caller, 'filename', None)
     if isinstance(filename, str) and os.path.isabs(filename) and getattr(caller, 'package_name', None) is None:
         here = os.path.dirname(os.path.normpath(filename))
-        roots = [*paths, *_configured_folders(settings), _package_templates(here)]
-        # `_package_templates` gives `here` itself at least, so there always is one.
-        root = min((r for r in roots if _inside(here, r)), key=lambda r: len(_key(r)))
+        roots = [*paths, *configured_folders(settings), package_templates(here)]
+        # `package_templates` gives `here` itself at least, so there always is one.
+        root = min((r for r in roots if is_inside(here, r)), key=lambda r: len(path_key(r)))
         while True:
             folders.append((here, root))
             parent = os.path.dirname(here)
-            if _key(here) == _key(root) or parent == here:
+            if path_key(here) == path_key(root) or parent == here:
                 break
             here = parent
     return folders
 
 
-def _configured_folders(settings: Optional[_settings.Settings]) -> list[str]:
+def configured_folders(settings: Optional[_settings.Settings]) -> list[str]:
     # The integrations' too: some setups fill only their own slot.
     slots = [settings, _settings.partials, *_settings.views.values()]
     return [os.path.abspath(s.template_folder) for s in slots if s is not None]
 
 
-def _package_templates(here: str) -> str:
+def package_templates(here: str) -> str:
     """The nearest folder named ``templates`` at or above ``here`` whose parent is a Python
     package (has an ``__init__.py``), as a Pyramid app has; otherwise ``here``."""
     folder = here
@@ -57,37 +57,37 @@ def _package_templates(here: str) -> str:
         folder = parent
 
 
-def _is_package(path: str) -> bool:
+def is_package(path: str) -> bool:
     # `package:folder` entries (package resources) are not searched for partials.
     return not os.path.isabs(path) and ':' in path
 
 
-def _in_folder(spec: str, folder: str) -> bool:
+def in_folder(spec: str, folder: str) -> bool:
     """Whether ``spec`` names a file inside ``folder``: not absolute, not a package spec
     (``pkg:path``, which the loader would read from that package), and no ``..`` out of it
     (one that stays inside is fine). Lexical, so a symlink inside the folder is followed."""
     if not spec or os.path.isabs(spec) or ':' in spec or '\0' in spec:
         return False
     root = os.path.abspath(folder)
-    return _inside(os.path.join(root, spec), root)
+    return is_inside(os.path.join(root, spec), root)
 
 
-def _inside(path: str, root: str) -> bool:
+def is_inside(path: str, root: str) -> bool:
     try:
-        root_key = _key(root)
-        return os.path.commonpath([_key(path), root_key]) == root_key
+        root_key = path_key(root)
+        return os.path.commonpath([path_key(path), root_key]) == root_key
     except ValueError:
         # Different drives (Windows).
         return False
 
 
-def _key(path: str) -> str:
+def path_key(path: str) -> str:
     """A path as comparisons see it: absolute, normalized, case-folded where the platform
     folds (Windows), and with a leading `//` as `/`, as `commonpath` gives it."""
     return os.path.commonpath([os.path.normcase(os.path.abspath(path))])
 
 
-def _spelling(template_file: str) -> str:
+def one_spelling(template_file: str) -> str:
     """The one spelling of a path its lookups and caches use: ``./a//b/../c.pt`` is ``a/c.pt``.
     Each spelling would otherwise compile and keep its own copy of the same file (a name built
     from request data could grow the caches without bound)."""
@@ -100,7 +100,7 @@ def _spelling(template_file: str) -> str:
 type FileId = tuple[int, int | str] | tuple[int, int, str]
 
 
-def _file_id(path: str) -> Optional[FileId]:
+def file_id(path: str) -> Optional[FileId]:
     """The file at ``path`` (device and inode), or ``None`` if there is no regular file: one
     identity for every spelling that opens it (case, Unicode form, `..` through a symlink)."""
     try:
@@ -130,7 +130,7 @@ def stat_identity(path: str, info: os.stat_result) -> FileId:
 
 
 # How many names a cache holds before it is emptied or pruned: names can come from requests.
-_CACHE_LIMIT = 1024
+CACHE_LIMIT = 1024
 
 
 def remembered_spelling(owner: Any, identity: FileId, name: str, current: Callable[[str], Any]) -> str:
@@ -140,7 +140,7 @@ def remembered_spelling(owner: Any, identity: FileId, name: str, current: Callab
     deployment replaces one of them (a new file, atomically renamed over it): the other would
     otherwise keep loading the replacement.
 
-    Each replaced file leaves its old identity behind: past ``_CACHE_LIMIT`` entries (or twice
+    Each replaced file leaves its old identity behind: past ``CACHE_LIMIT`` entries (or twice
     those left last time) the ones no file has any more are dropped. The others must stay, or
     each new spelling of a file would compile it again."""
     spellings = owner.__dict__.setdefault('_rs_spellings', {})
@@ -148,11 +148,11 @@ def remembered_spelling(owner: Any, identity: FileId, name: str, current: Callab
     if first == name:
         return name
     if first is None or current(first) != identity:
-        if len(spellings) >= owner.__dict__.get('_rs_spellings_limit', _CACHE_LIMIT):
+        if len(spellings) >= owner.__dict__.get('_rs_spellings_limit', CACHE_LIMIT):
             for key, spelled in list(spellings.items()):
                 if current(spelled) != key:
                     spellings.pop(key, None)
-            owner.__dict__['_rs_spellings_limit'] = max(_CACHE_LIMIT, 2 * len(spellings))
+            owner.__dict__['_rs_spellings_limit'] = max(CACHE_LIMIT, 2 * len(spellings))
         if first is None:
             # Threads meeting a file under different spellings at once all take the first one
             # stored (`setdefault` is atomic, free-threaded builds included), so the loader

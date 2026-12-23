@@ -232,7 +232,7 @@ def test_a_failed_concurrent_call_does_not_wait_for_slower_calls_before_it() -> 
     assert 'Expression: "bad()"' in str(error.value)
 
 
-def _slow_cleanup(cleaned: list[str]) -> Any:
+def slow_cleanup(cleaned: list[str]) -> Any:
     @concurrent
     async def slow() -> str:
         try:
@@ -251,7 +251,7 @@ def test_cancellation_during_the_join_is_not_swallowed() -> None:
     page = PageTemplate('${bad()}${slow()}')
 
     async def main() -> None:
-        task = asyncio.ensure_future(page.render_async(bad=bad, slow=_slow_cleanup(cleaned)))
+        task = asyncio.ensure_future(page.render_async(bad=bad, slow=slow_cleanup(cleaned)))
         await asyncio.sleep(0.1)  # `bad` failed; the render waits for `slow`'s cleanup
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -269,7 +269,7 @@ def test_timeout_during_the_join_is_a_timeout() -> None:
     async def main() -> None:
         with pytest.raises(TimeoutError):
             async with asyncio.timeout(0.1):
-                await page.render_async(bad=bad, slow=_slow_cleanup([]))
+                await page.render_async(bad=bad, slow=slow_cleanup([]))
         await asyncio.sleep(0.3)
 
     run(main())
@@ -520,7 +520,7 @@ def test_one_coroutine_under_two_keywords_is_one_value(tmp_path: Path, configure
         assert run(page.render_async(v=aw('V'))) == '<p>V+V</p>'
 
 
-async def _value(value: Any) -> Any:
+async def value_of(value: Any) -> Any:
     return value
 
 
@@ -529,7 +529,7 @@ def test_a_partials_awaitable_argument_can_be_used_twice(configured: Path, concu
     # A coroutine can be awaited only once, and the partial uses this one twice.
     (configured / 'card.pt').write_text('<i>${v}${v}</i>')
     page = PageTemplate('<p>${render_partial("card.pt", v=v)}</p>', concurrent=concurrent)
-    assert run(page.render_async(v=_value(1))) == '<p><i>11</i></p>'
+    assert run(page.render_async(v=value_of(1))) == '<p><i>11</i></p>'
 
 
 @pytest.mark.parametrize('fan_out', [False, True])
@@ -669,14 +669,14 @@ def test_a_partial_that_never_uses_a_coroutine_argument_closes_it(configured: Pa
 def test_a_partial_not_found_leaves_no_argument_unawaited(configured: Path) -> None:
     page = PageTemplate('<p>${render_partial("missing.pt", v=fetch(1))}</p>')
     with no_unawaited_coroutines(), pytest.raises(ValueError, match='not found'):
-        run(page.render_async(fetch=_value))
+        run(page.render_async(fetch=value_of))
 
 
 def test_a_partial_not_found_leaves_the_models_coroutine_alone(configured: Path) -> None:
     # Only an argument made for the call is closed. One from the model is the caller's: the
     # template may still await it once `tal:on-error` has handled the missing partial.
     page = PageTemplate('<p tal:on-error="string:none">${render_partial("missing.pt", v=v)}</p>${v}')
-    assert run(page.render_async(v=_value(1))) == '<p>none</p>1'
+    assert run(page.render_async(v=value_of(1))) == '<p>none</p>1'
 
 
 def test_a_concurrent_call_passed_to_a_missing_partial_is_closed(tmp_path: Path, configured: Path) -> None:

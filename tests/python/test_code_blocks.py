@@ -34,29 +34,29 @@ def test_code_blocks_chameleon_renders_are_unchanged(source: str) -> None:
 # -- Builtins --------------------------------------------------------------------------------
 
 
-def _hijack(*args: Any, **kwargs: Any) -> str:
+def hijack(*args: Any, **kwargs: Any) -> str:
     return 'HIJACK'
 
 
 CODE_BLOCK_BUILTINS = [
-    ('<div><?python y = len("abc") ?>${y}</div>', {'len': _hijack}),
-    ('<?python def f(a): return len(a) ?>${python: f("abc")}', {'len': _hijack}),
-    ('<?python y = [str(i) for i in [1]] ?>${y}', {'str': _hijack}),
-    ('<?python y = (lambda s: sorted(s))([2, 1]) ?>${y}', {'sorted': _hijack}),
-    ('<?python y = isinstance(1, int) ?>${y}', {'isinstance': _hijack, 'int': str}),
-    ('<div>${len("abc")}</div>', {'len': _hijack}),
+    ('<div><?python y = len("abc") ?>${y}</div>', {'len': hijack}),
+    ('<?python def f(a): return len(a) ?>${python: f("abc")}', {'len': hijack}),
+    ('<?python y = [str(i) for i in [1]] ?>${y}', {'str': hijack}),
+    ('<?python y = (lambda s: sorted(s))([2, 1]) ?>${y}', {'sorted': hijack}),
+    ('<?python y = isinstance(1, int) ?>${y}', {'isinstance': hijack, 'int': str}),
+    ('<div>${len("abc")}</div>', {'len': hijack}),
     ('<?python len = 5 ?>${len}<?python y = len("ab") ?>${y}', {}),
     ('<?python len = 5 ?>${len}', {}),
-    ('<?python len = 5 ?>${len is not None}', {'len': _hijack}),
+    ('<?python len = 5 ?>${len is not None}', {'len': hijack}),
     ('<?python len = 5 ?><p tal:content="python: len + 1"/>', {}),
     # A `def` or an import named like a builtin stays the template's own, whatever render data has
     # that name.
     ('<?python\ndef filter(seq):\n    return [i for i in seq if i]\n?>${filter([0, 1])}', {'filter': 'x'}),
-    ('<?python def id(x): return "T" ?>${id(1)}', {'id': _hijack}),
-    ('<div metal:define-macro="m"><?python def id(x): return "T" ?>${id(1)}</div>', {'id': _hijack}),
-    ('<?python def f(max): return 1 ?>${max(1, 2)}', {'max': _hijack}),
-    ('<?python import os as len ?>${len is not None}', {'len': _hijack}),
-    ('<?python len = 5 ?><?python def len(x): return "D" ?>${len(1)}', {'len': _hijack}),
+    ('<?python def id(x): return "T" ?>${id(1)}', {'id': hijack}),
+    ('<div metal:define-macro="m"><?python def id(x): return "T" ?>${id(1)}</div>', {'id': hijack}),
+    ('<?python def f(max): return 1 ?>${max(1, 2)}', {'max': hijack}),
+    ('<?python import os as len ?>${len is not None}', {'len': hijack}),
+    ('<?python len = 5 ?><?python def len(x): return "D" ?>${len(1)}', {'len': hijack}),
 ]
 
 
@@ -103,7 +103,7 @@ def test_a_parameter_named_econtext_does_not_hide_the_scope() -> None:
 # -- Names bound without an assignment -------------------------------------------------------
 
 
-class _Shape:
+class ShapeClass:
     __match_args__ = ('x',)
     KIND = 'k'
 
@@ -111,8 +111,8 @@ class _Shape:
         self.x = x
 
 
-class _ShapeNames:
-    Shape = _Shape
+class ShapeNames:
+    Shape = ShapeClass
 
 
 CODE_BLOCK_BINDINGS = [
@@ -174,13 +174,13 @@ CODE_BLOCK_BINDINGS = [
     ('<?python\nclass C:\n    import os\n?>${os} ${C.os.sep}', {'os': 'data'}, 'data /'),
     # A class or value of a pattern that is the scope's (`SyntaxError` in Chameleon: a pattern
     # takes a dotted name, not the lookup a read is rewritten to), looked up when tried.
-    ('<?python\nmatch p:\n    case Shape(x=a):\n        y = a\n?>${y}', {'p': _Shape(3), 'Shape': _Shape}, '3'),
+    ('<?python\nmatch p:\n    case Shape(x=a):\n        y = a\n?>${y}', {'p': ShapeClass(3), 'Shape': ShapeClass}, '3'),
     ('<?python\nmatch p:\n    case int():\n        y = 1\n    case Missing():\n        y = 2\n?>${y}', {'p': 5}, '1'),
-    ('<?python\nmatch c:\n    case ns.Shape.KIND:\n        y = "kind"\n?>${y}', {'c': 'k', 'ns': _ShapeNames}, 'kind'),
+    ('<?python\nmatch c:\n    case ns.Shape.KIND:\n        y = "kind"\n?>${y}', {'c': 'k', 'ns': ShapeNames}, 'kind'),
     # In a class body the capture is the class's, as any name bound there: not the scope's.
     (
         '<?python\nclass C:\n    match p:\n        case Shape(x=a):\n            found = a\n?>${C.found} ${C.a} ${a}',
-        {'p': _Shape(3), 'Shape': _Shape, 'a': 'data'},
+        {'p': ShapeClass(3), 'Shape': ShapeClass, 'a': 'data'},
         '3 3 data',
     ),
     # Type parameters are visited like the rest of a `def` or `class` (a bound from the scope).
@@ -189,8 +189,8 @@ CODE_BLOCK_BINDINGS = [
             '<?python\ndef f[T: Shape](a: T) -> T:\n    return a\nclass C[U: Shape]:\n    pass\n?>'
             '${f.__type_params__[0].__bound__.__name__} ${C.__type_params__[0].__bound__.__name__}'
         ),
-        {'Shape': _Shape},
-        '_Shape _Shape',
+        {'Shape': ShapeClass},
+        'ShapeClass ShapeClass',
     ),
     # A case that doesn't match binds nothing: the name is still the scope's.
     (
@@ -289,14 +289,14 @@ def test_code_block_exception_name_is_rebound_on_every_path(block: str, expected
 # -- Class bodies and nested functions -------------------------------------------------------
 
 
-class _Point:
+class Point:
     __match_args__ = ('x',)
 
     def __init__(self, x: int) -> None:
         self.x = x
 
 
-class _Kind:
+class Kind:
     A = 99
 
 
@@ -305,11 +305,11 @@ CLASS_DATA: dict[str, Any] = {
     'x': 99,
     'v': [3, 4],
     'items': [1, 2],
-    'p': _Point(5),
-    'p2': _Point(6),
-    'Point': _Point,
-    'names': _Point(42),
-    'Kind': _Kind,
+    'p': Point(5),
+    'p2': Point(6),
+    'Point': Point,
+    'names': Point(42),
+    'Kind': Kind,
     'Bound': int,
     'Fault': ZeroDivisionError,
     'deco': lambda function: function,

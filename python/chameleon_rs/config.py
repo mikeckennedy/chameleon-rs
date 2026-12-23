@@ -63,11 +63,11 @@ STRICT_NAMES = environment.pop('strict_names', 'false').lower() in TRUE
 
 # Bounds the fan-out however long a `tal:repeat` the data makes. The extension reads
 # `CONCURRENT_LIMIT` once, at the first `@concurrent` call or concurrent partial.
-_limit = environment.pop('concurrent_limit', '64')
+concurrent_limit = environment.pop('concurrent_limit', '64')
 try:
-    CONCURRENT_LIMIT = max(1, int(_limit))
+    CONCURRENT_LIMIT = max(1, int(concurrent_limit))
 except ValueError:
-    log.warning('CHAMELEON_CONCURRENT_LIMIT must be a whole number, not %r: using 64.', _limit)
+    log.warning('CHAMELEON_CONCURRENT_LIMIT must be a whole number, not %r: using 64.', concurrent_limit)
     CONCURRENT_LIMIT = 64
 
 for key in environment:
