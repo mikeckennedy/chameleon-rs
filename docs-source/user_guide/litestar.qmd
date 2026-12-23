@@ -15,9 +15,10 @@ uses the Litestar your app already has (2.x; tested with 2.25).
 
 ```{python}
 #| echo: false
-import pathlib, tempfile, warnings
+import logging, pathlib, tempfile, warnings
 
 warnings.simplefilter('ignore')  # Litestar 2.25 deprecates parameters without FromPath/FromQuery
+logging.getLogger('httpx').setLevel(logging.WARNING)  # the test client logs each request
 folder = pathlib.Path(tempfile.mkdtemp()) / 'templates'
 for sub in ('home', 'errors', 'shared'):
     (folder / sub).mkdir(parents=True)
@@ -211,7 +212,7 @@ It is the API of the other framework modules:
   **data)` and `generic_error(template_file, status_code, template_data)` end a decorated
   handler with an error page.
 - `render()`, `render_async()`, `response()`, `response_async()` (a `litestar.Response`),
-  `clear()`, `check_views(app)`.
+  `clear()`{.gd-no-link}, `check_views(app)`.
 
 ### The handler's signature
 

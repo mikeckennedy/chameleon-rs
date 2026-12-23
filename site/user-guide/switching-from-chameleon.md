@@ -16,7 +16,7 @@ From then on:
 
 | Your code imports | It gets |
 |----|----|
-| [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon), `chameleon.zpt.template`, `chameleon.tales`, … | the chameleon-rs module of the same name |
+| `chameleon`, `chameleon.zpt.template`, `chameleon.tales`, … | the chameleon-rs module of the same name |
 | `chameleon_partials` | `chameleon_rs.partials` (built in) |
 | `chameleon_flask` (and `.engine`, `.exceptions`) | `chameleon_rs.flask` (built in) |
 | `fastapi_chameleon` (and `.engine`, `.exceptions`) | `chameleon_rs.fastapi` (built in) |
@@ -43,11 +43,11 @@ That includes libraries that subclass Chameleon's expression types, such as [z3c
 
 > **Warning: Install before the first import**
 >
-> `install()` must run before any module imports [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon). If a module was already imported, `install()` replaces it in `sys.modules` and warns with a `RuntimeWarning` that names it. Objects imported from it earlier (`from chameleon import PageTemplateLoader` at the top of a module that's already loaded) stay stock Chameleon objects.
+> `install()` must run before any module imports `chameleon`. If a module was already imported, `install()` replaces it in `sys.modules` and warns with a `RuntimeWarning` that names it. Objects imported from it earlier (`from chameleon import PageTemplateLoader` at the top of a module that's already loaded) stay stock Chameleon objects.
 
 ### Keep the original chameleon_partials or chameleon-flask
 
-`install(integrations=False)` maps only [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon). `chameleon_partials` and `chameleon_flask` then import the original packages, which still render through chameleon-rs's engine. Use it if you depend on behaviour of those packages that the built-ins don't copy. A `chameleon_partials.render_partial` from the original package, passed into a template, still renders natively.
+`install(integrations=False)` maps only `chameleon`. `chameleon_partials` and `chameleon_flask` then import the original packages, which still render through chameleon-rs's engine. Use it if you depend on behaviour of those packages that the built-ins don't copy. A `chameleon_partials.render_partial` from the original package, passed into a template, still renders natively.
 
 ## Or change the imports
 

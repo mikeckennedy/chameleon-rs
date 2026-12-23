@@ -273,14 +273,14 @@ Fixes from a security and stability review: templates on filesystems without ino
 ### Fixed
 
 - **Errors inside a slot fill name the expression that failed** (malthe/chameleon#447, reported
-  by gelbi123; also #291, reported by Franco Pellegrini, and #259, reported by castilma). An
-  error in a `metal:fill-slot` body was reported at the page's `metal:use-macro`, often after
-  the macro's last expression, which had nothing to do with it: in Plone, every error in a
-  view's content pointed at `context/main_template/macros/master`. The message now leads with
-  the fill's failing expression, its file, line and source, followed by the `use-macro` that
-  led there; the macro's unrelated expression is gone. Errors outside slot fills are reported
-  as before. This changes messages Chameleon gets wrong; see "Chameleon bugs fixed" in the
-  compatibility guide.
+  by gelbi123; also malthe/chameleon#291, reported by Franco Pellegrini, and
+  malthe/chameleon#259, reported by castilma). An error in a `metal:fill-slot` body was reported
+  at the page's `metal:use-macro`, often after the macro's last expression, which had nothing to
+  do with it: in Plone, every error in a view's content pointed at
+  `context/main_template/macros/master`. The message now leads with the fill's failing
+  expression, its file, line and source, followed by the `use-macro` that led there; the macro's
+  unrelated expression is gone. Errors outside slot fills are reported as before. This changes
+  messages Chameleon gets wrong; see "Chameleon bugs fixed" in the compatibility guide.
 - **`render_async(offload=True)` lost the caller's context variables** on Python 3.12 to 3.14: the worker thread ran without the calling task's `contextvars` (a request's, a framework's current app, tracing spans). Offloaded renders now run in `asyncio.to_thread`, which copies them.
 - **A value's `__del__` that used a finished async render failed with "coroutine already executing"**: the render's state was dropped while its awaitable was still borrowed. It is now dropped after.
 - **A global changed while a macro call copied the globals back raised `InternalError`** (a value's `__del__` changing `rcontext` as the local it shadowed was replaced). It now raises Chameleon's `RuntimeError: dict mutated during update`.

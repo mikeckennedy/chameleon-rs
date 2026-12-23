@@ -105,7 +105,7 @@ import chameleon_rs.fastapi as chameleon
 
 Import it `as fastapi_chameleon` to leave existing call sites as they are, or keep
 `import fastapi_chameleon` unchanged with `chameleon_rs.compat.install()`. Every name keeps working
-(`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, `clear`, the
+(`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, `clear`{.gd-no-link}, the
 exception classes), and its test suite passes unmodified on the built-in. Differences:
 
 - Async views render with `render_async`: an awaitable model value is awaited where the
@@ -130,7 +130,7 @@ import chameleon_rs.robyn as chameleon
 
 Import it `as chameleon_robyn` to leave existing call sites as they are, or keep
 `import chameleon_robyn` unchanged with `chameleon_rs.compat.install()`. Every name keeps working
-(`global_init`, `@template`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate`,
+(`global_init`, `@template`, `render`, `response`, `not_found`, `clear`{.gd-no-link}, `ChameleonTemplate`,
 `__response_callback__`, the exception classes), and its test suite passes unmodified on the
 built-in. Differences:
 
@@ -209,6 +209,6 @@ synchronously through the override. See [Compatibility](compatibility.qmd#render
   point itself, above every other import.
 - **A patched `PageTemplate.render` makes async renders synchronous.** See
   [Timing renders](#timing-renders).
-- **Don't mix shadow mode with the alias.** Shadow mode needs stock Chameleon as `chameleon`.
+- **Don't mix shadow mode with the alias.** Shadow mode needs stock Chameleon as `chameleon`{.gd-no-link}.
 - **`template.source` isn't Python.** Code that read the generated module (rare, mostly
   debugging tools) gets a program dump instead. See [Compatibility](compatibility.qmd#known-differences).

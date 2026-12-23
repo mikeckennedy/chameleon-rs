@@ -430,7 +430,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import Litestar. Only <code>import chameleon_rs.litestar</code> does, and it uses the Litestar your app already has (2.x; tested with 2.25).</p>
 <section id="chameleonengine-litestars-templating" class="level1">
 <h1>ChameleonEngine: Litestar’s templating</h1>
-<div id="a9ca9a74" class="cell" data-execution_count="2">
+<div id="19d70513" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar <span class="im">import</span> Litestar, Request, get</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.template <span class="im">import</span> TemplateConfig</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.testing <span class="im">import</span> TestClient</span>
@@ -457,9 +457,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    response <span class="op">=</span> client.get(<span class="st">'/'</span>)</span>
 <span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(response.headers[<span class="st">'content-type'</span>])</span>
 <span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(response.text)</span></code></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-22 11:58:19,554 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"</code></pre>
-</div>
 <div class="cell-output cell-output-stdout">
 <pre><code>text/html; charset=utf-8
 &lt;h1&gt;Hello&lt;/h1&gt;
@@ -481,26 +478,22 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="pt-and-the-media-type" class="level2">
 <h2 class="anchored" data-anchor-id="pt-and-the-media-type"><code>.pt</code> and the media type</h2>
 <p>Litestar picks a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response’s media type from the template name’s suffix, and Python’s <code>mimetypes</code> doesn’t know <code>.pt</code>: with <code>litestar.response.Template</code>, a <code>.pt</code> page is served as <code>text/plain</code>, and the browser shows its source. On a system with a MIME table of its own it can be worse: Debian’s and Ubuntu’s says <code>.pt</code> is <code>application/vnd.snesdev-page-table</code>, which a browser downloads. <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">chameleon_rs.litestar.Template</a> is a subclass that serves template names (<code>.pt</code>, <code>.cpt</code>, <code>.zpt</code>), and names Litestar can’t guess, as <code>text/html</code> everywhere:</p>
-<div id="300317ab" class="cell" data-execution_count="3">
-<div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.response <span class="im">import</span> Template <span class="im">as</span> LitestarTemplate</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/stock'</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stock() <span class="op">-&gt;</span> LitestarTemplate:</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> LitestarTemplate(<span class="st">'home/index.pt'</span>, context<span class="op">=</span>{<span class="st">'title'</span>: <span class="st">'Stock'</span>, <span class="st">'videos'</span>: []})</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Litestar(</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    [index, stock, video],</span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>    template_config<span class="op">=</span>TemplateConfig(engine<span class="op">=</span>ChameleonEngine, directory<span class="op">=</span>template_folder),</span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(app) <span class="im">as</span> client:</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'ours: '</span>, client.get(<span class="st">'/'</span>).headers[<span class="st">'content-type'</span>])</span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'stock:'</span>, client.get(<span class="st">'/stock'</span>).headers[<span class="st">'content-type'</span>])</span></code></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-22 11:58:19,564 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
-INFO - 2026-12-22 11:58:19,565 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"</code></pre>
-</div>
+<div id="d648d1bc" class="cell" data-execution_count="3">
+<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.response <span class="im">import</span> Template <span class="im">as</span> LitestarTemplate</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/stock'</span>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> stock() <span class="op">-&gt;</span> LitestarTemplate:</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> LitestarTemplate(<span class="st">'home/index.pt'</span>, context<span class="op">=</span>{<span class="st">'title'</span>: <span class="st">'Stock'</span>, <span class="st">'videos'</span>: []})</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Litestar(</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    [index, stock, video],</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    template_config<span class="op">=</span>TemplateConfig(engine<span class="op">=</span>ChameleonEngine, directory<span class="op">=</span>template_folder),</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(app) <span class="im">as</span> client:</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'ours: '</span>, client.get(<span class="st">'/'</span>).headers[<span class="st">'content-type'</span>])</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">'stock:'</span>, client.get(<span class="st">'/stock'</span>).headers[<span class="st">'content-type'</span>])</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>ours:  text/html; charset=utf-8
 stock: text/plain; charset=utf-8</code></pre>
@@ -516,44 +509,40 @@ stock: text/plain; charset=utf-8</code></pre>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="abc7ffc6" class="cell" data-execution_count="4">
-<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.litestar <span class="im">as</span> chameleon</span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> latest_videos():</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> asyncio.sleep(<span class="fl">0.01</span>)   <span class="co"># a database query, say</span></span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [<span class="st">'intro'</span>, <span class="st">'partials'</span>]</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/latest'</span>)</span>
-<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)</span>
-<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> latest() <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Unawaited: the template awaits it where it uses it.</span></span>
-<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'title'</span>: <span class="st">'Latest'</span>, <span class="st">'videos'</span>: latest_videos()}</span>
-<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/v/{name:str}'</span>)</span>
-<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)</span>
-<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> listing(name: <span class="bu">str</span>, request: Request) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
-<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> name <span class="op">==</span> <span class="st">'missing'</span>:</span>
-<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>        chameleon.not_found(path<span class="op">=</span>request.url.path)   <span class="co"># renders errors/404.pt</span></span>
-<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'title'</span>: name, <span class="st">'videos'</span>: [name]}</span>
-<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Litestar([latest, listing, video])</span>
-<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>chameleon.configure(app<span class="op">=</span>app)   <span class="co"># the decorator-order check at startup</span></span>
-<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(app) <span class="im">as</span> client:</span>
-<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/latest'</span>).text)</span>
-<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/v/missing'</span>).status_code)</span></code></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>INFO - 2026-12-22 11:58:19,587 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
-INFO - 2026-12-22 11:58:19,588 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"</code></pre>
-</div>
+<div id="80b232bb" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.litestar <span class="im">as</span> chameleon</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> latest_videos():</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">await</span> asyncio.sleep(<span class="fl">0.01</span>)   <span class="co"># a database query, say</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> [<span class="st">'intro'</span>, <span class="st">'partials'</span>]</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/latest'</span>)</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> latest() <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Unawaited: the template awaits it where it uses it.</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'title'</span>: <span class="st">'Latest'</span>, <span class="st">'videos'</span>: latest_videos()}</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a><span class="at">@get</span>(<span class="st">'/v/{name:str}'</span>)</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'home/index.pt'</span>)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="cf">async</span> <span class="kw">def</span> listing(name: <span class="bu">str</span>, request: Request) <span class="op">-&gt;</span> <span class="bu">dict</span>:</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> name <span class="op">==</span> <span class="st">'missing'</span>:</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>        chameleon.not_found(path<span class="op">=</span>request.url.path)   <span class="co"># renders errors/404.pt</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> {<span class="st">'title'</span>: name, <span class="st">'videos'</span>: [name]}</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>app <span class="op">=</span> Litestar([latest, listing, video])</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>chameleon.configure(app<span class="op">=</span>app)   <span class="co"># the decorator-order check at startup</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> TestClient(app) <span class="im">as</span> client:</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/latest'</span>).text)</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(client.get(<span class="st">'/v/missing'</span>).status_code)</span></code></pre></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>&lt;h1&gt;Latest&lt;/h1&gt;
 &lt;ul&gt;&lt;li&gt;&lt;b&gt;intro&lt;/b&gt;&lt;/li&gt;
@@ -569,7 +558,7 @@ INFO - 2026-12-22 11:58:19,588 - httpx - _client - HTTP Request: GET http://test
 <li>The template gets what a Litestar template gets: <code>request</code>, <code>csrf_input</code>, <code>url_for</code>, <code>csrf_token</code> and <code>url_for_static_asset</code> (the callables of the app’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> if it has one). Error pages get them too. Two small differences from Litestar’s own <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response: the model’s keys override <code>request</code> and <code>csrf_input</code> (a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response sets those over its context), and the callables are bound to <code>{request, csrf_input}</code>, not to the whole model.</li>
 <li>Functions and <code>Controller</code> methods, sync or async. An <code>async def</code> handler renders with <code>render_async</code> on the event loop: awaitable values are awaited where the template uses them. A sync handler renders with <code>render()</code> where Litestar runs it: in a worker thread with <code>@get(..., sync_to_thread=True)</code>, else on the event loop. <code>concurrent=True</code> renders <code>render_partial(...)</code> calls with awaitable arguments concurrently; <code>offload=True</code> (experimental) renders in a worker thread.</li>
 <li><code>not_found(template_file='errors/404.pt', **data)</code>, <code>error(template_file, status_code=500, **data)</code> and <code>generic_error(template_file, status_code, template_data)</code> end a decorated handler with an error page.</li>
-<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code> (a <code>litestar.Response</code>), <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear()</a>, <code>check_views(app)</code>.</li>
+<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code> (a <code>litestar.Response</code>), <code class="gd-no-link">clear()</code>, <code>check_views(app)</code>.</li>
 </ul>
 <section id="the-handlers-signature" class="level2">
 <h2 class="anchored" data-anchor-id="the-handlers-signature">The handler’s signature</h2>

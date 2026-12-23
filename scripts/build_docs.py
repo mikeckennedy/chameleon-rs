@@ -110,9 +110,17 @@ def append_llms_sections(dest: Path, base: str) -> None:
     print('  llms.txt: appended User Guide, Language Reference, Recipes and skill links')
 
 
+def strip_link_markers(dest: Path) -> None:
+    """Take ``{.gd-no-link}`` out of ``llms-full.txt``: Great Docs (0.18.0) copies the guide there as written."""
+    full = dest / 'llms-full.txt'
+    if full.is_file():
+        full.write_text(full.read_text(encoding='utf-8').replace('{.gd-no-link}', ''), encoding='utf-8')
+
+
 def postprocess(dest: Path) -> None:
-    """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses."""
+    """Finish the mirrored site: ``llms.txt`` and ``llms-full.txt``, and redirects from old addresses."""
     append_llms_sections(dest, site_url())
+    strip_link_markers(dest)
 
     # Published links use the names Great Docs gave a class's member pages up to 0.13,
     # `PageTemplate.render.html`; they are now `chameleon_rs.PageTemplate.render.html`.

@@ -59,7 +59,7 @@ print(settings.auto_reload)
     True True
     True
 
-For tests, [chameleon_rs.clear()](../reference/clear.md#chameleon_rs.clear) forgets all of it again. Each framework module and `chameleon_rs.partials` also has a [clear()](../reference/clear.md#chameleon_rs.clear), which forgets only its own folder.
+For tests, [chameleon_rs.clear()](../reference/clear.md#chameleon_rs.clear) forgets all of it again. Each framework module and `chameleon_rs.partials` also has a `clear()`, which forgets only its own folder.
 
 Starlette's [Templates()](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) and Litestar's [ChameleonEngine()](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) without a directory use this configuration too. Given a directory, they use their own options, not [builtins](../reference/chameleon_rs.PageTemplate.builtins.md) or the strict settings from here.
 
@@ -126,7 +126,7 @@ The common ones:
 | `strict` | `True` | Compile every expression up front. `False` only requires an expression to be valid when it's evaluated. |
 | `restricted_namespace` | `True` | `False` passes unknown namespaces and prefixes through, for Alpine.js or Vue. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | chameleon-rs only. An unclosed element carrying `tal:`, `metal:` or `i18n:` attributes is a `ParseError` at its start tag, instead of an error far away or none at all. See [Catching unclosed tags](strict-tags.md). |
-| [concurrent](../reference/concurrent.md#chameleon_rs.concurrent) | `False` | chameleon-rs only. `render_async` renders [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) calls with awaitable arguments concurrently. See [Async rendering](async.md). |
+| `concurrent` | `False` | chameleon-rs only. `render_async` renders [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) calls with awaitable arguments concurrently. See [Async rendering](async.md). |
 | `trim_attribute_space` | `False` | Strip extra whitespace between attributes. |
 | `implicit_i18n_translate` | `False` | Mark the text in every element for translation. |
 | `implicit_i18n_attributes` | empty | Attribute names (lowercase) to mark for translation. |

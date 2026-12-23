@@ -38,8 +38,6 @@ with TestClient(app) as client:
     print(response.text)
 ```
 
-    INFO - 2026-12-22 11:58:19,554 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
-
     text/html; charset=utf-8
     <h1>Hello</h1>
     <ul><li><b>intro</b></li>
@@ -78,9 +76,6 @@ with TestClient(app) as client:
     print('ours: ', client.get('/').headers['content-type'])
     print('stock:', client.get('/stock').headers['content-type'])
 ```
-
-    INFO - 2026-12-22 11:58:19,564 - httpx - _client - HTTP Request: GET http://testserver.local/ "HTTP/1.1 200 OK"
-    INFO - 2026-12-22 11:58:19,565 - httpx - _client - HTTP Request: GET http://testserver.local/stock "HTTP/1.1 200 OK"
 
     ours:  text/html; charset=utf-8
     stock: text/plain; charset=utf-8
@@ -131,9 +126,6 @@ with TestClient(app) as client:
     print(client.get('/v/missing').status_code)
 ```
 
-    INFO - 2026-12-22 11:58:19,587 - httpx - _client - HTTP Request: GET http://testserver.local/latest "HTTP/1.1 200 OK"
-    INFO - 2026-12-22 11:58:19,588 - httpx - _client - HTTP Request: GET http://testserver.local/v/missing "HTTP/1.1 404 Not Found"
-
     <h1>Latest</h1>
     <ul><li><b>intro</b></li>
     <li><b>partials</b></li></ul>
@@ -147,7 +139,7 @@ It is the API of the other framework modules:
 - The template gets what a Litestar template gets: `request`, `csrf_input`, `url_for`, `csrf_token` and `url_for_static_asset` (the callables of the app's [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) if it has one). Error pages get them too. Two small differences from Litestar's own [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response: the model's keys override `request` and `csrf_input` (a [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response sets those over its context), and the callables are bound to `{request, csrf_input}`, not to the whole model.
 - Functions and `Controller` methods, sync or async. An `async def` handler renders with `render_async` on the event loop: awaitable values are awaited where the template uses them. A sync handler renders with `render()` where Litestar runs it: in a worker thread with `@get(..., sync_to_thread=True)`, else on the event loop. `concurrent=True` renders `render_partial(...)` calls with awaitable arguments concurrently; `offload=True` (experimental) renders in a worker thread.
 - `not_found(template_file='errors/404.pt', **data)`, `error(template_file, status_code=500, **data)` and `generic_error(template_file, status_code, template_data)` end a decorated handler with an error page.
-- `render()`, `render_async()`, `response()`, `response_async()` (a `litestar.Response`), [clear()](../reference/clear.md#chameleon_rs.clear), `check_views(app)`.
+- `render()`, `render_async()`, `response()`, `response_async()` (a `litestar.Response`), `clear()`, `check_views(app)`.
 
 ### The handler's signature
 

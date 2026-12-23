@@ -25,6 +25,6 @@ robyn.template(
 ) -> TemplateDecorator
 ```
 
-`concurrent=True` (async handlers): native partials called with an awaitable argument render concurrently ([PageTemplate](../reference/PageTemplate.md#chameleon_rs.PageTemplate)'s [concurrent](../reference/concurrent.md#chameleon_rs.concurrent) setting, for this handler; `False` turns a template's setting off, `None`, the default, keeps it). `offload=True` (async handlers, experimental): the page renders in a worker thread (`render_async(offload=True)`). Both apply to `async def` handlers only: a sync handler renders with `render` and ignores them.
+`concurrent=True` (async handlers): native partials called with an awaitable argument render concurrently ([PageTemplate](../reference/PageTemplate.md#chameleon_rs.PageTemplate)'s `concurrent=` setting, for this handler; `False` turns a template's setting off, `None`, the default, keeps it). `offload=True` (async handlers, experimental): the page renders in a worker thread (`render_async(offload=True)`). Both apply to `async def` handlers only: a sync handler renders with `render` and ignores them.
 
 Typing: the decorated handler keeps its parameters and is typed as returning `robyn.Response` (a coroutine of one for an `async def` handler); a response the handler returns itself passes through unchanged.

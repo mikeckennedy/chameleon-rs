@@ -161,7 +161,7 @@ Flask, FastAPI, Starlette, Robyn and Litestar have the same decorator API, so wh
 - **`@template('page.pt')`** renders what the view returns: a `dict`, any mapping, a dataclass or a Pydantic model. A framework response passes through unchanged, for redirects. `status_code=` and `content_type=` set the response; bare `@template` picks `{module}/{function}.html` or `.pt`.
 - **`not_found()` and `error(template_file, status_code=500)`** end a view with an error page.
 - **`render()` and `response()`**, with `render_async()` and `response_async()`, render without the decorator: an email body, a feed, an HTMX fragment.
-- **`check_views(app)`** and **[clear()](../reference/clear.md#chameleon_rs.clear)** for tests.
+- **`check_views(app)`** and **`clear()`** for tests.
 - **Errors** share one base class, [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), whichever module raised them.
 
 ### Async views

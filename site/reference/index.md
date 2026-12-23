@@ -340,7 +340,7 @@ Raised by `error()`: the `@template` decorator renders `template_file` (with `me
 Make `import chameleon` resolve to chameleon-rs, or check both engines side by side.
 
 [compat.install()](compat.install.md#chameleon_rs.compat.install)  
-Makes `import chameleon` (and its submodules) resolve to chameleon-rs and, with `integrations` (the default), `import chameleon_partials` / `import chameleon_flask` / `import fastapi_chameleon` / `import chameleon_robyn` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a `RuntimeWarning` naming them (code that imported them keeps its references). Idempotent; returns the module now known as [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon).
+Makes `import chameleon` (and its submodules) resolve to chameleon-rs and, with `integrations` (the default), `import chameleon_partials` / `import chameleon_flask` / `import fastapi_chameleon` / `import chameleon_robyn` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a `RuntimeWarning` naming them (code that imported them keeps its references). Idempotent; returns the module that `import chameleon` now gives.
 
 [compat.installed()](compat.installed.md#chameleon_rs.compat.installed)  
 Whether `import chameleon` currently gives chameleon-rs.
