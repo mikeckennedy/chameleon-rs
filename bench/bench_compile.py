@@ -44,8 +44,10 @@ def main() -> None:
     times = [t for _, _, t in results]
     total_bytes = sum(size for _, size, _ in results)
     print(f'{len(results)} templates compiled ({skipped} skipped: intentional compile errors)')
-    print(f'median {statistics.median(times) * 1e3:.2f} ms, mean {statistics.mean(times) * 1e3:.2f} ms, '
-          f'max {max(times) * 1e3:.2f} ms per template')
+    print(
+        f'median {statistics.median(times) * 1e3:.2f} ms, mean {statistics.mean(times) * 1e3:.2f} ms, '
+        f'max {max(times) * 1e3:.2f} ms per template'
+    )
     print(f'throughput {total_bytes / sum(times) / 1024:.0f} KiB/s of template source')
     print('\nslowest 5:')
     for name, size, t in sorted(results, key=lambda r: r[2], reverse=True)[:5]:

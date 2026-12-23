@@ -277,12 +277,12 @@ lint: temp/robyn-typing
 	@if cargo tree -q -e normal,build -p chameleon-py | grep -q fancy-regex; then \
 		echo "lint: fancy-regex is a normal dependency of the extension"; exit 1; fi
 	ruff check python tests/python tests/upstream/conftest.py tests/integration bench scripts
-	ruff format --check python tests/python tests/upstream/conftest.py tests/integration scripts
+	ruff format --check python tests/python tests/upstream/conftest.py tests/integration bench scripts
 	ty check
 
 fmt:
 	cargo fmt --all
-	ruff format python tests/python tests/upstream/conftest.py tests/integration scripts
+	ruff format python tests/python tests/upstream/conftest.py tests/integration bench scripts
 
 bench: build-release
 	$(PY) bench/bench_render.py

@@ -8,6 +8,8 @@ For the inline listing item we time:
 The gap between (a) and (c) is the engine overhead a Rust implementation can attack.
 """
 
+# Bare expressions are what is timed, and `'{:,}'.format` is what the template calls.
+# ruff: noqa: B018, UP032
 from bench_render import make_videos, render, setup
 from timing import per_unit
 
@@ -17,9 +19,14 @@ videos = make_videos(N)
 
 def expressions_only():
     for video in videos:
-        video.id; video.id; video.title; video.title; video.id; video.author  # noqa: B018
+        video.id
+        video.id
+        video.title
+        video.title
+        video.id
+        video.author
         ' '.join([])
-        '{:,}'.format(video.views)  # noqa: UP032 - the exact call the template makes
+        '{:,}'.format(video.views)
 
 
 _esc = str.maketrans({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})
@@ -31,11 +38,13 @@ def handwritten():
     for v in videos:
         vid = v.id.translate(_esc)
         title = v.title.translate(_esc)
-        a(f'<span class="video">\n<div>\n<a href="https://www.youtube.com/watch?v={vid}" target="_blank">\n'
-          f'<img src="https://img.youtube.com/vi/{vid}/maxresdefault.jpg" class="img img-responsive {" ".join([])}" '
-          f'alt="{title}" title="{title}">\n</a>\n'
-          f'<a href="https://www.youtube.com/watch?v={vid}" target="_blank" class="author">{v.author.translate(_esc)}</a>\n'
-          f'<div class="views">{"{:,}".format(v.views)} views</div>\n</div>\n</span>')  # noqa: UP032 - as in the template
+        a(
+            f'<span class="video">\n<div>\n<a href="https://www.youtube.com/watch?v={vid}" target="_blank">\n'
+            f'<img src="https://img.youtube.com/vi/{vid}/maxresdefault.jpg" class="img img-responsive {" ".join([])}" '
+            f'alt="{title}" title="{title}">\n</a>\n'
+            f'<a href="https://www.youtube.com/watch?v={vid}" target="_blank" class="author">{v.author.translate(_esc)}</a>\n'
+            f'<div class="views">{"{:,}".format(v.views)} views</div>\n</div>\n</span>'
+        )
     return ''.join(out)
 
 

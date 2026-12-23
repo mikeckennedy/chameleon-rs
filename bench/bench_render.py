@@ -54,6 +54,7 @@ def make_videos(n: int) -> list[Video]:
 
 # ---------- slow helpers for the dashboard scenario ----------
 
+
 def ensure_assets() -> None:
     ASSETS.mkdir(exist_ok=True)
     for name in ('site.css', 'app.js'):
@@ -74,6 +75,7 @@ def fetch_stat(name: str) -> str:
 
 
 # ---------- timing helpers ----------
+
 
 def time_it(fn, *, min_time: float = 1.0, min_runs: int = 5) -> tuple[float, float]:
     """Returns (median seconds, stdev seconds) per call."""
@@ -103,6 +105,7 @@ def render(loader: PageTemplateLoader, name: str, **model) -> str:
 
 
 # ---------- scenarios ----------
+
 
 def bench_listing() -> None:
     print('\n== Listing page (layout macro + loop) ==')
@@ -135,8 +138,13 @@ def bench_dashboard() -> None:
     med, _ = time_it(lambda: render(loader, 'home/dashboard_slow.pt', **model), min_time=2.0)
     print(f'{"full render, sequential (Chameleon today)":<52}{fmt(med):>12}')
 
-    calls = [(build_cache_id, 'site.css'), (build_cache_id, 'app.js'),
-             (fetch_stat, 'subscribers'), (fetch_stat, 'downloads'), (fetch_stat, 'revenue')]
+    calls = [
+        (build_cache_id, 'site.css'),
+        (build_cache_id, 'app.js'),
+        (fetch_stat, 'subscribers'),
+        (fetch_stat, 'downloads'),
+        (fetch_stat, 'revenue'),
+    ]
     med_seq, _ = time_it(lambda: [f(a) for f, a in calls], min_time=2.0)
     with ThreadPoolExecutor(max_workers=8) as pool:
         med_par, _ = time_it(lambda: list(pool.map(lambda c: c[0](c[1]), calls)), min_time=2.0)
@@ -187,9 +195,11 @@ def bench_event_loop() -> None:
     async def dashboard_to_thread():
         await asyncio.to_thread(render, loader, 'home/dashboard_slow.pt', **slow_model)
 
-    for label, work in (('listing n=500, sync render()', listing_sync),
-                        ('dashboard, sync render()', dashboard_sync),
-                        ('dashboard, asyncio.to_thread(render)', dashboard_to_thread)):
+    for label, work in (
+        ('listing n=500, sync render()', listing_sync),
+        ('dashboard, sync render()', dashboard_sync),
+        ('dashboard, asyncio.to_thread(render)', dashboard_to_thread),
+    ):
         p99, worst, count = asyncio.run(measure_loop_lag(work))
         print(f'{label:<40} loop lag p99 {fmt(p99)}  worst {fmt(worst)}  ({count} renders)')
 

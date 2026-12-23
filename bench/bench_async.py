@@ -164,7 +164,9 @@ def bench_lag(seconds: float) -> None:
 
     async def main() -> None:
         await scenario('report, render() (blocks the loop)', lambda: _sync(page, model))
-        await scenario('rows awaiting a value each, render_async()', lambda: async_rows.render_async(fetch=fetch, **model))
+        await scenario(
+            'rows awaiting a value each, render_async()', lambda: async_rows.render_async(fetch=fetch, **model)
+        )
 
     asyncio.run(main())
 
@@ -269,9 +271,7 @@ def main() -> None:
         if 'lag' in args.scenarios:
             bench_lag(args.seconds)
         if 'serve' in args.scenarios:
-            bench_serve(
-                args.seconds, args.clients, args.heavy_every, args.threads, args.modes.split(','), args.heavy
-            )
+            bench_serve(args.seconds, args.clients, args.heavy_every, args.threads, args.modes.split(','), args.heavy)
 
 
 if __name__ == '__main__':
