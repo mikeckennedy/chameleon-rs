@@ -415,7 +415,10 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   `Builtin` is what the bare name is in Chameleon's render function: `econtext`, `rcontext`,
   `get` (`econtext.get`), `getname`, a template builtin read directly, or a Python builtin.
   The code goes through source like Chameleon's codegen, so expression contexts in the type's
-  AST do not matter. An `ExpressionError` from the type (ours or Chameleon's) drives the
+  AST do not matter. If the statements read a name a code block defined, the function is made
+  for each evaluation, with the frame's namespace as its globals (`CustomCode::Namespace`, #31).
+  Running them as module-level code there, as a fallback expression's, would break `nonlocal`
+  and leave the render's data in a cycle. An `ExpressionError` from the type (ours or Chameleon's) drives the
   Interpolator's retry.
 - **Subclassing Chameleon's types (#9).** `tales.PythonExpr` is a `TalesExpr` with Chameleon's
   `translate`, and `NotExpr`, `ExistsExpr`, `ImportExpr` and `StructureExpr` have Chameleon's

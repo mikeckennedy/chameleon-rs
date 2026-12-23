@@ -508,14 +508,31 @@ static NAMESPACE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static EXEC: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static EVAL: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// Runs code in the active frame's namespace, after binding what Chameleon's render function
-/// has in scope: `econtext`, `rcontext`, the default marker, the template builtins and the
-/// `attrs` alias.
+/// Runs code in the active frame's namespace.
 fn eval_ns<'py>(code: &NsCode, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
+    let py = cx.scope.py();
+    let bound = code.bound.bind(py);
+    let ns = frame_namespace(bound, code.attrs.as_ref(), cx)?;
+    let result = if code.exec {
+        EXEC.import(py, "builtins", "exec")?.call1((code.code.bind(py), &ns))
+    } else {
+        EVAL.import(py, "builtins", "eval")?.call1((code.code.bind(py), &ns))
+    };
+    result.map_err(|e| unbound_local(py, e, &ns, bound))
+}
+
+/// The active frame's namespace, made on first use, for code that appears where the `attrs`
+/// alias is `attrs`: with what Chameleon's render function has in scope, `econtext`, `rcontext`,
+/// the default marker, the template builtins and `attrs`. `bound`: see [`NsCode::bound`].
+pub(crate) fn frame_namespace<'py>(
+    bound: &Bound<'py, PySet>,
+    attrs: Option<&Py<PyDict>>,
+    cx: &Cx<'_, 'py>,
+) -> PyResult<Bound<'py, PyDict>> {
     cx.render.scope_exposed.set(true);
     let py = cx.scope.py();
     let serial = cx.frame.serial;
-    let ns = if let Some(ns) = cx.render.own_namespace(serial, code.bound.bind(py))? {
+    let ns = if let Some(ns) = cx.render.own_namespace(serial, bound)? {
         ns
     } else {
         let defaults = PyDict::new(py);
@@ -543,18 +560,13 @@ fn eval_ns<'py>(code: &NsCode, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> 
     ns.set_item(intern!(py, "rcontext"), cx.rcontext())?;
     ns.set_item(intern!(py, "__rs_default"), cx.marker())?;
     ns.set_item(intern!(py, "__rs_tpl"), cx.builtins())?;
-    ns.set_item(intern!(py, "__rs_attrs"), code.attrs.as_ref().map(|a| a.bind(py)))?;
-    let result = if code.exec {
-        EXEC.import(py, "builtins", "exec")?.call1((code.code.bind(py), &ns))
-    } else {
-        EVAL.import(py, "builtins", "eval")?.call1((code.code.bind(py), &ns))
-    };
-    result.map_err(|e| unbound_local(py, e, &ns, code.bound.bind(py)))
+    ns.set_item(intern!(py, "__rs_attrs"), attrs.map(|a| a.bind(py)))?;
+    Ok(ns)
 }
 
 /// A `NameError` for a name the render function binds (but has not bound yet) is, in
 /// Chameleon's generated function, an `UnboundLocalError`.
-fn unbound_local(py: Python<'_>, e: PyErr, ns: &Bound<'_, PyDict>, bound: &Bound<'_, PySet>) -> PyErr {
+pub(crate) fn unbound_local(py: Python<'_>, e: PyErr, ns: &Bound<'_, PyDict>, bound: &Bound<'_, PySet>) -> PyErr {
     if !e.is_instance_of::<PyNameError>(py) || e.is_instance_of::<PyUnboundLocalError>(py) {
         return e;
     }

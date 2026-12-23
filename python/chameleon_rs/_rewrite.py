@@ -130,7 +130,7 @@ def function(
     body: list[ast.stmt],
     rewriter: Rewriter,
     env: dict[str, Any],
-) -> Callable[..., Any]:
+) -> types.FunctionType:
     """Compiles ``def name(*params): body`` (already rewritten) in a module whose globals are
     ``env``, binding the render-function locals the body uses first."""
     bindings: list[ast.stmt] = [
