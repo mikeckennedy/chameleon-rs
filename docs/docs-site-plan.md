@@ -11,7 +11,7 @@ Every new piece below has a working counterpart in `../chameleon_partials`.
 | Piece | chameleon_partials | chameleon-rs |
 |---|---|---|
 | Config | `great-docs.yml` at the repo root | Same file, adapted (§3) |
-| Generator | great-docs 0.13.0, Quarto CLI on PATH (`/usr/local/bin/quarto`) | Same pins, as a dev dependency only, never a runtime one |
+| Generator | great-docs 0.13.0, Quarto CLI on PATH (`/usr/local/bin/quarto`) | The latest release of each, run with `uvx great-docs@latest` (since 1.0; the same pins before), never a runtime dependency |
 | Build dir | `great-docs/`, git-ignored | Same |
 | Published site | `docs/`, committed; nginx serves it at a subpath | `site/`, committed (see §2) |
 | Build script | `scripts/build_docs.py`: build, mirror `_site/`, then two post-process fixes for great-docs 0.13.0 bugs (dead `search.json` entries, missing canonical links) | Copy it unchanged except `DEST` |
