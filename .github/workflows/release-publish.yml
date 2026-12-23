@@ -1,0 +1,176 @@
+# Uploads the files release-build.yml built for this exact commit. It builds nothing: `fetch` finds that build and
+# checks its files, and the upload jobs only download them, check them against the build's sums and run PyPA's action,
+# so the jobs that hold a publishing token run none of our code and no build dependency.
+#
+#   A `v*` tag, pushed by name on the commit at the tip of `release`  -> PyPI. The tag is the release: no button.
+#   "Run workflow" on the `release` branch                            -> TestPyPI, the rehearsal.
+#
+# After an upload that stopped partway, re-run the failed jobs, or all of them. A fresh fetch compares what the index
+# has with this build's sums: the same files mean an upload to finish, and it skips those; any other file of this
+# version stops it. Without either, the upload never skips, so PyPI itself refuses a file it already has.
+name: release-publish
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-publish-${{ github.ref }}
+  cancel-in-progress: false  # never cut an upload short
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  fetch:
+    name: fetch this commit's build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read  # to find and download another run's artifacts
+    outputs:
+      # The attempt this job ran in. An upload job reusing fetch from an earlier attempt ("Re-run failed jobs") is
+      # finishing a partial upload and may skip what's there; after a fresh fetch, `state` decides.
+      attempt: ${{ github.run_attempt }}
+      sums: ${{ steps.verify.outputs.sums }}
+      state: ${{ steps.index.outputs.state }}  # new, or resume
+    steps:
+      - name: a tag push, or a manual run on the release branch
+        run: |
+          case "$EVENT:$REF" in
+            push:refs/tags/v*|workflow_dispatch:refs/heads/release) ;;
+            *) echo "::error::publishes from a v* tag push or a manual run on release, not $EVENT on $REF"; exit 1 ;;
+          esac
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Before looking for a build, so a tag on the wrong commit is told that and not to build it.
+      - name: the tag is v + the version, on the tip of release
+        if: github.event_name == 'push'
+        run: |
+          python3 scripts/release_files.py tag "$TAG" "$(python3 scripts/release_files.py version)"
+          # An earlier commit that also built (say, before a fix went to release) isn't the release.
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/branches/release" --jq .commit.sha)
+          [[ "$tip" == "$GITHUB_SHA" ]] ||
+            { echo "::error::$TAG is on $GITHUB_SHA, but release is at $tip; tag the tip of release"; exit 1; }
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+      - id: build
+        name: the successful release-build run for this commit
+        run: |
+          # GITHUB_SHA should be the commit even for an annotated tag: check it.
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]] ||
+            { echo "::error::checked out $(git rev-parse HEAD), not $GITHUB_SHA"; exit 1; }
+          run=$(scripts/release_find_build.sh "$GITHUB_SHA")
+          version=$(python3 scripts/release_files.py version)
+          { echo "run=$run"; echo "version=$version"; } >> "$GITHUB_OUTPUT"
+          echo "chameleon-rs $version from release-build run $run (\`$GITHUB_SHA\`)" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-files
+          path: release
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: release-sums
+          path: sums
+          run-id: ${{ steps.build.outputs.run }}
+          github-token: ${{ github.token }}
+      - id: verify
+        name: exactly the 25 files, as the build's SHA256SUMS says
+        run: |
+          python3 scripts/release_files.py verify release sums/SHA256SUMS "$VERSION"
+          cat sums/SHA256SUMS
+          { echo 'sums<<END_OF_SUMS'; cat sums/SHA256SUMS; echo END_OF_SUMS; } >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+      # Files of this very build are an upload to finish; any other file of this version stops the release here.
+      - id: index
+        name: the index has nothing of this version, or only files of this build
+        run: |
+          state=$(python3 scripts/release_files.py index sums/SHA256SUMS "$VERSION" --index "$INDEX")
+          echo "$INDEX: $state"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+          INDEX: ${{ github.event_name == 'push' && 'https://pypi.org' || 'https://test.pypi.org' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: publish-files
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+
+  testpypi:
+    needs: fetch
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/chameleon-rs/
+    permissions:
+      id-token: write  # trusted publishing; this job runs no code of ours
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: publish-files
+          path: dist
+      # Coreutils only. Catches a publish-files that a later fetch replaced between attempts.
+      - name: the files are the ones fetch checked
+        working-directory: dist
+        run: |
+          diff <(find . -maxdepth 1 -type f -printf '%f\n' | sort) <(awk '{print $2}' <<<"$SUMS" | sort)
+          sha256sum --check --strict <<<"$SUMS"
+          echo "fetch ran in attempt $FETCH_ATTEMPT, this is attempt $GITHUB_RUN_ATTEMPT"
+        env:
+          SUMS: ${{ needs.fetch.outputs.sums }}
+          FETCH_ATTEMPT: ${{ needs.fetch.outputs.attempt }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          # On only to finish a partial upload: the index has files of this build, or fetch is an earlier attempt's.
+          skip-existing: ${{ needs.fetch.outputs.state == 'resume' || needs.fetch.outputs.attempt != format('{0}', github.run_attempt) }}
+
+  pypi:
+    needs: fetch
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi  # deploys only from v* tags (the environment's own rule)
+      url: https://pypi.org/project/chameleon-rs/
+    permissions:
+      id-token: write  # trusted publishing; this job runs no code of ours
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: publish-files
+          path: dist
+      - name: the files are the ones fetch checked
+        working-directory: dist
+        run: |
+          diff <(find . -maxdepth 1 -type f -printf '%f\n' | sort) <(awk '{print $2}' <<<"$SUMS" | sort)
+          sha256sum --check --strict <<<"$SUMS"
+          echo "fetch ran in attempt $FETCH_ATTEMPT, this is attempt $GITHUB_RUN_ATTEMPT"
+        env:
+          SUMS: ${{ needs.fetch.outputs.sums }}
+          FETCH_ATTEMPT: ${{ needs.fetch.outputs.attempt }}
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          # On only to finish a partial upload: the index has files of this build, or fetch is an earlier attempt's.
+          skip-existing: ${{ needs.fetch.outputs.state == 'resume' || needs.fetch.outputs.attempt != format('{0}', github.run_attempt) }}

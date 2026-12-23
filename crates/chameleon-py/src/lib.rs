@@ -1,24 +1,31 @@
 //! The `chameleon_rs._native` Python extension module.
 //!
 //! This crate is the only place that knows about Python: it implements the expression
-//! compiler (D1, D4) and the runtime (D2) over Python objects and exposes the native
-//! classes. Everything else lives in `chameleon-core`.
+//! compiler and the runtime over Python objects and exposes the native classes. Everything
+//! else lives in `chameleon-core`.
 
 mod awaitable;
+mod awaiting;
 mod compiler;
 mod convert;
+mod coroutines;
 mod custom;
 mod deferred;
 mod elements;
 mod errors;
+mod eval;
 mod expr;
 mod lower;
 mod macros;
 mod markdown;
+mod objects;
 mod partials;
 mod program;
+mod render;
 mod repeat;
+mod running;
 mod runtime;
+mod scan;
 mod scope;
 mod strexpr;
 mod testing;
@@ -26,7 +33,8 @@ mod testing;
 use pyo3::prelude::*;
 
 // Deliberately declared free-threading safe (PyO3's default, made explicit): every pyclass
-// is frozen and `Sync`, and all render state is per call. See docs/architecture.md, D7, D9.
+// is `Sync` and frozen, except `RenderAwaitable`, which PyO3's borrow flag guards, and all
+// render state is per call. See "Concurrency and async" in docs/architecture.md.
 #[pymodule(gil_used = false)]
 mod _native {
     use pyo3::prelude::*;
@@ -38,7 +46,7 @@ mod _native {
     #[pymodule_export]
     use super::elements::{parse_elements, tokenize_ranges};
     #[pymodule_export]
-    use super::expr::py_lookup_attr;
+    use super::eval::py_lookup_attr;
     #[pymodule_export]
     use super::macros::{Macro, MacroInclude, SlotFill};
     #[pymodule_export]

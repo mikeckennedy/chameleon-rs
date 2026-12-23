@@ -11,6 +11,7 @@
 //! resolve pass ([`crate::resolve`]) compiles them in Chameleon's compile order into a table
 //! indexed by that id.
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use crate::escape::{Escape, Quote};
@@ -112,11 +113,10 @@ pub enum Node {
         body: Box<Node>,
     },
     /// `tal:case`: `Define(default -> marker, Condition(switch is not CANCEL and (value ==
-    /// switch or value == marker), Cancel([switch], body)))`. At render time the case value
-    /// is evaluated for `== switch` and, only if that is `False` (identity), evaluated
-    /// *again* for `== default`; the condition is then a truth test. A match cancels the
-    /// switch, so later cases fail. `switch` is the nearest enclosing `tal:switch` (possibly
-    /// on the same element); `default` is the marker in the case value and its whole body.
+    /// switch or value == marker), Cancel([switch], body)))`. The value can be evaluated twice
+    /// (see [`Op::CaseTest`](crate::Op::CaseTest)). A match cancels the switch, so later cases
+    /// fail. `switch` is the nearest enclosing `tal:switch` (possibly on the same element);
+    /// `default` is the marker in the case value and its whole body.
     Case {
         switch: Value,
         expr: Value,
@@ -291,7 +291,6 @@ pub struct Repeat {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UseMacro {
-    /// The macro expression.
     pub expr: Value,
     pub slots: SlotsId,
     /// `metal:extend-macro`.
@@ -535,43 +534,40 @@ fn filters_text(filters: &[u32]) -> String {
 /// and assignment names in Chameleon's own program tree.
 #[must_use]
 pub fn inventory(tree: &Tree, src: &str) -> Vec<(&'static str, String, Option<usize>)> {
-    let source = Source::new(src);
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    let mut ids = Vec::new();
-    let mut walk = Inventory { tree, source: &source, seen: &mut seen, out: &mut out, ids: &mut ids };
-    for (_, node) in &tree.macros {
-        walk.node(node);
-    }
-    walk.node(&tree.body);
-    out
+    walk_inventory(tree, src).0
 }
 
 /// Every expression site once, in tree order: its id and source text.
 pub(crate) fn value_sites(tree: &Tree, src: &str) -> Vec<(ValueId, String)> {
+    let (entries, ids) = walk_inventory(tree, src);
+    let texts = entries.into_iter().filter(|(kind, ..)| *kind == "value").map(|(_, text, _)| text);
+    ids.into_iter().zip(texts).collect()
+}
+
+/// An entry of [`inventory`]: its kind, text and code-point position.
+type Entry = (&'static str, String, Option<usize>);
+
+/// The [`inventory`], and the id of each `value` entry of it, in order.
+fn walk_inventory(tree: &Tree, src: &str) -> (Vec<Entry>, Vec<ValueId>) {
     let source = Source::new(src);
-    let mut seen = std::collections::HashSet::new();
-    let mut out = Vec::new();
-    let mut ids = Vec::new();
-    let mut walk = Inventory { tree, source: &source, seen: &mut seen, out: &mut out, ids: &mut ids };
+    let mut walk = Inventory { tree, source: &source, seen: HashSet::new(), out: Vec::new(), ids: Vec::new() };
     for (_, node) in &tree.macros {
         walk.node(node);
     }
     walk.node(&tree.body);
-    let texts = out.into_iter().filter(|(kind, ..)| *kind == "value").map(|(_, text, _)| text);
-    ids.into_iter().zip(texts).collect()
+    (walk.out, walk.ids)
 }
 
-struct Inventory<'a, 's> {
+struct Inventory<'a> {
     tree: &'a Tree,
-    source: &'a Source<'s>,
-    seen: &'a mut std::collections::HashSet<ValueId>,
-    out: &'a mut Vec<(&'static str, String, Option<usize>)>,
+    source: &'a Source<'a>,
+    seen: HashSet<ValueId>,
+    out: Vec<Entry>,
     /// The id of each `value` entry of `out`, in order.
-    ids: &'a mut Vec<ValueId>,
+    ids: Vec<ValueId>,
 }
 
-impl Inventory<'_, '_> {
+impl Inventory<'_> {
     fn tok(&mut self, kind: &'static str, t: &Tok) {
         self.out.push((kind, t.text.clone(), t.pos.map(|p| p.offset(self.source))));
     }

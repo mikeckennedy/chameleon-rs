@@ -144,7 +144,7 @@ def test_xml_spe_pattern_is_verbatim() -> None:
 
 # The tables are generated on Python 3.15 (scripts/gen_pychars.py, Unicode 17). An older
 # interpreter's `re` has an older Unicode database, so it may not match code points assigned
-# since; those, and only those, are a known deviation (docs/architecture.md, Phase 3).
+# since; those, and only those, may differ.
 TABLES_PYTHON = (3, 15)
 
 
@@ -185,8 +185,8 @@ def test_corpus() -> None:
         try:
             check(body)
         except AssertionError:
-            # A short hash, not the name: the corpus is private. Reproduce locally by hashing
-            # the paths the same way.
+            # A short hash, not the name: the corpus is private. Find the file by hashing the paths
+            # the same way.
             failures.append(hashlib.sha256(str(path).encode()).hexdigest()[:10])
     assert not failures, f'{len(failures)} of {len(CORPUS)} corpus templates differ (path hashes: {failures[:10]})'
 
@@ -271,7 +271,7 @@ def test_edge_case(body: str) -> None:
 
 
 # Markup tokens over 1 MB of each kind. fancy-regex's fixed backtracking stack overflows
-# around here, which is why production matching does not use it; these must still match.
+# around here, which is why the tokenizer does not use it.
 MB = 1_100_000
 LARGE_CASES = {
     'comment': '<!--' + 'x' * MB + '-->',

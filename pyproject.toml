@@ -11,14 +11,14 @@ requires-python = ">=3.12"
 # covers it, hence a LicenseRef. No `License ::` classifier: PEP 639 forbids them next to a
 # license expression.
 license = "LicenseRef-Chameleon"
-license-files = ["LICENSE.txt", "COPYRIGHT.txt"]
+license-files = ["LICENSE.txt", "COPYRIGHT.txt", "THIRD-PARTY-NOTICES.txt"]
 authors = [{ name = "Michael Kennedy", email = "michael@talkpython.fm" }]
 keywords = [
     "chameleon", "template", "templates", "page templates", "zpt", "tal", "metal", "html",
     "rust", "flask", "quart", "fastapi", "starlette", "robyn", "litestar",
 ]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Web Environment",
     "Framework :: FastAPI",
     "Framework :: Flask",
@@ -34,8 +34,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    # Tested on 3.14t and 3.15t (the suite, a thread stress suite), not yet run in production.
-    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    # The suite and a thread stress suite pass on 3.14t and 3.15t, and 3.14t ran a clean 8-hour soak.
+    "Programming Language :: Python :: Free Threading :: 3 - Stable",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Rust",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
@@ -94,10 +94,9 @@ root = ["python", "tests/python", "tests/upstream", "tests/integration", "bench"
 # temp/robyn-typing: Robyn's sources (`make dev`), as Robyn has no wheel for every Python we
 # lint on (3.15).
 extra-paths = ["temp/chameleon_partials", "temp/robyn-typing"]
-# Resolve third-party packages from venv/ rather than from an activated VIRTUAL_ENV. ty picks
-# site-packages from the environment, not from the location of its own binary, so without this
-# a non-activated shell (CI, a subprocess, an editor task) silently resolves Homebrew's
-# site-packages instead and reports phantom unresolved-import errors.
+# ty finds site-packages through an activated VIRTUAL_ENV, not from where its binary is. Without
+# this, a shell with none activated (a subprocess, an editor task) resolves another Python's
+# packages and reports unresolved imports that aren't there.
 python = "venv"
 
 [tool.ty.src]
@@ -114,7 +113,7 @@ exclude = [
     "great-docs/**",
     # Chameleon's own test suite, vendored unmodified.
     "tests/upstream/chameleon_tests/**",
-    # Vendored verbatim from Chameleon (D7): kept as upstream wrote them.
+    # Vendored verbatim from Chameleon: kept as upstream wrote them.
     "python/chameleon_rs/astutil.py",
     "python/chameleon_rs/codegen.py",
     "python/chameleon_rs/metal.py",
@@ -129,7 +128,7 @@ allowed-unresolved-imports = ["zope.**", "freezegun"]
 
 [tool.ruff]
 line-length = 120
-# Vendored verbatim from Chameleon (D7): kept as upstream wrote them.
+# Vendored verbatim from Chameleon: kept as upstream wrote them.
 extend-exclude = [
     "tests/upstream/chameleon_tests",
     "temp",

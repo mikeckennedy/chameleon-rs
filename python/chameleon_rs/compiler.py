@@ -6,8 +6,8 @@
 applications) and the names Chameleon's compiler module exports.
 
 Chameleon's code generator does not exist in chameleon-rs (templates compile to native
-programs, D1-D4), so ``ExpressionEngine.parse`` raises ``NotImplementedError``; custom
-expression types receive the bridge's engine instead (``chameleon_rs._bridge``, D11).
+programs), so ``ExpressionEngine.parse`` raises ``NotImplementedError``; custom expression
+types receive the bridge's engine instead (``chameleon_rs._bridge``).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ COMPILER_INTERNALS_OR_DISALLOWED = {
     'rcontext',
 }
 
-_DEFAULT_TYPES: Mapping[str, Any] = {
+DEFAULT_TYPES: Mapping[str, Any] = {
     'python': PythonExpr,
     'string': StringExpr,
     'not': NotExpr,
@@ -87,13 +87,13 @@ class ExpressionCompiler:
         return self.compiler(target, self.engine)
 
 
-def _attribute_text(expression: str) -> str:
+def attribute_text(expression: str) -> str:
     """``expression`` as a ``tal:define`` clause in a double-quoted attribute value."""
     return expression.replace(';', ';;').replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
 
 
 # The prefix `ExpressionEvaluator` passes its result out with.
-_RESULT = 'chameleon-rs-result'
+RESULT_PREFIX = 'chameleon-rs-result'
 
 
 class ExpressionEvaluator:
@@ -182,15 +182,17 @@ class ExpressionEvaluator:
     def _compile(self, expression: str) -> Program:
         engine = self._engine()
         parser = getattr(engine, '_parser', None)
-        factories = getattr(parser, 'factories', _DEFAULT_TYPES)
+        factories = getattr(parser, 'factories', DEFAULT_TYPES)
         default = getattr(parser, 'default', 'python')
         # `__result` is called with Python under a prefix of our own, whatever types the
         # parser has (z3c.pt's path-only evaluator has no `python`).
-        source = f'<tal:block define="_result {_attribute_text(expression)}" replace="{_RESULT}:__result(_result)" />'
+        source = (
+            f'<tal:block define="_result {attribute_text(expression)}" replace="{RESULT_PREFIX}:__result(_result)" />'
+        )
         return Program(
             source,
             '<string>',
-            expression_types=native_types({**factories, _RESULT: PythonExpr}),
+            expression_types=native_types({**factories, RESULT_PREFIX: PythonExpr}),
             default_expression=default,
             builtins=sorted({*self._names, '__result'}),
         )

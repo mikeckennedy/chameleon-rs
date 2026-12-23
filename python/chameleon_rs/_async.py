@@ -1,4 +1,4 @@
-"""Opt-in concurrency for ``render_async`` (D9).
+"""Opt-in concurrency for ``render_async``.
 
 ``@concurrent`` marks an async helper: in an asynchronous render, a call to it written as a
 whole ``${...}`` interpolation (in text, or as part of an attribute value) is not waited for
@@ -37,9 +37,9 @@ __all__ = ['ConcurrentCall', 'concurrent']
 class ConcurrentCall:
     """What a ``@concurrent`` helper returns: its awaitable, marked for concurrent awaiting.
     ``convert``, if set, is applied to the awaited value (``structure:`` / ``markdown:`` of the
-    call, see ``_then``): kept beside the awaitable, not wrapped around it, so a task is made
+    call, see ``then``): kept beside the awaitable, not wrapped around it, so a task is made
     from the helper's own coroutine and cancelling the task before it starts closes that
-    coroutine (wrapped in another, it was left never awaited, which Python warns about)."""
+    coroutine (wrapped in another, it would be left never awaited, which Python warns about)."""
 
     __slots__ = ('awaitable', 'convert')
 
@@ -50,9 +50,9 @@ class ConcurrentCall:
     def __await__(self) -> Generator[Any, None, Any]:
         if self.convert is None:
             return self.awaitable.__await__()
-        return self._converted(self.convert)
+        return self.converted(self.convert)
 
-    def _converted(self, convert: Callable[[Any], Any]) -> Generator[Any, None, Any]:
+    def converted(self, convert: Callable[[Any], Any]) -> Generator[Any, None, Any]:
         value = yield from self.awaitable.__await__()
         return convert(value)
 
@@ -71,24 +71,24 @@ def concurrent[**P](fn: Callable[P, Awaitable[Any]]) -> Callable[P, ConcurrentCa
     return wrapper
 
 
-def _then(awaitable: Awaitable[Any], convert: Callable[[Any], Any]) -> Awaitable[Any]:
+def then(awaitable: Awaitable[Any], convert: Callable[[Any], Any]) -> Awaitable[Any]:
     # `structure:` / `markdown:` of an awaitable in an asynchronous render: the expression's
     # final value, which the render awaits like any other (the value awaited, then converted).
     # A `@concurrent` call stays one, so it still runs alongside the others.
     if isinstance(awaitable, ConcurrentCall):
         first = awaitable.convert
         return ConcurrentCall(awaitable.awaitable, convert if first is None else lambda value: convert(first(value)))
-    return _convert(awaitable, convert)
+    return convert_awaited(awaitable, convert)
 
 
-async def _convert(awaitable: Awaitable[Any], convert: Callable[[Any], Any]) -> Any:
+async def convert_awaited(awaitable: Awaitable[Any], convert: Callable[[Any], Any]) -> Any:
     return convert(await awaitable)
 
 
-async def _wait_failed(tasks: list[asyncio.Future[Any]]) -> None:
+async def wait_failed(tasks: list[asyncio.Future[Any]]) -> None:
     # What a render with `@concurrent` placeholders awaits for its tasks: until every one is
     # done, or one failed or was cancelled. `asyncio.wait(..., FIRST_EXCEPTION)` doesn't count a
-    # cancelled task as failed, so a helper's own cancellation waited for all the others.
+    # cancelled task as failed, so a helper's own cancellation would wait for all the others.
     waiter = asyncio.get_running_loop().create_future()
     left = len(tasks)
 
@@ -107,8 +107,8 @@ async def _wait_failed(tasks: list[asyncio.Future[Any]]) -> None:
             task.remove_done_callback(done)
 
 
-class _Once:
-    """A coroutine passed to a native partial in an asynchronous render (``partials.rs``):
+class Once:
+    """A coroutine passed to a native partial in an asynchronous render (``coroutines.rs``):
     awaited the first time the partial uses it, its result (or error) is the value of every
     later use too, as a ``tal:define`` of it would be. A coroutine itself can be awaited only
     once, so ``<i>${v}${v}</i>`` in the partial would fail on the second ``${v}``."""
@@ -121,7 +121,7 @@ class _Once:
         self.result: Any = None
         self.error: Optional[BaseException] = None
         # While the first use is awaiting it: the futures of the uses that overlap it
-        # (`asyncio.gather` of two reads), which got `None` before the result was there.
+        # (`asyncio.gather` of two reads), which have to wait for the result.
         self.waiters: Optional[list[asyncio.Future[None]]] = None
 
     def __await__(self) -> Generator[Any, Any, Any]:
@@ -168,6 +168,6 @@ class _Once:
             pass
 
 
-async def _await[T](awaitable: Awaitable[T]) -> T:
+async def await_value[T](awaitable: Awaitable[T]) -> T:
     # A coroutine around a native awaitable (`asyncio.ensure_future` takes it as is).
     return await awaitable

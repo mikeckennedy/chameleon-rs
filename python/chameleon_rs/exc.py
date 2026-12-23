@@ -56,7 +56,7 @@ class TemplateError(Exception):
             if self.token.source:
                 lines = iter_source_marker_lines(self.token.source.splitlines(), self.token, lineno, column)
             elif self.filename and not self.filename.startswith('<'):
-                lines = _file_marker_lines(self.filename, self.token, lineno, column)
+                lines = file_marker_lines(self.filename, self.token, lineno, column)
             else:
                 lines = ()
 
@@ -219,7 +219,7 @@ def iter_source_marker_lines(source: Iterable[str], expression: str, line: int, 
         break
 
 
-def _file_marker_lines(filename: str, expression: str, line: int, column: int) -> list[str]:
+def file_marker_lines(filename: str, expression: str, line: int, column: int) -> list[str]:
     """The source marker lines for ``line`` of the file ``filename``, or none if it can't be
     read. Chameleon opens the file with the locale's encoding and lets a decode error escape,
     so ``str()`` of the error raises and its message is lost; this decodes as UTF-8 with
@@ -305,7 +305,7 @@ class ExceptionFormatter:
             out.append(' - Location:   (line %d: col %d)' % (line, column))  # noqa: UP031
 
             if filename and not filename.startswith('<') and line and column:
-                out.extend(_file_marker_lines(filename, expression, line, column))
+                out.extend(file_marker_lines(filename, expression, line, column))
 
         out.append(' - Arguments:  %s' % '\n'.join(formatted_args))  # noqa: UP031
 
@@ -323,6 +323,54 @@ class ExceptionFormatter:
         return '\n'.join(map(safe_native, [formatted, *out]))
 
 
+def render_error(
+    exc: BaseException,
+    errors: list[tuple[str, int, int, str, BaseException]],
+    econtext: Mapping[str, object],
+    rcontext: dict[str, Any],
+    builtins: Mapping[str, Any],
+) -> BaseException:
+    """`BaseTemplate.render`'s handler for an error that ended a render whose frames recorded
+    where it happened: the exception to raise instead (its formatted copy), or ``exc`` itself if
+    it already carries a formatter or cannot be copied."""
+    if extended_formatter(exc, errors) or has_native_state(type(exc)):
+        return exc
+    template = builtins.get('__rs_template', builtins.get('template'))
+    represent = getattr(template, 'value_repr', value_repr)
+    new = formatted_copy(exc, errors, econtext, rcontext, represent)
+    if new is not exc:
+        # Raised inside Chameleon's `except` block, with the original traceback.
+        new.__traceback__ = exc.__traceback__
+        new.__context__ = exc
+    return new
+
+
+def extended_formatter(exc: BaseException, errors: list[tuple[str, int, int, str, BaseException]]) -> bool:
+    """Whether ``exc`` already carries a formatter, which then also shows ``errors``."""
+    formatter = exc.__str__
+    if not isinstance(formatter, ExceptionFormatter):
+        return False
+    if errors is not formatter._errors:
+        formatter._errors.extend(errors)
+    return True
+
+
+def formatted_copy(
+    exc: BaseException,
+    errors: list[tuple[str, int, int, str, BaseException]],
+    econtext: Mapping[str, object],
+    rcontext: dict[str, Any],
+    value_repr: Callable[[object], object],
+) -> BaseException:
+    """A `RenderError` subclass of ``exc``'s class with the formatted message, or ``exc`` itself
+    if it cannot be copied."""
+    formatter = ExceptionFormatter(errors, econtext, rcontext, value_repr)
+    try:
+        return create_formatted_exception(exc, type(exc), formatter, RenderError)
+    except TypeError:
+        return exc
+
+
 def has_native_state(cls: type[BaseException]) -> bool:
     """Whether instances of ``cls`` keep state in a native struct larger than its nearest
     builtin exception's (an extension module's exception class, such as a PyO3 class with
@@ -338,35 +386,3 @@ def has_native_state(cls: type[BaseException]) -> bool:
         if c.__basicsize__ > base.__basicsize__ and '__slots__' not in vars(c):
             return True
     return False
-
-
-def render_error(
-    exc: BaseException,
-    errors: list[tuple[str, int, int, str, BaseException]],
-    econtext: Mapping[str, object],
-    rcontext: dict[str, Any],
-    builtins: Mapping[str, Any],
-) -> BaseException:
-    """`BaseTemplate.render`'s handler for an error that ended a render whose frames recorded
-    where it happened: the exception to raise instead (a `RenderError` subclass of its class
-    with the formatted message), or ``exc`` itself if it already carries a formatter (that
-    formatter then also shows these errors) or cannot be copied."""
-    formatter = exc.__str__
-    if isinstance(formatter, ExceptionFormatter):
-        if errors is not formatter._errors:
-            formatter._errors.extend(errors)
-        return exc
-
-    if has_native_state(type(exc)):
-        return exc
-    template = builtins.get('__rs_template', builtins.get('template'))
-    represent = getattr(template, 'value_repr', value_repr)
-    formatter = ExceptionFormatter(errors, econtext, rcontext, represent)
-    try:
-        new = create_formatted_exception(exc, type(exc), formatter, RenderError)
-    except TypeError:
-        return exc
-    # Raised inside Chameleon's `except` block, with the original traceback.
-    new.__traceback__ = exc.__traceback__
-    new.__context__ = exc
-    return new

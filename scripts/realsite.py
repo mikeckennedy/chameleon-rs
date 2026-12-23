@@ -1,5 +1,5 @@
-"""Real-site verification (plan.md, Phase 8): render every page of a web application with stock
-Chameleon and with chameleon-rs, and compare the HTML byte for byte.
+"""Real-site verification: render every page of a web application with stock Chameleon and with
+chameleon-rs, and compare the HTML byte for byte.
 
 The application is described by an *adapter*, a Python file given by path (it lives outside
 this repository, with the application). It defines:
@@ -52,14 +52,14 @@ from pathlib import Path
 from typing import Any, Optional
 
 # The real clock, kept in a container: freezegun swaps module attributes that are time functions.
-_CLOCK = (time.perf_counter,)
+CLOCK = (time.perf_counter,)
 
 
-def _perf_counter() -> float:
-    return _CLOCK[0]()
+def original_perf_counter() -> float:
+    return CLOCK[0]()
 
 
-def _maybe_await(value: Any, timeout: Optional[float] = None) -> Any:
+def maybe_await(value: Any, timeout: Optional[float] = None) -> Any:
     if inspect.isawaitable(value):
         return asyncio.get_event_loop().run_until_complete(asyncio.wait_for(value, timeout))
     return value
@@ -69,11 +69,11 @@ def _maybe_await(value: Any, timeout: Optional[float] = None) -> Any:
 # Pinning
 
 
-class _NetworkRefused(OSError):
+class NetworkRefused(OSError):
     pass
 
 
-def _refuse_network() -> None:
+def refuse_network() -> None:
     """Refuse every outbound connection (AF_UNIX socket pairs, used by asyncio, still work)."""
 
     original_connect = socket.socket.connect
@@ -82,26 +82,26 @@ def _refuse_network() -> None:
     def connect(self: socket.socket, address: Any) -> Any:
         if self.family == socket.AF_UNIX:
             return original_connect(self, address)
-        raise _NetworkRefused(f'realsite: network access refused ({address!r})')
+        raise NetworkRefused(f'realsite: network access refused ({address!r})')
 
     def connect_ex(self: socket.socket, address: Any) -> Any:
         if self.family == socket.AF_UNIX:
             return original_connect_ex(self, address)
-        raise _NetworkRefused(f'realsite: network access refused ({address!r})')
+        raise NetworkRefused(f'realsite: network access refused ({address!r})')
 
     def getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
-        raise _NetworkRefused(f'realsite: name resolution refused ({host!r})')
+        raise NetworkRefused(f'realsite: name resolution refused ({host!r})')
 
     # Monkeypatched for the run, with looser signatures than the originals.
     socket.socket.connect = connect  # ty: ignore[invalid-assignment]
     socket.socket.connect_ex = connect_ex  # ty: ignore[invalid-assignment]
     socket.getaddrinfo = getaddrinfo  # ty: ignore[invalid-assignment]
     socket.create_connection = lambda address, *a, **k: (_ for _ in ()).throw(  # ty: ignore[invalid-assignment]
-        _NetworkRefused(f'realsite: network access refused ({address!r})')
+        NetworkRefused(f'realsite: network access refused ({address!r})')
     )
 
 
-def _reseed(url: str) -> None:
+def reseed(url: str) -> None:
     """Make every source of randomness a function of the URL alone."""
     seed = int.from_bytes(hashlib.sha256(url.encode('utf-8')).digest()[:8], 'big')
     random.seed(seed)
@@ -118,7 +118,7 @@ def _reseed(url: str) -> None:
 # Render instrumentation
 
 
-class _RenderProbe:
+class RenderProbe:
     """Wraps `chameleon.PageTemplate.render` to find each request's outermost render: its time
     and, with repeats, the median of re-rendering it with the same arguments."""
 
@@ -148,16 +148,16 @@ class _RenderProbe:
                 return original(self, *args, **kwargs)
             probe.depth += 1
             try:
-                started = _perf_counter()
+                started = original_perf_counter()
                 result = original(self, *args, **kwargs)
-                elapsed = _perf_counter() - started
+                elapsed = original_perf_counter() - started
                 probe.templates.append(str(getattr(self, 'filename', '<string>')))
                 if probe.first is None:
                     probe.first = elapsed
                 for _ in range(probe.repeats):
-                    started = _perf_counter()
+                    started = original_perf_counter()
                     again = original(self, *args, **kwargs)
-                    probe.samples.append(_perf_counter() - started)
+                    probe.samples.append(original_perf_counter() - started)
                     if again != result:
                         probe.unstable = True
                 return result
@@ -171,7 +171,7 @@ class _RenderProbe:
 # crawl
 
 
-def _load_adapter(path: str) -> Any:
+def load_adapter(path: str) -> Any:
     sys.path.insert(0, str(Path(path).resolve().parent))  # the adapter's own helper modules
     spec = importlib.util.spec_from_file_location('realsite_adapter', path)
     if spec is None or spec.loader is None:
@@ -182,7 +182,7 @@ def _load_adapter(path: str) -> Any:
     return module
 
 
-def _select_engine(engine: str) -> str:
+def select_engine(engine: str) -> str:
     if engine == 'rust':
         import chameleon_rs.compat
 
@@ -199,7 +199,7 @@ def _select_engine(engine: str) -> str:
 REPOSITORY = Path(__file__).resolve().parent.parent
 
 
-def _outside_repository(path: str) -> Path:
+def outside_repository(path: str) -> Path:
     """Pages and reports hold an application's content: never inside this (public) repository."""
     resolved = Path(path).resolve()
     if resolved == REPOSITORY or REPOSITORY in resolved.parents:
@@ -212,9 +212,9 @@ def crawl(args: argparse.Namespace) -> int:
         os.environ['PYTHONHASHSEED'] = '0'
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
-    out = _outside_repository(args.out)
+    out = outside_repository(args.out)
     (out / 'pages').mkdir(parents=True, exist_ok=True)
-    origin = _select_engine(args.engine)
+    origin = select_engine(args.engine)
     differences: list[Any] = []
     if args.shadow:
         if args.engine != 'chameleon':
@@ -222,10 +222,10 @@ def crawl(args: argparse.Namespace) -> int:
         import chameleon_rs.shadow
 
         chameleon_rs.shadow.install(report=differences.append)
-    _refuse_network()
+    refuse_network()
     asyncio.set_event_loop(asyncio.new_event_loop())
 
-    adapter = _load_adapter(args.adapter)
+    adapter = load_adapter(args.adapter)
     frozen = getattr(adapter, 'FROZEN_TIME', '2026-01-01 12:00:00')
 
     import freezegun
@@ -233,9 +233,9 @@ def crawl(args: argparse.Namespace) -> int:
     freezer = freezegun.freeze_time(frozen, real_asyncio=True)
     freezer.start()
     try:
-        _reseed('setup')
-        _maybe_await(adapter.setup())
-        probe = _RenderProbe(args.timing)
+        reseed('setup')
+        maybe_await(adapter.setup())
+        probe = RenderProbe(args.timing)
         probe.install()
         rules = list(adapter.routes())
         pairs = list(adapter.urls())
@@ -244,15 +244,15 @@ def crawl(args: argparse.Namespace) -> int:
         manifest: list[dict[str, Any]] = []
         for index, (rule, url) in enumerate(pairs):
             probe.reset()
-            _reseed(url)
-            started = _perf_counter()
+            reseed(url)
+            started = original_perf_counter()
             try:
-                status, content_type, body = _maybe_await(adapter.fetch(url), args.request_timeout)
+                status, content_type, body = maybe_await(adapter.fetch(url), args.request_timeout)
                 error = None
             except Exception as exc:  # noqa: BLE001 - recorded and compared like a page
                 status, content_type, body = -1, 'error', f'{type(exc).__name__}: {exc}'.encode()
                 error = type(exc).__name__
-            request_time = _perf_counter() - started
+            request_time = original_perf_counter() - started
             name = f'{index:05d}.html'
             (out / 'pages' / name).write_bytes(body)
             manifest.append(
@@ -275,7 +275,7 @@ def crawl(args: argparse.Namespace) -> int:
             if args.verbose:
                 print(f'{index:5d} {status} {url}', flush=True)
         if hasattr(adapter, 'teardown'):
-            _maybe_await(adapter.teardown())
+            maybe_await(adapter.teardown())
     finally:
         freezer.stop()
 
@@ -293,13 +293,13 @@ def crawl(args: argparse.Namespace) -> int:
 # compare
 
 
-def _lines(body: bytes) -> list[str]:
+def lines(body: bytes) -> list[str]:
     text = body.decode('utf-8', 'surrogateescape')
     return text.replace('>', '>\n').splitlines(keepends=True)
 
 
 def compare(args: argparse.Namespace) -> int:
-    report = _outside_repository(args.report) if args.report else None
+    report = outside_repository(args.report) if args.report else None
     first = json.loads((Path(args.a) / 'manifest.json').read_text(encoding='utf-8'))
     second = json.loads((Path(args.b) / 'manifest.json').read_text(encoding='utf-8'))
     if report:
@@ -325,7 +325,7 @@ def compare(args: argparse.Namespace) -> int:
         line = f'DIFF {page["status"]}/{other["status"]} {page["url"]}'
         summary.append(line)
         if report:
-            diff = difflib.unified_diff(_lines(body_a), _lines(body_b), first['engine'], second['engine'], n=2)
+            diff = difflib.unified_diff(lines(body_a), lines(body_b), first['engine'], second['engine'], n=2)
             (report / f'{page["file"]}.diff').write_text(f'{line}\n' + ''.join(diff), encoding='utf-8')
     uncovered = sorted(set(first['routes']) - rules_seen)
     print(

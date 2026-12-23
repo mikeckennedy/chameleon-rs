@@ -3,8 +3,8 @@ Tokenizer and element parser time, Chameleon (`iter_xml` + `ElementParser`) vs c
 (the core's tokenizer and parser, no Python objects built), per template, over the upstream
 fixtures and the real-template corpus (the directories in CHAMELEON_RS_CORPUS, separated
 by ':', set in your own shell or an ignored `.envrc`; skipped when unset). Also the full
-compile (`PageTemplateFile(path)`) of each corpus template chameleon_rs supports so far,
-and the tree plus every expression of all of them, against Chameleon's full compile (cook).
+compile (`PageTemplateFile(path)`) of each corpus template, and the tree plus every expression
+of all of them, against Chameleon's full compile (cook).
 
 Build first:  make build-release
 Run:          venv/bin/python bench/bench_parse.py
@@ -62,8 +62,8 @@ def report(name: str, docs: list[str]) -> None:
 
 
 def full_compile(paths: list[Path]) -> None:
-    """Each corpus template compiled from scratch as a file template (a new `PageTemplateFile`
-    each time, as `bench_compile.py` does; files have the `load:` expression type)."""
+    """Each corpus template compiled from scratch, as a file template because only those have the
+    `load:` expression type."""
     ref, ours, resolved = [], [], []
     for path in paths:
         try:
@@ -71,7 +71,7 @@ def full_compile(paths: list[Path]) -> None:
         except Exception:  # noqa: BLE001, S112 - only templates Chameleon compiles are timed
             continue
         ref.append(best(lambda p=path: chameleon.PageTemplateFile(str(p)).cook_check(), 3))
-        # Up to and including every expression (also for templates that stop at macros).
+        # Up to and including every expression.
         body = read_encoded(path.read_bytes())
         resolved.append(best(lambda b=body: _testing.fast_path_coverage(b, load=True), 20))
         try:

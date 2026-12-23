@@ -1,13 +1,12 @@
 // The TALES handling is ported from Chameleon's src/chameleon/tales.py (`TalesExpr.__call__`,
 // `PythonExpr.translate`, `ProxyExpr.translate_proxy`, `NotExpr`, `ExistsExpr`,
-// `StructureExpr`, `ImportExpr`, `StringExpr`, `ExpressionParser.__call__`, `match_prefix`,
-// `split_parts`, `re_continuation`) and compiler.py (`ExpressionTransform.__call__`'s
-// non-strict deferral), modified: rewritten in Rust, producing the native expression tree
-// instead of generating Python code.
+// `StructureExpr`, `ImportExpr`, `StringExpr`, `ExpressionParser.__call__`) and compiler.py
+// (`ExpressionTransform.__call__`'s non-strict deferral), modified: rewritten in Rust, producing
+// the native expression tree instead of generating Python code.
 
-//! The real [`ExprCompiler`] (D1, D4): TALES prefixes and pipes, the expression types, and
-//! CPython's own parser for `python:` with a native fast path (`lower.rs`) and an exact
-//! fallback.
+//! The Python [`ExprCompiler`]: TALES prefixes and pipes, the expression types, and CPython's
+//! own parser for `python:` with a native fast path (`lower.rs`) and an exact fallback. What it
+//! reads from the source text itself is in `scan.rs`.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -23,9 +22,13 @@ use chameleon_core::{
 };
 
 use crate::custom::{Custom, Sub, SubKind};
-use crate::errors::unsupported_error;
+use crate::errors::{unsupported_error, with_python_stack};
 use crate::expr::{Expr, Fallback, NsCode, TextConv};
 use crate::markdown::MarkdownProfile;
+use crate::scan::{
+    continuation_to_spaces, first_unmatched_close, match_prefix, obviously_invalid, plain_path, plain_text, split_pipe,
+    strip_tok,
+};
 
 /// An entry of a program's token table, resolved at compile time so the error path costs
 /// a slice: Chameleon re-slices the template source at the token's position for its length
@@ -67,6 +70,7 @@ pub(crate) type CompileResult<T> = Result<T, ExprCompileError<PyErr>>;
 
 /// An entry of a template's `expression_types`, as `chameleon_rs.tales.native_types`
 /// classifies it: one of Chameleon's own types, compiled natively, or a user's factory.
+#[derive(Clone)]
 pub(crate) enum TypeSpec<'py> {
     Python,
     String {
@@ -76,8 +80,8 @@ pub(crate) enum TypeSpec<'py> {
     Exists,
     Import,
     Structure,
-    /// A configured Markdown prefix (`configure(markdown=...)`, Phase 11b).
-    Markdown(Py<MarkdownProfile>),
+    /// A configured Markdown prefix (`configure(markdown=...)`).
+    Markdown(Bound<'py, MarkdownProfile>),
     /// `ProxyExpr(name, expression, ignore_prefix)` (`load:` is `ProxyExpr('__loader',
     /// ignore_prefix=False)`): each alternative is an interpolated string passed to `name`.
     Proxy {
@@ -93,7 +97,7 @@ pub(crate) struct Config<'py> {
     pub(crate) default_type: String,
     /// The template builtins' names (`template`, `macros`, `nothing`, `__loader`, ...).
     pub(crate) template_builtins: Vec<String>,
-    /// `false` compiles every Python expression to the fallback (benchmarks, D4 revisit).
+    /// `false` compiles every Python expression to the fallback (for benchmarks).
     pub(crate) fast_path: bool,
 }
 
@@ -133,7 +137,7 @@ impl<'py> Config<'py> {
                 "exists" => TypeSpec::Exists,
                 "import" => TypeSpec::Import,
                 "structure" => TypeSpec::Structure,
-                "markdown" => TypeSpec::Markdown(spec.get_item(1)?.cast_into::<MarkdownProfile>()?.unbind()),
+                "markdown" => TypeSpec::Markdown(spec.get_item(1)?.cast_into::<MarkdownProfile>()?),
                 "proxy" => TypeSpec::Proxy {
                     name: spec.get_item(1)?.extract()?,
                     ignore_prefix: spec.get_item(2)?.is_truthy()?,
@@ -170,11 +174,13 @@ pub(crate) struct PyExprCompiler<'a, 'py> {
     /// Set while compiling an expression or code block with a `yield`.
     generator: bool,
     pub(crate) free: Vec<FreeVars>,
-    /// Names `<?python ?>` blocks defined so far (`def` names, their parameters, imports):
-    /// plain names in every later expression, which then runs in the render's namespace.
+    /// Names `<?python ?>` blocks defined so far (a `def`'s, a `class`'s, an import's): plain
+    /// names in every later expression, which then runs in its frame's namespace.
     pub(crate) local_names: Option<Bound<'py, PySet>>,
     /// The ones the render function itself binds.
     bound_names: Option<Bound<'py, PySet>>,
+    /// `local_names` and `bound_names` of the function around each open slot fill.
+    around_fills: Vec<[Option<Bound<'py, PySet>>; 2]>,
     /// The scope names expressions mention (see `Program::full_scope`).
     pub(crate) mentions: Mentions,
     pub(crate) config: Config<'py>,
@@ -183,7 +189,11 @@ pub(crate) struct PyExprCompiler<'a, 'py> {
     ast_parse: Bound<'py, PyAny>,
     eval_mode: Bound<'py, PyDict>,
     pub(crate) builtins: Bound<'py, PyDict>,
-    rewrite: Bound<'py, PyAny>,
+    /// Functions of `chameleon_rs._rewrite`: the fallback's rewriting, whether a tree has a
+    /// `yield`, and a code block's compilation.
+    compile_expression: Bound<'py, PyAny>,
+    yields: Bound<'py, PyAny>,
+    compile_code: Bound<'py, PyAny>,
     /// `chameleon_rs._rewrite.constant` and the template's constant cache: equal constants
     /// are one object template-wide, as in Chameleon's single generated module.
     constant: Bound<'py, PyAny>,
@@ -241,6 +251,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             free: Vec::new(),
             local_names: None,
             bound_names: None,
+            around_fills: Vec::new(),
             mentions: Mentions::default(),
             config,
             attrs_dicts: HashMap::new(),
@@ -251,17 +262,20 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             fold: rewrite.getattr(intern!(py, "fold"))?,
             constants: {
                 let constants = PyDict::new(py);
-                // `str` constants of a template read from a file are interned on free-threaded
-                // builds (`_rewrite.constant`): never those of a string, which may be one per
+                // Has `_rewrite.constant` intern the template's `str` constants, on
+                // free-threaded builds. Only for a template read from a file: an interned string
+                // is never freed there, and a template made from a string may be generated per
                 // request.
                 if filename != "<string>" && rewrite.getattr(intern!(py, "INTERN_STR"))?.is_truthy()? {
                     constants.set_item(rewrite.getattr(intern!(py, "INTERN"))?, true)?;
                 }
                 constants
             },
-            rewrite: rewrite.getattr(intern!(py, "compile_expression"))?,
+            compile_expression: rewrite.getattr(intern!(py, "compile_expression"))?,
+            yields: rewrite.getattr(intern!(py, "yields"))?,
+            compile_code: rewrite.getattr(intern!(py, "compile_code"))?,
             bridge: None,
-            lookup_attr: wrap_pyfunction!(crate::expr::py_lookup_attr, py)?.into_any(),
+            lookup_attr: wrap_pyfunction!(crate::eval::py_lookup_attr, py)?.into_any(),
             marker,
             source,
             index: Source::new(source),
@@ -281,46 +295,42 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             Some((prefix, rest)) => (prefix.to_owned(), source.slice_from(source.text.len() - rest.len())),
             None => (self.config.default_type.clone(), source.clone()),
         };
-        let spec = match self.config.types.get(&prefix) {
-            Some(TypeSpec::Python) => Spec::Python,
-            Some(TypeSpec::String { braces_required }) => Spec::String(*braces_required),
-            Some(TypeSpec::Not) => Spec::Not,
-            Some(TypeSpec::Exists) => Spec::Exists,
-            Some(TypeSpec::Import) => Spec::Import,
-            Some(TypeSpec::Structure) => Spec::Structure,
-            Some(TypeSpec::Markdown(profile)) => Spec::Markdown(profile.clone_ref(self.py)),
-            Some(TypeSpec::Proxy { name, ignore_prefix }) => Spec::Proxy(name.clone(), *ignore_prefix),
-            Some(TypeSpec::Custom(factory)) => Spec::Custom(factory.clone()),
-            // `ExpressionError("Unknown expression type: %s." % str(KeyError(prefix)), source)`
-            // (a `LookupError` before Chameleon's #460): an error of the expression, with
-            // its position, deferred to render time unless the template is strict.
-            None => {
-                let message = format!("Unknown expression type: '{prefix}'.");
-                return Err(ExprCompileError::Invalid { message, token: Some(source.clone()) });
-            }
+        // A copy: compiling the rest borrows the compiler.
+        let Some(spec) = self.config.types.get(&prefix).cloned() else {
+            // `ExpressionError("Unknown expression type: %s." % str(KeyError(prefix)), source)`:
+            // an error of the expression, with its position, deferred to render time unless
+            // the template is strict.
+            let message = format!("Unknown expression type: '{prefix}'.");
+            return Err(ExprCompileError::Invalid { message, token: Some(source.clone()) });
         };
         let inner = ExprContext { emitted: false, ..cx };
         Ok(match spec {
-            Spec::Python => self.tales(&expression, cx, top, true, Alt::Python)?,
-            Spec::Proxy(name, ignore_prefix) => self.tales(&expression, cx, false, ignore_prefix, Alt::Proxy(&name))?,
-            Spec::String(braces_required) => Expr::Interp(Box::new(self.string(&expression, braces_required, cx)?)),
-            // `engine.parse(self.expression)`: the rest may have a prefix of its own.
-            // `engine.parse(self.expression)` (a `TokenRef` to the stripped rest); `exists:`
-            // parses with `handle_errors=False`, so its token stays the outer one.
-            Spec::Not => Expr::Not(Box::new(self.typed_ref(&expression, inner)?)),
-            Spec::Exists => Expr::Exists(Box::new(self.typed(&expression, inner, false)?)),
-            Spec::Structure => Expr::Structure(Box::new(self.typed_ref(&expression, inner)?)),
-            Spec::Markdown(profile) => Expr::Markdown(profile, Box::new(self.typed_ref(&expression, inner)?)),
+            TypeSpec::Python => self.tales(&expression, cx, top, true, Alt::Python)?,
+            TypeSpec::Proxy { name, ignore_prefix } => {
+                self.tales(&expression, cx, false, ignore_prefix, Alt::Proxy(&name))?
+            }
+            TypeSpec::String { braces_required } => {
+                Expr::Interp(Box::new(self.string(&expression, braces_required, cx)?))
+            }
+            // `engine.parse(self.expression)`: the rest may have a prefix of its own, and is the
+            // error token while it evaluates. `exists:` parses with `handle_errors=False`, so
+            // its token stays the outer one.
+            TypeSpec::Not => Expr::Not(Box::new(self.typed_ref(&expression, inner)?)),
+            TypeSpec::Exists => Expr::Exists(Box::new(self.typed(&expression, inner, false)?)),
+            TypeSpec::Structure => Expr::Structure(Box::new(self.typed_ref(&expression, inner)?)),
+            TypeSpec::Markdown(profile) => {
+                Expr::Markdown(profile.unbind(), Box::new(self.typed_ref(&expression, inner)?))
+            }
             // `self.expression.strip().replace('\n', ' ')`.
-            Spec::Import => {
+            TypeSpec::Import => {
                 let name = expression.text.trim_matches(is_python_space).replace('\n', " ");
                 if self.has_mapped(&name) {
                     Expr::Import(self.source_str(&name).map_err(ExprCompileError::Other)?.unbind())
                 } else {
-                    Expr::Import(crate::convert::intern(self.py, &name).unbind())
+                    Expr::Import(crate::objects::intern(self.py, &name).unbind())
                 }
             }
-            Spec::Custom(factory) => self.custom(&factory, &expression, inner)?,
+            TypeSpec::Custom(factory) => self.custom(&factory, &expression, inner)?,
         })
     }
 
@@ -361,41 +371,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
         if !matches!(self.config.types.get(&self.config.default_type), Some(TypeSpec::Python)) {
             return None;
         }
-        let offset = candidate.len() - rest.len();
-        let bytes = rest.as_bytes();
-        let mut stack = Vec::new();
-        let mut i = 0;
-        while let Some(&c) = bytes.get(i) {
-            match c {
-                b'|' => return None,
-                b'\'' | b'"' => {
-                    // (After a non-ASCII character, which may be alphanumeric: not judged.)
-                    if i > 0 && (bytes[i - 1].is_ascii_alphanumeric() || !bytes[i - 1].is_ascii()) {
-                        return None;
-                    }
-                    let triple = bytes.get(i + 1) == Some(&c) && bytes.get(i + 2) == Some(&c);
-                    let width = if triple { 3 } else { 1 };
-                    let body = bytes.get(i + width..)?;
-                    let end = body.windows(width).position(|w| w.iter().all(|&x| x == c))?;
-                    i += width + end + width;
-                    continue;
-                }
-                b'(' | b'[' | b'{' => stack.push(c),
-                b')' | b']' | b'}' => {
-                    let open = match c {
-                        b')' => b'(',
-                        b']' => b'[',
-                        _ => b'{',
-                    };
-                    if stack.pop() != Some(open) {
-                        return Some(offset + i);
-                    }
-                }
-                _ => {}
-            }
-            i += 1;
-        }
-        None
+        first_unmatched_close(rest).map(|i| candidate.len() - rest.len() + i)
     }
 
     /// Whether `text` holds a lone surrogate (mapped to the private-use block).
@@ -405,7 +381,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
 
     /// A `str` for a piece of the source, its lone surrogates mapped back.
     fn source_str(&self, text: &str) -> PyResult<Bound<'py, PyString>> {
-        crate::convert::source_str(self.py, text, self.surrogate_base)
+        crate::objects::source_str(self.py, text, self.surrogate_base)
     }
 
     /// Records an error token (`0` for a plain string without a position).
@@ -455,6 +431,10 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
     /// `PythonExpr.translate`, then lowering. `only` is true for a whole emitted expression
     /// (where a native `render_partial` frame is possible).
     fn python(&mut self, expression: &Tok, cx: ExprContext<'_>, only: bool) -> CompileResult<Expr> {
+        with_python_stack(self.py, expression.text.len(), || self.python_expr(expression, cx, only))
+    }
+
+    fn python_expr(&mut self, expression: &Tok, cx: ExprContext<'_>, only: bool) -> CompileResult<Expr> {
         // `expression.strip()` is the token a syntax error reports.
         let stripped = strip_tok(expression);
         let string = continuation_to_spaces(&stripped.text);
@@ -480,18 +460,16 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
         if string.contains("repeat") {
             self.mentions.repeat = true;
         }
-        // A bare name or a dotted path (most `${title}`, `${user.name}`): `ast.parse` gives
-        // `Name(id, Load)` under `Attribute(..., attr, Load)`s, lowered here without it.
-        // CPython's parser makes every identifier it reads immortal, so each name of a
-        // template generated per request stayed for the life of the process; skipping it is
-        // also faster.
+        // A bare name or a dotted path (`${title}`, `${user.name}`) skips `ast.parse`: faster,
+        // and CPython's parser makes every identifier it reads immortal, so the names of
+        // templates generated per request would pile up for the life of the process.
         if self.config.fast_path
             && self.local_names.as_ref().is_none_or(PySetMethods::is_empty)
             && let Some((first, attrs)) = plain_path(&string)
             && let Some(mut expr) = self.name_expr(first, cx).map_err(ExprCompileError::Other)?
         {
             for attr in attrs {
-                expr = Expr::Attr(Box::new(expr), crate::convert::intern(self.py, attr).unbind());
+                expr = Expr::Attr(Box::new(expr), crate::objects::intern(self.py, attr).unbind());
             }
             return Ok(expr);
         }
@@ -527,8 +505,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
 
     /// The exact fallback: Chameleon's rewriting applied to the tree, compiled to a function.
     pub(crate) fn fallback(&mut self, tree: &Bound<'py, PyAny>, cx: ExprContext<'_>) -> PyResult<Expr> {
-        let yields = self.py.import(intern!(self.py, "chameleon_rs._rewrite"))?.getattr(intern!(self.py, "yields"))?;
-        if yields.call1((tree,))?.is_truthy()? {
+        if self.yields.call1((tree,))?.is_truthy()? {
             self.generator = true;
         }
         let attrs = self.attrs_dict(cx)?;
@@ -537,8 +514,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             .set_item(intern!(self.py, "template_builtins"), PyTuple::new(self.py, &self.config.template_builtins)?)?;
         kwargs.set_item(intern!(self.py, "constants"), &self.constants)?;
         kwargs.set_item(intern!(self.py, "local_names"), &self.local_names)?;
-        let result =
-            self.rewrite.call((tree, default_alias(self.py, cx.default), &attrs, &self.lookup_attr), Some(&kwargs))?;
+        let result = self
+            .compile_expression
+            .call((tree, default_alias(self.py, cx.default), &attrs, &self.lookup_attr), Some(&kwargs))?;
         let (func, reads, writes, dynamic, in_namespace): (Bound<'py, PyAny>, Vec<String>, Vec<String>, bool, bool) =
             result.extract()?;
         if in_namespace {
@@ -699,10 +677,9 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             s
         };
         let bound_names = self.bound_names()?;
-        let compile = py.import(intern!(py, "chameleon_rs._rewrite"))?.getattr(intern!(py, "compile_code"))?;
         let builtins = PyTuple::new(py, &self.config.template_builtins)?;
         let text = self.source_str(&source.text)?;
-        let code = compile.call1((text, local_names, &bound_names, builtins, &self.constants))?;
+        let code = self.compile_code.call1((text, local_names, &bound_names, builtins, &self.constants))?;
         if code.is_none() {
             // A `yield`: the function this block belongs to never runs.
             self.generator = true;
@@ -720,19 +697,6 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
         self.bound_names = Some(s.clone());
         Ok(s)
     }
-}
-
-/// `typed`'s choice, owned so the compiler can be borrowed mutably while building.
-enum Spec<'py> {
-    Python,
-    String(bool),
-    Not,
-    Exists,
-    Import,
-    Structure,
-    Markdown(Py<MarkdownProfile>),
-    Proxy(String, bool),
-    Custom(Bound<'py, PyAny>),
 }
 
 /// A custom type's `ExpressionError` drives the Interpolator's retry like any other;
@@ -764,8 +728,8 @@ fn expression_error(py: Python<'_>, e: PyErr, expression: &Tok) -> ExprCompileEr
     ExprCompileError::Invalid { message, token: Some(token) }
 }
 
-/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote. An empty one is
-/// what Chameleon passes for an unquoted attribute, which is written in double quotes here.
+/// `char_escape` passed to `engine.parse`: how `_convert_text` picks the quote. An empty quote
+/// is what Chameleon passes for an unquoted attribute, which is written in double quotes here.
 fn char_escape_of(chars: &Bound<'_, PyAny>) -> PyResult<Option<Escape>> {
     let chars: Vec<String> = chars.try_iter()?.map(|c| c?.extract()).collect::<PyResult<_>>()?;
     if chars.is_empty() {
@@ -804,7 +768,7 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
 
     /// The expression's error token is its stripped source (`TokenRef(string.strip())`).
     fn compile(&mut self, source: &Tok, cx: ExprContext<'_>) -> Result<ExprId, ExprCompileError<PyErr>> {
-        // (A rejected Interpolator candidate may have set it.)
+        // A rejected Interpolator candidate may have set it.
         self.generator = false;
         let expr = self.typed(source, cx, true)?;
         let token = self.token_id(&strip_tok(source));
@@ -820,18 +784,32 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     }
 
     /// The names code blocks defined end with their macro: its code runs in a namespace of
-    /// its own (see `NsCode`), where another macro's are not bound. Chameleon's one visitor
-    /// kept them for every macro compiled after, where reading one was a `NameError` and
-    /// render data of that name could not be read.
+    /// its own (see `NsCode`), where another macro's are not bound.
     fn begin_macro(&mut self) {
         self.local_names = None;
         self.bound_names = None;
     }
 
+    /// A fill's code reads the names bound around it, and runs in a namespace of its own (see
+    /// `RenderCtx::own_namespace`, which needs to know what the fill binds itself).
+    fn begin_fill(&mut self) -> PyResult<()> {
+        let inside = self.local_names.as_ref().map(|names| PySet::new(self.py, names)).transpose()?;
+        self.around_fills.push([std::mem::replace(&mut self.local_names, inside), self.bound_names.take()]);
+        Ok(())
+    }
+
+    fn end_fill(&mut self) {
+        if let Some([local, bound]) = self.around_fills.pop() {
+            self.local_names = local;
+            self.bound_names = bound;
+        }
+    }
+
     /// A code block's error token is its whole source, unstripped (`TokenRef(node.source)`).
     fn compile_code(&mut self, source: &Tok) -> Result<ExprId, ExprCompileError<PyErr>> {
         self.generator = false;
-        let expr = self.code_block(source).map_err(ExprCompileError::Other)?;
+        let expr =
+            with_python_stack(self.py, source.text.len(), || self.code_block(source).map_err(ExprCompileError::Other))?;
         let token = self.token_id(source);
         self.register(expr, token)
     }
@@ -840,7 +818,6 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     /// offset and location computed now.
     fn deferred(&mut self, message: &str, token: &Tok) -> Result<ExprId, ExprCompileError<PyErr>> {
         let py = self.py;
-        // Chameleon's `ExpressionError(msg, token)`, with the token's source position.
         let token_obj = match token.pos {
             Some(p) => {
                 let offset = p.offset(&Source::new(self.source));
@@ -864,122 +841,6 @@ impl ExprCompiler for PyExprCompiler<'_, '_> {
     }
 }
 
-/// `Token.strip()` with Python's whitespace (the position moves past the leading part).
-fn strip_tok(t: &Tok) -> Tok {
-    let lead = t.text.len() - t.text.trim_start_matches(is_python_space).len();
-    let chars = t.text[..lead].chars().count();
-    Tok { text: t.text.trim_matches(is_python_space).to_owned(), pos: t.pos.map(|p| p.plus(chars)) }
-}
-
-/// `match_prefix`: `^\s*([a-z][a-z0-9\-_]*):`. Returns the prefix and the text after `:`.
-pub(crate) fn match_prefix(s: &str) -> Option<(&str, &str)> {
-    let t = s.trim_start_matches(is_python_space);
-    let first = t.chars().next()?;
-    if !first.is_ascii_lowercase() {
-        return None;
-    }
-    let len = t.find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'))?;
-    let rest = t.get(len..)?.strip_prefix(':')?;
-    Some((t.get(..len)?, rest))
-}
-
-/// Splits at the first `|` not preceded by a backslash (`(?<!\\)\|`).
-fn split_pipe(s: &str) -> (&str, &str) {
-    let bytes = s.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        if b == b'|' && (i == 0 || bytes[i - 1] != b'\\') {
-            return (s.get(..i).unwrap_or_default(), s.get(i + 1..).unwrap_or_default());
-        }
-    }
-    (s, "")
-}
-
-/// `re_continuation.sub('\n', s)` with `\\\s*$` (MULTILINE), then newlines to spaces.
-fn continuation_to_spaces(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut rest = s;
-    while let Some(i) = rest.find('\\') {
-        out.push_str(rest.get(..i).unwrap_or_default());
-        let after = rest.get(i + 1..).unwrap_or_default();
-        let ws = after.find(|c: char| !is_python_space(c)).unwrap_or(after.len());
-        let run = after.get(..ws).unwrap_or_default();
-        // Greedy `\s*`, backtracking to the last position where `$` matches: the end of the
-        // string if the run reaches it, else just before the run's last newline.
-        let matched = if ws == after.len() { Some(ws) } else { run.rfind('\n') };
-        if let Some(m) = matched {
-            out.push('\n');
-            rest = after.get(m..).unwrap_or_default();
-        } else {
-            out.push('\\');
-            rest = after;
-        }
-    }
-    out.push_str(rest);
-    out.replace('\n', " ")
-}
-
-/// Whether `text` (an interpolated text, whole) is one [`PyExprCompiler::python_bound`] can
-/// bound the candidates of: with no lone surrogate (mapped to the private-use block, given
-/// `surrogate_base`), no backslash or `#` (which [`obviously_invalid`] leaves to the parser)
-/// and no `&` (a character reference: a candidate is decoded before it is compiled). Other
-/// non-ASCII text is fine (the scan is of ASCII bytes, which UTF-8 never has inside a
-/// character): one `·` between 800 `${x}` took the bound away, and compiling them 0.8 s.
-pub(crate) fn plain_text(text: &str, surrogate_base: Option<u32>) -> bool {
-    !text.bytes().any(|b| matches!(b, b'\\' | b'#' | b'&'))
-        && (text.is_ascii()
-            || surrogate_base.is_none_or(|base| chameleon_core::surrogates::to_wtf8(text, base).is_none()))
-}
-
-/// A cheap structural check for Interpolator candidates: unbalanced brackets or an
-/// unterminated string are always syntax errors. Anything it cannot judge exactly (string
-/// prefixes, backslashes, comments) is left to `ast.parse`.
-fn obviously_invalid(s: &str) -> bool {
-    if s.contains('\\') || s.contains('#') {
-        return false;
-    }
-    let chars: Vec<char> = s.chars().collect();
-    let mut stack = Vec::new();
-    let mut i = 0;
-    while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '\'' | '"' => {
-                if i > 0 && chars[i - 1].is_alphanumeric() {
-                    return false; // a string prefix (f"", rb'') or worse: let the parser decide
-                }
-                let triple = chars.get(i + 1) == Some(&c) && chars.get(i + 2) == Some(&c);
-                let width = if triple { 3 } else { 1 };
-                let mut j = i + width;
-                loop {
-                    if j + width > chars.len() {
-                        return true; // unterminated string
-                    }
-                    if chars[j..j + width].iter().all(|&x| x == c) {
-                        break;
-                    }
-                    j += 1;
-                }
-                i = j + width;
-                continue;
-            }
-            '(' | '[' | '{' => stack.push(c),
-            ')' | ']' | '}' => {
-                let open = match c {
-                    ')' => '(',
-                    ']' => '[',
-                    _ => '{',
-                };
-                if stack.pop() != Some(open) {
-                    return true;
-                }
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-    !stack.is_empty()
-}
-
 /// The `default` alias as `chameleon_rs._rewrite.aliases_for` takes it: `True` for the
 /// marker, `'target_language'` inside `i18n:target`, else `False`.
 fn default_alias(py: Python<'_>, default: DefaultAlias) -> Bound<'_, PyAny> {
@@ -987,73 +848,5 @@ fn default_alias(py: Python<'_>, default: DefaultAlias) -> Bound<'_, PyAny> {
         DefaultAlias::Marker => pyo3::types::PyBool::new(py, true).to_owned().into_any(),
         DefaultAlias::TargetLanguage => intern!(py, "target_language").clone().into_any(),
         DefaultAlias::Name => pyo3::types::PyBool::new(py, false).to_owned().into_any(),
-    }
-}
-
-/// Python's hard keywords (`keyword.kwlist`, the same in 3.12 to 3.15): not names.
-const KEYWORDS: &[&str] = &[
-    "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del",
-    "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal",
-    "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
-];
-
-/// Whether `name` is a name to Python's parser: an ASCII identifier that is not a keyword (a
-/// non-ASCII one is left to the parser, which normalizes it to NFKC).
-fn is_plain_name(name: &str) -> bool {
-    let mut chars = name.bytes();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic() || c == b'_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == b'_')
-        && !KEYWORDS.contains(&name)
-}
-
-/// The most attributes [`plain_path`] takes: a longer path goes through the parser and the
-/// lowering, whose recursion is guarded (`chameleon_core::stack`); the nested `Expr::Attr`s of
-/// a path thousands of attributes long would overflow the stack when evaluated or dropped.
-const PLAIN_PATH_MAX: usize = 16;
-
-/// `text` as a name and the attributes read from it (`a.b.c`), if that is all it is: what
-/// parses as `Attribute(Attribute(Name('a'), 'b'), 'c')`.
-fn plain_path(text: &str) -> Option<(&str, std::str::Split<'_, char>)> {
-    if text.bytes().filter(|&b| b == b'.').count() > PLAIN_PATH_MAX || !text.split('.').all(is_plain_name) {
-        return None;
-    }
-    let mut parts = text.split('.');
-    let first = parts.next()?;
-    Some((first, parts))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn prefixes() {
-        assert_eq!(match_prefix(" python: 1"), Some(("python", " 1")));
-        assert_eq!(match_prefix("a-b_1:x"), Some(("a-b_1", "x")));
-        assert_eq!(match_prefix("{'a': 1}"), None);
-        assert_eq!(match_prefix("A:1"), None);
-    }
-
-    #[test]
-    fn pipes() {
-        assert_eq!(split_pipe("a | b | c"), ("a ", " b | c"));
-        assert_eq!(split_pipe(r#""a\|b""#), (r#""a\|b""#, ""));
-    }
-
-    #[test]
-    fn continuations() {
-        assert_eq!(continuation_to_spaces("a \\\n b"), "a    b");
-        assert_eq!(continuation_to_spaces("a \\ b"), "a \\ b");
-        assert_eq!(continuation_to_spaces("a\nb"), "a b");
-    }
-
-    #[test]
-    fn structural_prefilter() {
-        for bad in ["x} b ${y", "a(", "'abc", "(]"] {
-            assert!(obviously_invalid(bad), "{bad}");
-        }
-        for unsure in ["x", "{'}': 1}", "f'{x}'", "'''a'''", "a # }", "'a\\'b'"] {
-            assert!(!obviously_invalid(unsure), "{unsure}");
-        }
     }
 }

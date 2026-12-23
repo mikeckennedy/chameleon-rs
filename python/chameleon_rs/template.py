@@ -3,8 +3,8 @@
 # (`PageTemplate`, `PageTemplateFile`, `PageTextTemplate`, `PageTextTemplateFile`, `Macros`,
 # `BOOLEAN_HTML_ATTRIBUTES`), modified: a template compiles to a native program instead of a
 # Python module (`cook`), `render` calls it directly unless a `_render` function was set on
-# the instance, `cook_check` is thread-safe, and `source` is a dump of the program (D11).
-"""The template classes (D7): ``PageTemplate(body)``, ``PageTextTemplate(body)``, the
+# the instance, `cook_check` is thread-safe, and `source` is a dump of the program.
+"""The template classes: ``PageTemplate(body)``, ``PageTextTemplate(body)``, the
 file-based ``PageTemplateFile(filename)`` / ``PageTextTemplateFile(filename)``, and their
 bases ``BaseTemplate`` and ``BaseTemplateFile``, with Chameleon's configuration surface.
 
@@ -23,14 +23,13 @@ attributes is a ``ParseError`` at its start tag.
 from __future__ import annotations
 
 import asyncio
-import builtins as _builtins_module
+import builtins as builtins_module
 import datetime
 import hashlib
 import importlib
 import logging
 import os
 import pathlib
-import re
 import tempfile
 import threading
 import types
@@ -49,11 +48,18 @@ from chameleon_rs._native import (
     render_page,
     render_page_async,
 )
+from chameleon_rs._surrogates import map_surrogates, surrogate_error
 from chameleon_rs.astutil import Symbol
 from chameleon_rs.codegen import reverse_builtin_map
 from chameleon_rs.compiler import ExpressionEngine
 from chameleon_rs.config import AUTO_RELOAD, CACHE_DIRECTORY, DEBUG_MODE, EAGER_PARSING, STRICT_TAGS
-from chameleon_rs.exc import ExceptionFormatter, RenderError, TemplateError, UnsupportedError
+from chameleon_rs.exc import (
+    ExceptionFormatter,  # noqa: F401 - Chameleon's module has these three
+    RenderError,  # noqa: F401
+    TemplateError,
+    extended_formatter,
+    formatted_copy,
+)
 from chameleon_rs.i18n import simple_translate
 from chameleon_rs.loader import MemoryLoader, ModuleLoader, TemplateLoader, import_package_resource, search_paths
 from chameleon_rs.partials import PartialRenderer
@@ -69,10 +75,9 @@ from chameleon_rs.tales import (
     StructureExpr,
     native_types,
 )
-from chameleon_rs.tokenize import Token
 from chameleon_rs.utils import (
     DebuggingOutputStream,
-    create_formatted_exception,
+    create_formatted_exception,  # noqa: F401 - see `ExceptionFormatter`
     detect_encoding,
     join,
     read_bytes,
@@ -81,6 +86,9 @@ from chameleon_rs.utils import (
 )
 
 log = logging.getLogger('chameleon.template')
+
+# Seconds a render waits for what another thread's `cook` override does after `BaseTemplate.cook`.
+COOK_WAIT = 5.0
 
 BOOLEAN_HTML_ATTRIBUTES = [
     # From http://www.w3.org/TR/xhtml1/#guidelines (C.10)
@@ -164,10 +172,12 @@ _pkg_digest: Any = None
 def get_pkg_digest() -> Any:
     global _pkg_digest
     if _pkg_digest is None:
-        _pkg_digest = hashlib.sha1(__name__.encode('utf-8'))
+        digest = hashlib.sha1(__name__.encode('utf-8'))
         for name, version in get_package_versions():
-            _pkg_digest.update(name.encode('utf-8'))
-            _pkg_digest.update(version.encode('utf-8'))
+            digest.update(name.encode('utf-8'))
+            digest.update(version.encode('utf-8'))
+        # Once it is complete: another thread uses whatever it finds here.
+        _pkg_digest = digest
     return _pkg_digest.copy()
 
 
@@ -291,7 +301,7 @@ class BaseTemplate:
         if self.keep_body:
             self.body = body
         if self.keep_source:
-            # D11: a readable dump of the compiled program, not generated Python code.
+            # A readable dump of the compiled program, not generated Python code.
             self.source = program.dump()
 
     def _keep_removed_macros(self, previous: tuple[Program, dict[str, Any]], program: Program) -> None:
@@ -344,19 +354,9 @@ class BaseTemplate:
             raise
         except BaseException as caught:
             errors = rcontext.get('__error__')
-            if not errors:
+            if not errors or extended_formatter(caught, errors):
                 raise
-            formatter = caught.__str__
-            if isinstance(formatter, ExceptionFormatter):
-                if errors is not formatter._errors:
-                    formatter._errors.extend(errors)
-                raise
-            formatter = ExceptionFormatter(errors, econtext, rcontext, self.value_repr)
-            exc = caught
-            try:
-                exc = create_formatted_exception(caught, type(caught), formatter, RenderError)
-            except TypeError:
-                pass
+            exc = formatted_copy(caught, errors, econtext, rcontext, self.value_repr)
             # Raised inside the `except` block, with the original traceback, as Chameleon does.
             raise exc.with_traceback(caught.__traceback__)
 
@@ -412,6 +412,10 @@ class BaseTemplateFile(BaseTemplate):
 
     _v_last_read: Optional[float] = None
 
+    # Set while `cook` runs: an override may have more to do after `BaseTemplate.cook` has set
+    # `_cooked` (pyramid_chameleon's then sets `_render`, for `page#macro.pt`).
+    _cooking = False
+
     def __init__(
         self,
         filename: str | os.PathLike[str],
@@ -442,7 +446,8 @@ class BaseTemplateFile(BaseTemplate):
     def cook_check(self) -> bool:
         """Compiles the template if it is not compiled yet, or (with ``auto_reload``) if its
         file changed since it was read; returns whether it compiled. Thread-safe: one thread
-        compiles while the others wait, and a render never sees a half-updated template.
+        compiles while the others wait, and a render never sees a half-updated template (except
+        when what a ``cook`` override does after its base's takes over ``COOK_WAIT`` seconds).
 
         The lock is per template: a ``cook`` override that compiles another template (for
         example by looking up its macros) can deadlock with a thread doing the reverse."""
@@ -454,13 +459,20 @@ class BaseTemplateFile(BaseTemplate):
                     # reloaded the file must not set it back to the older one.
                     mtime = self.mtime()
                     if mtime != self._v_last_read:
-                        self._v_last_read = mtime
+                        # In this order: a thread that sees the new time must see that the
+                        # template isn't compiled, and wait for the lock.
                         self._cooked = False
+                        self._v_last_read = mtime
                         return self._cook_locked()
 
         if self._cooked is False:
             with self._lock:
                 return self._cook_locked()
+
+        if self._cooking and self._lock.acquire(timeout=COOK_WAIT):
+            # Another thread's `cook` override is still at work (or this one's: the lock lets it
+            # through). Not for ever: two overrides may be waiting for each other's macros here.
+            self._lock.release()
 
         return False
 
@@ -469,7 +481,11 @@ class BaseTemplateFile(BaseTemplate):
             return False
         body = self.read()
         log.debug('cooking %r (%d bytes)...', self.filename, len(body))
-        self.cook(body)
+        self._cooking = True
+        try:
+            self.cook(body)
+        finally:
+            self._cooking = False
         return True
 
     def mtime(self) -> float:
@@ -510,9 +526,11 @@ class BaseTemplateFile(BaseTemplate):
         return self.__dict__.get('filename')
 
     def _set_filename(self, filename: Any) -> None:
-        self.__dict__['filename'] = filename
-        self._v_last_read = None
-        self._cooked = False
+        # Not during a compile, which would then mark the old file's program as this one's.
+        with self._lock:
+            self.__dict__['filename'] = filename
+            self._v_last_read = None
+            self._cooked = False
 
     filename = property(_get_filename, _set_filename)  # type: ignore[assignment]
 
@@ -534,17 +552,25 @@ class Macros:
         name = name.replace('-', '_')
         template = self.template
         template.cook_check()
-        program, builtins = template._compiled
-        removed = template._removed_macros
-        if removed and name in removed and name not in program.macro_names:
-            # Defined by an earlier compilation only: Chameleon still renders it.
-            program, builtins = removed[name]
-        cached = self._cache.get(name)
-        if cached is not None and cached[0] is program:
-            return cached[1]
-        macro = Macro(program, name, builtins)
-        self._cache[name] = (program, macro)
-        return macro
+        while True:
+            compiled = template._compiled
+            program, builtins = compiled
+            removed = template._removed_macros
+            if removed and name in removed and name not in program.macro_names:
+                # Defined by an earlier compilation only: Chameleon still renders it.
+                program, builtins = removed[name]
+            cached = self._cache.get(name)
+            if cached is not None and cached[0] is program:
+                return cached[1]
+            try:
+                macro = Macro(program, name, builtins)
+            except KeyError:
+                if template._compiled is compiled:
+                    raise
+                # Compiled again between the two reads above, and the macro is back.
+                continue
+            self._cache[name] = (program, macro)
+            return macro
 
     @property
     def names(self) -> list[str]:
@@ -554,22 +580,22 @@ class Macros:
         return list(template._macro_order or template._program.macro_names)
 
 
-def _marker_value(node: Any) -> Any:
+def marker_value(node: Any) -> Any:
     """The object a ``default_marker`` setting stands for: Chameleon takes an AST node
     (``Symbol(obj)`` by default). A ``Symbol``'s object must be importable, as Chameleon's
     generated module imports it: ``TypeError`` for an object without a ``__name__``,
     ``ImportError`` if its module does not have it."""
     kind = type(node).__name__
     if kind == 'Symbol':
-        return _importable(node.value)
+        return importable(node.value)
     if kind == 'Builtin':
-        return getattr(_builtins_module, node.id)
+        return getattr(builtins_module, node.id)
     if kind == 'Constant':
         return node.value
-    return node
+    return DEFAULT_MARKER if node is None else node
 
 
-def _importable(value: Any) -> Any:
+def importable(value: Any) -> Any:
     if value is DEFAULT_MARKER or isinstance(value, types.ModuleType):
         return value
     if not hasattr(value, '__name__'):
@@ -593,7 +619,7 @@ class PageTemplate(BaseTemplate):
 
     Output is of type ``str``. See the module docs for the configuration keywords.
 
-    Every template has the builtin ``render_partial(path, **kwargs)`` (D10, see
+    Every template has the builtin ``render_partial(path, **kwargs)`` (see
     ``chameleon_rs.partials``), which a render keyword or ``extra_builtins`` entry of the same
     name overrides.
     """
@@ -641,7 +667,7 @@ class PageTemplate(BaseTemplate):
 
     default_marker: Any = Symbol(DEFAULT_MARKER)
 
-    # chameleon-rs (opt-in, D9): in ``render_async``, native partials called with an awaitable
+    # chameleon-rs (opt-in): in ``render_async``, native partials called with an awaitable
     # argument render concurrently, each in a task of its own.
     concurrent = False
 
@@ -701,9 +727,9 @@ class PageTemplate(BaseTemplate):
             tokens = list(tokenizer(body, self.filename))
             body = ''.join(tokens)
             token_lengths = [len(t) for t in tokens]
-        marker = _marker_value(self.default_marker)
+        marker = marker_value(self.default_marker)
         options = {name: getattr(self, name) for name in PROGRAM_OPTIONS}
-        body, surrogate_base = _map_surrogates(body)
+        body, surrogate_base = map_surrogates(body)
         if surrogate_base is not None:
             options['surrogate_base'] = surrogate_base
         try:
@@ -714,7 +740,7 @@ class PageTemplate(BaseTemplate):
                 default_expression=self.default_expression,
                 builtins=sorted(builtins),
                 fast_path=self.__dict__.get('_fast_path', True),
-                default_marker=None if marker is DEFAULT_MARKER else marker,
+                default_marker=marker,
                 token_lengths=token_lengths,
                 mode=self.mode,
                 boolean_attributes=boolean_attributes or (),
@@ -723,7 +749,7 @@ class PageTemplate(BaseTemplate):
         except UnicodeEncodeError as exc:
             if exc.object is not body:
                 raise
-            raise _surrogate_error(body, exc.start) from None
+            raise surrogate_error(body, exc.start) from None
 
     @property
     def include(self) -> MacroInclude | Callable[..., Any]:
@@ -750,16 +776,22 @@ class PageTemplate(BaseTemplate):
         program, builtins = self._compiled
         Macro(program, None, builtins).include(*args, **kwargs)
 
-    def _render_defaults(self, encoding: Optional[str], translate: Optional[Callable[..., Any]]) -> dict[str, Any]:
+    def _render_defaults(
+        self, encoding: Optional[str], translate: Optional[Callable[..., Any]], settings: tuple[Any, Any, Any]
+    ) -> dict[str, Any]:
+        # `settings`: the template's (translate, encoding, on_error_handler) as the caller read
+        # them for its cache's key. Read again here, they could be another thread's new ones,
+        # which the cache would then keep under the old key.
+        own_translate, own_encoding, on_error_handler = settings
         if translate is None:
-            translate = self.translate
+            translate = own_translate
 
             # This should not be necessary, but Chameleon includes it for backward
             # compatibility.
             if translate is None:
                 translate = type(self).translate
 
-        encoding = encoding if encoding is not None else self.encoding
+        encoding = encoding if encoding is not None else own_encoding
         decode: Callable[[bytes], str]
         if encoding is not None:
             txl = translate
@@ -785,7 +817,7 @@ class PageTemplate(BaseTemplate):
         return {
             '__translate': translate,
             '__decode': decode,
-            '__on_error_handler': self.on_error_handler,
+            '__on_error_handler': on_error_handler,
             'target_language': None,
         }
 
@@ -797,16 +829,14 @@ class PageTemplate(BaseTemplate):
         overrides the template's translation function and ``target_language`` is the
         language passed to it when no ``i18n:target`` applies.
         """
-        # Natively (`chameleon_rs._native.render_page`, Phase 10), in this order: the defaults
-        # (`_defaults` while `translate`, `encoding` and `on_error_handler` are unchanged and
-        # neither argument is given, else `_encoded_defaults`), `cook_check()` (compiling may
-        # set a render function: pyramid_chameleon's `macro=` does, in `cook`), then
-        # `_render_protocol` if the instance has a `_render`, else the program renders with
-        # the keywords, the defaults they lack and a fresh `repeat`.
+        # `render_page` is native. It calls back `_render_defaults` (unless cached) or
+        # `_encoded_defaults`, then `cook_check`, then `_render_protocol` if the instance has a
+        # `_render`. The order matters: compiling may set one (pyramid_chameleon's `macro=` does,
+        # in `cook`).
         return render_page(self, encoding, kw)  # type: ignore[no-any-return]
 
     async def render_async(self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any) -> str:
-        """Render template to string, awaiting awaitable values (D9).
+        """Render template to string, awaiting awaitable values.
 
         The same as ``render``, except that when an expression's final value is awaitable (a
         coroutine, a task, a future, anything ``await`` accepts), the render suspends until the
@@ -818,26 +848,26 @@ class PageTemplate(BaseTemplate):
         Opt-in concurrency: calls of ``@chameleon_rs.concurrent`` helpers written as a whole
         ``${...}`` are awaited concurrently, and with the template setting ``concurrent=True``
         native partials called with an awaitable argument render concurrently (see
-        ``chameleon_rs._async``).
+        ``chameleon_rs.concurrent``).
 
         Experimental, opt-in: ``offload=True`` runs ``render`` (synchronous: awaitable values
         are not awaited) in the event loop's default executor, a worker thread, and awaits it.
         On a free-threaded build renders then run in parallel with the event loop and each
         other; on a GIL build it helps only renders dominated by long text, whose escaping
-        releases the GIL (docs/plan.md, Phase 11 results). ``offload`` is therefore not a
-        template variable here.
+        releases the GIL. ``offload`` is an argument here, so it can't be a template variable.
         """
-        return await _render_async(self, encoding, kw, self.concurrent, offload)
+        return await render_async_with(self, encoding, kw, self.concurrent, offload)
 
     def _encoded_defaults(self, encoding: Optional[str], translate: Optional[Callable[..., Any]]) -> dict[str, Any]:
         """The defaults for an `encoding` or `translate` argument, kept while the arguments and
         the settings they depend on are the same (chameleon_partials passes `encoding`)."""
-        key = (encoding, translate, self.translate, self.encoding, self.on_error_handler)
+        settings = (self.translate, self.encoding, self.on_error_handler)
+        key = (encoding, translate, *settings)
         cached = self._encoded
         # By identity: equal but distinct translators (one per language) are different.
         if cached is not None and len(cached[0]) == len(key) and all(map(is_, cached[0], key)):
             return cached[1]
-        defaults = self._render_defaults(encoding, translate)
+        defaults = self._render_defaults(encoding, translate, settings)
         self._encoded = (key, defaults)
         return defaults
 
@@ -864,15 +894,15 @@ class PageTemplate(BaseTemplate):
         return digest.hexdigest()[:32]
 
 
-async def _render_async(
+async def render_async_with(
     template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], concurrent: bool, offload: bool = False
 ) -> str:
     """``PageTemplate.render_async`` with ``concurrent`` and ``offload`` given (the
     integrations' per-view settings)."""
-    if type(template).render not in _BASE_RENDERS:
+    if type(template).render not in BASE_RENDERS:
         # A subclass's own `render` (adding defaults, post-processing): honoured, as
         # synchronous (awaitable values are not awaited).
-        return await _overridden(template, encoding, kw, offload)  # type: ignore[no-any-return]
+        return await render_overridden(template, encoding, kw, offload)  # type: ignore[no-any-return]
     if offload:
         # `to_thread`, not `run_in_executor`: the worker sees the caller's context variables
         # (a request's, a framework's current app, tracing).
@@ -883,73 +913,12 @@ async def _render_async(
     return result  # type: ignore[no-any-return]
 
 
-async def _overridden(template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], offload: bool) -> Any:
+async def render_overridden(template: PageTemplate, encoding: Optional[str], kw: dict[str, Any], offload: bool) -> Any:
     """The template's own `render` (a subclass's), in a worker thread with `offload`."""
     call = partial(template.render, **kw) if encoding is None else partial(template.render, encoding, **kw)
     if offload:
         return await asyncio.to_thread(call)
     return call()
-
-
-_LONE_SURROGATE = re.compile('[\ud800-\udfff]')
-_PRIVATE_USE = re.compile('[\ue000-\uf8ff]')
-# Numeric character references as Chameleon decodes them (`&#` and `\d{1,5}`, or `&#x` and
-# `\w{1,8}`, then `int()`, which takes any Unicode digit and underscores between digits).
-_NUMERIC_REFERENCE = re.compile(r'&#(x?)(\w{1,8});')
-_SURROGATE_TABLES: dict[int, dict[int, int]] = {}
-
-
-def _reference_codes(body: str) -> list[int]:
-    codes = []
-    if '&#' in body:
-        for x, digits in _NUMERIC_REFERENCE.findall(body):
-            try:
-                codes.append(int(digits, 16) if x else int(digits))
-            except ValueError:
-                continue
-    return codes
-
-
-def _map_surrogates(body: str) -> tuple[str, Optional[int]]:
-    """A source's lone surrogates, which the Rust core's UTF-8 text cannot hold, mapped one
-    to one onto 2,048 code points of the Private Use Area (U+E000-U+F8FF) that the source
-    (its characters and its numeric character references) does not use; the native program
-    maps them back wherever source text leaves it, and decodes character references to lone
-    surrogates into the same block (architecture.md, Phase 8 amendments). Returns the body and
-    the block's first code point, or the body unchanged and ``None`` when there is nothing to
-    map (or no free block: compiling then refuses it)."""
-    codes = _reference_codes(body)
-    if _LONE_SURROGATE.search(body) is None and not any(0xD800 <= c < 0xE000 for c in codes):
-        return body, None
-    used_codes = {ord(c) for c in _PRIVATE_USE.findall(body)}
-    used_codes.update(c for c in codes if 0xE000 <= c < 0xF900)
-    start = 0xE000
-    base = None
-    for used in sorted(used_codes) + [0xF900]:
-        if used - start >= 0x800:
-            base = start
-            break
-        start = used + 1
-    if base is None:
-        return body, None
-    table = _SURROGATE_TABLES.get(base)
-    if table is None:
-        table = {code: base + code - 0xD800 for code in range(0xD800, 0xE000)}
-        if len(_SURROGATE_TABLES) < 64:
-            _SURROGATE_TABLES[base] = table
-    return body.translate(table), base
-
-
-def _surrogate_error(body: str, at: int) -> UnsupportedError:
-    """A template source with lone surrogates and characters in every private-use block
-    they could be mapped to (architecture.md, Phase 8 amendments) is refused at compile
-    time."""
-    code = ord(body[at])
-    return UnsupportedError(
-        f'A lone surrogate (U+{code:04X}) in a template source whose private-use characters leave no 2,048 '
-        'code points of U+E000-U+F8FF free',
-        Token(body[at], at, body),
-    )
 
 
 class PageTemplateFile(PageTemplate, BaseTemplateFile):
@@ -1031,9 +1000,9 @@ class PageTextTemplate(PageTemplate):
 
 
 class PageTextTemplateFile(PageTemplateFile):
-    """File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default).
+    """File-based text template whose ``render()`` returns ``bytes``, as Chameleon's does.
 
-    Encoded with the template's ``encoding`` (UTF-8 by default), as Chameleon's does.
+    They are encoded with the template's ``encoding``, UTF-8 by default.
     """
 
     mode = 'text'
@@ -1048,13 +1017,13 @@ class PageTextTemplateFile(PageTemplateFile):
         self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any
     ) -> bytes:
         if type(self).render is not PageTextTemplateFile.render:
-            return await _overridden(self, encoding, kw, offload)  # type: ignore[no-any-return]
+            return await render_overridden(self, encoding, kw, offload)  # type: ignore[no-any-return]
         result = await super().render_async(encoding, offload=offload, **kw)
         return result.encode(self.encoding or 'utf-8')
 
 
 # The `render` methods `render_async` stands in for; a subclass's own is called instead.
-_BASE_RENDERS = (PageTemplate.render, PageTextTemplateFile.render)
+BASE_RENDERS = (PageTemplate.render, PageTextTemplateFile.render)
 
 
 __all__ = [

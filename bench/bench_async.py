@@ -1,22 +1,22 @@
 """
-Phase 11 benchmarks: `render_async`, opt-in concurrency, and the render-offload experiment.
+Async benchmarks: `render_async`, opt-in concurrency, and rendering in a worker thread.
 
 Scenarios:
   dashboard  The dashboard with slow helpers (bench_render.py's, made async: 3 x 20 ms I/O
              through `asyncio.sleep`, 2 file hashes through `asyncio.to_thread`, 20 partials):
              sync render with blocking helpers (Chameleon's way), `render_async` awaiting each
-             helper in turn, and `render_async` with `@concurrent` helpers. Gate: near the
-             25 ms ceiling.
+             helper in turn, and `render_async` with `@concurrent` helpers. Target: near the
+             ceiling it prints.
   lag        Event-loop lag (a 1 ms ticker) while `render_async` renders a 1,000-row report
-             whose rows each await a value. Gate: under 1 ms.
-  serve      A synthetic ASGI-like server (the offload experiment): one asyncio loop, closed-
-             loop clients issuing requests, each request 2 ms of awaited I/O then a render;
+             whose rows each await a value. Target: under 1 ms.
+  serve      A synthetic ASGI-like server: one asyncio loop, closed-loop clients issuing
+             requests, each request 2 ms of awaited I/O then a render;
              heavy requests render the 1,000-row report (~1.5 ms), light ones a small page.
              Modes: `sync` (render() on the loop), `async` (render_async), `offload` (render()
              in a worker thread, `loop.run_in_executor`). Reports throughput, latency p50/p99
              per kind, and loop lag p99/max.
 
-Build first:  make build-release   (and, for free-threaded numbers, a 3.14t venv: see docs/plan.md)
+Build first:  make build-release   (and, for free-threaded numbers, a 3.14t venv)
 Run:          venv/bin/python bench/bench_async.py [dashboard|lag|serve ...] [--seconds 5]
 """
 
@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import hashlib
-import os
 import statistics
 import sys
 import time
@@ -37,18 +36,9 @@ import chameleon_rs
 
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_page import make_model, make_report_model
-from bench_render import make_videos
+from bench_render import ASSETS, ensure_assets, make_videos
 
 TEMPLATES = Path(__file__).parent / 'templates'
-ASSETS = Path(__file__).parent / 'assets'
-
-
-def ensure_assets() -> None:
-    ASSETS.mkdir(exist_ok=True)
-    for name in ('site.css', 'app.js'):
-        f = ASSETS / name
-        if not f.exists():
-            f.write_bytes(os.urandom(512 * 1024))
 
 
 def hash_file(filename: str) -> str:
@@ -173,17 +163,19 @@ def bench_lag(seconds: float) -> None:
         )
 
     async def main() -> None:
-        await scenario('report, render() (blocks the loop)', lambda: _sync(page, model))
-        await scenario('rows awaiting a value each, render_async()', lambda: async_rows.render_async(fetch=fetch, **model))
+        await scenario('report, render() (blocks the loop)', lambda: render_in_loop(page, model))
+        await scenario(
+            'rows awaiting a value each, render_async()', lambda: async_rows.render_async(fetch=fetch, **model)
+        )
 
     asyncio.run(main())
 
 
-async def _sync(page, model):
+async def render_in_loop(page, model):
     page.render(**model)
 
 
-# -- serve: the offload experiment ----------------------------------------------------
+# -- serve ----------------------------------------------------------------------------
 
 
 def bench_serve(
@@ -279,9 +271,7 @@ def main() -> None:
         if 'lag' in args.scenarios:
             bench_lag(args.seconds)
         if 'serve' in args.scenarios:
-            bench_serve(
-                args.seconds, args.clients, args.heavy_every, args.threads, args.modes.split(','), args.heavy
-            )
+            bench_serve(args.seconds, args.clients, args.heavy_every, args.threads, args.modes.split(','), args.heavy)
 
 
 if __name__ == '__main__':

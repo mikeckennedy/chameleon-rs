@@ -1,10 +1,7 @@
 """
-Training workload for profile-guided optimisation (`make build-pgo`): renders the benchmark
-scenarios (listing, native partials, macros and slots, translation, the app page with its
-layout and partial cards, a tiny template) and compiles every upstream fixture, a fixed number
-of times, without timing anything, so the profile is the same on every run. chameleon_rs only.
-
-Run by `make build-pgo` against the instrumented build; not a benchmark.
+Training workload for profile-guided optimisation, run on the instrumented build by `make build-pgo`
+and scripts/pgo_wheel.py. It renders the benchmark scenarios and compiles every upstream fixture a
+fixed number of times, without timing anything, so the profile is the same on every run.
 """
 
 import sys

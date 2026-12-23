@@ -1,4 +1,4 @@
-//! Lone surrogates in the template source (architecture.md, Phase 8 amendments).
+//! Lone surrogates in the template source.
 //!
 //! A Python `str` may hold lone surrogates (U+D800..U+DFFF); a Rust `str` cannot. Chameleon
 //! renders them where the source has them (text, attribute values, `string:`), so the

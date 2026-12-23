@@ -118,6 +118,6 @@ Keep in mind:
   below 1 (0.01 to 0.1).
 - The model is used twice: an iterator argument is used up by the first render, and callables
   run twice. Shadow only side-effect-free renders.
-- Templates compiled before `install()` aren't shadowed.
+- String templates compiled before `install()` aren't shadowed. File templates are.
 
 To stop, call `chameleon_rs.shadow.uninstall()`.

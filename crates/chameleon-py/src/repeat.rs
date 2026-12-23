@@ -1,10 +1,11 @@
 // Ported from Chameleon's src/chameleon/tal.py (`RepeatDict`, and the `RepeatItem` descriptors
 // `index`, `number`, `start`, `end`, `odd`, `even`, `parity`), modified: `RepeatDict` is a native
 // class that also gives each `RepeatItem` its items (for `first` and `last`) and puts an
-// enclosing loop's item back when an inner loop of the same name ends, and the descriptors are computed natively for the exact `RepeatItem` class of
-// `chameleon_rs.tal`, with the same results and types.
+// enclosing loop's item back when an inner loop of the same name ends, and the descriptors are
+// computed natively for the exact `RepeatItem` class of `chameleon_rs.tal`, with the same
+// results and types.
 
-//! The `repeat` variable without Python frames (Phase 10).
+//! The `repeat` variable without Python frames.
 //!
 //! `chameleon_rs.tal.RepeatDict` is [`RepeatDict`]: Chameleon's class keeps the dict's bound
 //! `__getitem__` and `__setitem__` per instance, and each bound method holds a reference to the
@@ -22,6 +23,8 @@ use pyo3::pyclass::CompareOp;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple, PyType};
 use pyo3::{PyTraverseError, PyVisit};
+
+use crate::objects::is_type;
 
 /// Chameleon's `RepeatDict`: a proxy writing to and reading from the mapping it was made with.
 ///
@@ -145,13 +148,6 @@ impl RepeatDict {
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         visit.call(&self.d)
     }
-}
-
-/// Whether `value`'s type is exactly `ty`, without taking a reference to the type (PyO3's
-/// `get_type()` does). Types of user objects are shared by every thread, so on free-threaded
-/// Python that reference is an atomic operation that contends, on every attribute lookup.
-pub(crate) fn is_type(value: &Bound<'_, PyAny>, ty: &Bound<'_, PyAny>) -> bool {
-    std::ptr::eq(value.get_type_ptr().cast::<pyo3::ffi::PyObject>(), ty.as_ptr())
 }
 
 struct Classes {

@@ -1,13 +1,18 @@
-"""Concurrent renders of shared templates (frozen programs, per-call state; D7, D9)."""
+"""Concurrent renders of shared templates."""
 
+import os
 import re
 import sys
 import sysconfig
+import threading
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any, Optional
 
 import chameleon_rs
 import pytest
+from chameleon_rs import PageTemplateFile
 
 try:
     1 // 0  # noqa: B018 - the running Python's own message ("division by zero" on 3.14+)
@@ -112,8 +117,8 @@ def test_many_threads_render_macros_slots_and_translations() -> None:
 
 
 def test_many_threads_render_nested_partials(tmp_path: Path, configured: Path) -> None:
-    # Built-in partials (Phase 9): resolution caches, per-render units and auto_reload checks
-    # shared by threads; a failing partial's formatted error in some renders.
+    # The threads share the partials' resolution caches and auto_reload checks, and some renders
+    # format a failing partial's error.
     (tmp_path / 'shared').mkdir()
     (tmp_path / 'shared' / 'card.pt').write_text(
         '<div tal:define="d n * 2">${render_partial("shared/_img.pt", n=d)}${1 // (n % 9)}</div>'
@@ -145,11 +150,10 @@ def test_many_threads_render_nested_partials(tmp_path: Path, configured: Path) -
 
 
 def test_many_threads_render_async_on_their_own_loops(tmp_path: Path, configured: Path) -> None:
-    # Phase 11 (D9): threads each running an event loop with many concurrent `render_async`
-    # calls of the same templates (macros, slots, translations, native partials suspending,
-    # errors caught after a suspension, opt-in partial fan-out and @concurrent values), while
-    # other threads render the same templates synchronously. On a free-threaded build this is
-    # the stress suite (run it with `-W error::RuntimeWarning`).
+    # Each thread's event loop has many `render_async` calls of the same templates at once (macros,
+    # slots, translations, native partials suspending, errors caught after a suspension, partial
+    # fan-out and @concurrent values), while other threads render them synchronously. On a
+    # free-threaded build, run it with `-W error::RuntimeWarning` as a stress test.
     import asyncio
 
     (tmp_path / 'card.pt').write_text('<div tal:define="d data">${d}:${aw(n)}${1 // (n % 7)}</div>')
@@ -201,3 +205,217 @@ def test_many_threads_render_async_on_their_own_loops(tmp_path: Path, configured
     assert len(results) == 50 * 96
     for n, out in results:
         assert out == expected[n % 8], n
+
+
+def test_configure_and_clear_at_once_leave_one_or_the_other(tmp_path: Path) -> None:
+    settings = chameleon_rs._settings
+    for _ in range(500):
+        both = threading.Barrier(2)
+
+        def configure(both: threading.Barrier = both) -> None:
+            both.wait()
+            chameleon_rs.configure(str(tmp_path), partial_search='registered', markdown=True)
+
+        def clear(both: threading.Barrier = both) -> None:
+            both.wait()
+            chameleon_rs.clear()
+
+        threads = [threading.Thread(target=f) for f in (configure, clear)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        on = settings.partials is not None
+        assert on == chameleon_rs.partials.has_registered_extensions
+        assert on == (settings.search_mode == 'registered') == bool(settings.markdown_profiles)
+    chameleon_rs.clear()
+
+
+def test_a_render_beside_a_reload_waits_for_it(tmp_path: Path) -> None:
+    # The old program must be marked stale before the file's new time is stored: a thread that
+    # looks in between would see nothing to do and render the old version.
+    path = tmp_path / 'page.pt'
+    path.write_text('<p>old</p>')
+    os.utime(path, (1, 1))
+    results: list[str] = []
+    beside: list[threading.Thread] = []
+    reloader = threading.current_thread()
+
+    class Watched(PageTemplateFile):
+        def __setattr__(self, name: str, value: Any) -> None:
+            super().__setattr__(name, value)
+            if changed and threading.current_thread() is reloader and name in ('_v_last_read', '_cooked'):
+                # Another thread renders after each step of the reload.
+                beside.append(threading.Thread(target=lambda: results.append(self())))
+                beside[-1].start()
+                beside[-1].join(0.2)
+
+    changed = False
+    page = Watched(str(path), auto_reload=True)
+    assert page() == '<p>old</p>'
+    path.write_text('<p>new</p>')
+    os.utime(path, (2, 2))
+    changed = True
+    assert page() == '<p>new</p>'
+    for thread in beside:
+        thread.join(10)
+    assert len(results) == len(beside) >= 2
+    assert set(results) == {'<p>new</p>'}
+
+
+class MacroPage(PageTemplateFile):
+    """As pyramid_chameleon's `PyramidPageTemplateFile`: `cook` goes on after the base's."""
+
+    pause: Callable[[], None] = staticmethod(lambda: None)
+
+    def cook(self, body: str) -> None:
+        super().cook(body)
+        self.pause()
+        self.__dict__['_render'] = self.macros['m'].include
+
+
+def test_a_render_beside_a_cook_override_waits_for_all_of_it(tmp_path: Path) -> None:
+    # `BaseTemplate.cook` marks the template compiled while the override is still at work. A render
+    # on another thread that went ahead then would give the whole page instead of the macro.
+    path = tmp_path / 'page.pt'
+    results: list[str] = []
+    beside: list[threading.Thread] = []
+
+    def pause() -> None:
+        beside.append(threading.Thread(target=lambda: results.append(page())))
+        beside[-1].start()
+        beside[-1].join(0.2)
+
+    page = MacroPage(str(path), auto_reload=True)
+    page.pause = pause
+    for version in (1, 2):
+        path.write_text(f'<html><p metal:define-macro="m">{version}</p></html>')
+        os.utime(path, (version, version))
+        assert page() == f'<p>{version}</p>'
+        beside[-1].join(10)
+        assert results[-1] == f'<p>{version}</p>'
+    assert len(results) == 2
+
+
+def test_cook_overrides_that_need_each_other_dont_wait_for_ever(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr('chameleon_rs.template.COOK_WAIT', 0.2)
+    pages: dict[str, PageTemplateFile] = {}
+    both = threading.Barrier(2)
+
+    class Peer(PageTemplateFile):
+        peer = ''
+
+        def cook(self, body: str) -> None:
+            super().cook(body)
+            both.wait(10)
+            self.other = pages[self.peer].macros['m']
+
+    for name, peer in ('a', 'b'), ('b', 'a'):
+        (tmp_path / f'{name}.pt').write_text(f'<x metal:define-macro="m">{name}</x>')
+        pages[name] = Peer(str(tmp_path / f'{name}.pt'), peer=peer)
+    with ThreadPoolExecutor(2) as pool:
+        assert list(pool.map(lambda page: page(), pages.values(), timeout=10)) == ['<x>a</x>', '<x>b</x>']
+
+
+def test_a_filename_set_during_a_compile_is_compiled(tmp_path: Path) -> None:
+    (tmp_path / 'a.pt').write_text('a')
+    (tmp_path / 'b.pt').write_text('b')
+    setters: list[threading.Thread] = []
+
+    class Slow(PageTemplateFile):
+        def read(self) -> str:
+            body = super().read()
+            if not setters:
+                setters.append(threading.Thread(target=setattr, args=(self, 'filename', str(tmp_path / 'b.pt'))))
+                setters[0].start()
+                setters[0].join(0.2)
+            return body
+
+    page = Slow(str(tmp_path / 'a.pt'))
+    page()
+    setters[0].join(10)
+    assert page() == 'b'
+
+
+def test_the_first_partials_on_many_threads_at_once(configured: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # On a free-threaded build, a thread must not see the first of two lazy imports without the
+    # second: `TypeError: isinstance() arg 2 must be a type`.
+    (configured / 'p.pt').write_text('<i>${x}</i>')
+    page = chameleon_rs.PageTemplate('${render_partial("p.pt", x=1)}')
+    page()
+    start = threading.Barrier(4)
+
+    def first(_: int) -> str:
+        start.wait(10)
+        return page()
+
+    with ThreadPoolExecutor(4) as pool:
+        for _ in range(300):
+            monkeypatch.setattr(chameleon_rs.partials, 'page_template_class', None)
+            monkeypatch.setattr(chameleon_rs.partials, 'text_file_class', None)
+            assert set(pool.map(first, range(4))) == {'<i>1</i>'}
+
+
+def test_digests_on_many_threads_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    page = chameleon_rs.PageTemplate('<p/>')
+    wanted = page.digest('<p/>', ['x'])
+    monkeypatch.setattr('chameleon_rs.template._pkg_digest', None)
+    with ThreadPoolExecutor(4) as pool:
+        assert set(pool.map(lambda _: page.digest('<p/>', ['x']), range(4))) == {wanted}
+
+
+@pytest.mark.parametrize('encoding', [None, 'utf-8'])
+def test_a_translator_set_during_a_render_isnt_kept_for_another(encoding: Optional[str]) -> None:
+    def one(msgid: Any, **kw: Any) -> str:
+        return 'one'
+
+    def two(msgid: Any, **kw: Any) -> str:
+        return 'two'
+
+    class Page(chameleon_rs.PageTemplate):
+        interrupted = False
+
+        def _render_defaults(self, *args: Any) -> dict[str, Any]:  # ty: ignore[invalid-method-override]
+            if not self.interrupted:
+                self.interrupted = True
+                self.translate = two  # another thread, after the settings were read
+            return super()._render_defaults(*args)
+
+    page = Page('<p i18n:translate="">x</p>', translate=one)
+    page.render(encoding)
+    page.translate = one
+    assert page.render(encoding) == '<p>one</p>'
+
+
+def test_a_macro_that_comes_back_during_its_lookup(tmp_path: Path) -> None:
+    path = tmp_path / 'page.pt'
+
+    def write(text: str, time: int) -> None:
+        path.write_text(text)
+        os.utime(path, (time, time))
+
+    class Page(PageTemplateFile):
+        armed = False
+        kept: dict[str, Any] = {}  # noqa: RUF012 - replaced, never mutated
+
+        @property
+        def _removed_macros(self) -> dict[str, Any]:
+            if self.armed:
+                self.armed = False
+                write('<x metal:define-macro="m">3</x>', 3)
+                self.cook_check()  # another thread's reload, between the lookup's two reads
+            return self.kept
+
+        @_removed_macros.setter
+        def _removed_macros(self, value: dict[str, Any]) -> None:
+            self.kept = value
+
+    write('<x metal:define-macro="m">1</x>', 1)
+    page = Page(str(path), auto_reload=True)
+    page()
+    write('<y/>', 2)
+    page()
+    page.armed = True
+    assert page.macros['m'] is not None

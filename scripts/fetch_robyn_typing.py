@@ -1,9 +1,9 @@
 """Unpack Robyn's Python sources and stubs into a folder, for ty (`make temp/robyn-typing`).
 
-Robyn ships wheels for CPython 3.10-3.14 only, so the dev venv (3.15) cannot install it; ty
-reads the pinned release's ``.py`` / ``.pyi`` files from this folder instead (pyproject.toml,
-``[tool.ty.environment] extra-paths``). Any of the release's wheels will do: the Python files
-are the same in each, and the native module is left out. Standard library only, any Python.
+Robyn has no wheel for the dev venv's Python (3.15), so ty reads the pinned release's ``.py`` /
+``.pyi`` files from this folder instead (pyproject.toml, ``[tool.ty.environment] extra-paths``).
+Any of the release's wheels will do: the Python files are the same in each, and the native module
+is left out. Standard library only, any Python.
 
     python scripts/fetch_robyn_typing.py 0.88.0 temp/robyn-typing
 """

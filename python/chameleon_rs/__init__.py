@@ -14,7 +14,7 @@ from typing import Any
 
 from chameleon_rs._async import concurrent
 from chameleon_rs._native import core_version
-from chameleon_rs._settings import MarkdownExtensions, MarkdownOptions, MarkdownSetting, configure
+from chameleon_rs._settings import MarkdownExtensions, MarkdownOptions, MarkdownSetting, clear, configure
 from chameleon_rs.exc import TemplateError
 from chameleon_rs.template import PageTemplate, PageTemplateFile, PageTextTemplate, PageTextTemplateFile
 from chameleon_rs.zpt.loader import TemplateLoader as PageTemplateLoader
@@ -48,6 +48,7 @@ __all__ = [
     'PageTextTemplateFile',
     'TemplateError',
     '__version__',
+    'clear',
     'concurrent',
     'configure',
     'core_version',

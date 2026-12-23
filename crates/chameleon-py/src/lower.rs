@@ -2,10 +2,8 @@
 // the attribute rule from tales.py (`transform_attribute`, `lookup_attr`), modified: CPython's
 // `ast` is lowered to the native fast-path tree instead of being rewritten and compiled.
 
-//! Lowering CPython's `ast` to the fast-path tree (D4): the census's node types, in its order
-//! (`Name`, `Attribute`, `Constant`, `Call`, `not`, `Subscript`, `Compare`, `IfExp`, `BoolOp`,
-//! then arithmetic, literals and slices). Anything else returns `None` and the whole
-//! expression takes the exact fallback.
+//! Lowering CPython's `ast` to the fast-path tree. Anything it does not handle returns `None`,
+//! and the whole expression takes the exact fallback.
 
 use pyo3::intern;
 use pyo3::prelude::*;
@@ -15,10 +13,12 @@ use pyo3::types::{PyBool, PyBytes, PyComplex, PyEllipsis, PyFloat, PyInt, PyList
 use chameleon_core::{DefaultAlias, ExprContext};
 
 use crate::compiler::PyExprCompiler;
-use crate::expr::{BinaryOp, CmpOp, Expr, UnaryOp, lookup_attr};
+use crate::eval::lookup_attr;
+use crate::expr::{BinaryOp, CmpOp, Expr, UnaryOp};
 
-/// Builtins that read the frame they are called from (with no argument, or always): not
-/// called natively, where there is no Python frame of the expression's.
+/// Builtins that read the frame they are called from (with no argument, or always). A native
+/// call has no Python frame for them; the fallback's function has one, whose locals hold
+/// `econtext` as Chameleon's render function's do.
 const FRAME_BUILTINS: [&str; 6] = ["locals", "vars", "dir", "globals", "eval", "exec"];
 
 impl<'py> PyExprCompiler<'_, 'py> {
@@ -34,19 +34,19 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 .template_builtins
                 .iter()
                 .any(|b| b == name)
-                .then(|| Expr::RenderBuiltin(crate::convert::intern(py, name).unbind())));
+                .then(|| Expr::RenderBuiltin(crate::objects::intern(py, name).unbind())));
         }
         Ok(Some(match name {
             "econtext" => Expr::Econtext,
             "rcontext" => Expr::Rcontext,
             "translate" | "decode" | "on_error_handler" => {
-                Expr::ScopeKey(crate::convert::intern(py, &format!("__{name}")).unbind())
+                Expr::ScopeKey(crate::objects::intern(py, &format!("__{name}")).unbind())
             }
             // Compile-time aliases (`Alias` in a `Define`) come before builtins.
             "default" if cx.default == DefaultAlias::Marker => Expr::Const(self.marker.clone().unbind()),
             // `Alias(["default"], "target_language")`: an ordinary lookup of that name.
             "default" if cx.default == DefaultAlias::TargetLanguage => {
-                Expr::Name(crate::convert::intern(py, "target_language").unbind())
+                Expr::Name(crate::objects::intern(py, "target_language").unbind())
             }
             "attrs" if cx.attrs.is_some() => match self.attrs_dict(cx)? {
                 Some(d) => Expr::Const(d.into_any().unbind()),
@@ -55,10 +55,10 @@ impl<'py> PyExprCompiler<'_, 'py> {
             // Template builtins are parameters of Chameleon's render function, so they shadow
             // Python's builtins of the same name.
             _ if self.config.template_builtins.iter().any(|b| b == name) => {
-                Expr::TemplateBuiltin(crate::convert::intern(py, name).unbind())
+                Expr::TemplateBuiltin(crate::objects::intern(py, name).unbind())
             }
             _ => {
-                let id = crate::convert::intern(py, name);
+                let id = crate::objects::intern(py, name);
                 match self.builtins.get_item(&id)? {
                     Some(builtin) => Expr::Builtin(id.unbind(), builtin.unbind()),
                     None => Expr::Name(id.unbind()),
@@ -102,7 +102,8 @@ impl<'py> PyExprCompiler<'_, 'py> {
 
     /// A part of a `render_partial` call (its path, an argument, the call itself). Once a
     /// code block has defined names, each part goes through the fallback, whose rewriter
-    /// knows them: lowered, `v=helper(21)` looked `helper` up in the scope, a `NameError`.
+    /// knows them: lowered, a block's `helper` would be looked up in the scope and raise
+    /// `NameError`.
     fn part(&mut self, node: &Bound<'py, PyAny>, cx: ExprContext<'_>) -> PyResult<Option<Expr>> {
         if self.local_names.as_ref().is_none_or(PySetMethods::is_empty) {
             return self.lower(node, cx);
@@ -134,11 +135,10 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 node.getattr(intern!(py, $name))?
             };
         }
-        // An operand CPython's compiler may fold with: a literal constant (not an alias such
-        // as `attrs` or the default marker, which are constants of ours, not of the code).
+        // An operand CPython's compiler may fold with.
         let literal = |e: &Expr| matches!(e, Expr::Const(c) if is_literal(c.bind(py)));
-        let kind = kind(node)?;
-        Ok(Some(match kind.as_str() {
+        let node_kind = kind(node)?;
+        Ok(Some(match node_kind.as_str() {
             "Name" => {
                 if !is_load(&field!("ctx"))? {
                     return Ok(None);
@@ -159,7 +159,7 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 // An attribute of an original constant of an immutable builtin type resolves
                 // to the same object every render (`'{:,}'.format`); a failed lookup stays a
                 // runtime lookup so the error is raised at render time.
-                if self::kind(&value)? == "Constant" {
+                if kind(&value)? == "Constant" {
                     let constant = value.getattr(intern!(py, "value"))?;
                     if is_immutable_constant(&constant)
                         && let Ok(resolved) = lookup_attr(&constant, attr.bind(py))
@@ -171,17 +171,15 @@ impl<'py> PyExprCompiler<'_, 'py> {
             }
             "Call" => {
                 let callee = field!("func");
-                if self::kind(&callee)? == "Name"
+                if kind(&callee)? == "Name"
                     && FRAME_BUILTINS.contains(&callee.getattr(intern!(py, "id"))?.extract::<String>()?.as_str())
                 {
-                    // They read the frame that calls them: the fallback's function, whose
-                    // locals hold `econtext` as Chameleon's render function's do.
                     return Ok(None);
                 }
                 let func = sub!(callee);
                 let mut args = Vec::new();
                 for arg in field!("args").cast::<PyList>()?.iter() {
-                    if self::kind(&arg)? == "Starred" {
+                    if kind(&arg)? == "Starred" {
                         return Ok(None);
                     }
                     args.push(*sub!(arg));
@@ -203,14 +201,14 @@ impl<'py> PyExprCompiler<'_, 'py> {
             }
             "UnaryOp" => {
                 let operand = sub!(field!("operand"));
-                let op = match self::kind(&field!("op"))?.as_str() {
+                let op = match kind(&field!("op"))?.as_str() {
                     "Not" => return Ok(Some(Expr::Not(operand))),
                     "USub" => UnaryOp::Neg,
                     "UAdd" => UnaryOp::Pos,
                     "Invert" => UnaryOp::Invert,
                     _ => return Ok(None),
                 };
-                // `-1.5` is one constant if CPython's compiler folds it (see `fold`).
+                // `-1.5` is one constant if CPython's compiler folds it.
                 if literal(&operand)
                     && let Some(folded) = self.fold(node)?
                 {
@@ -249,7 +247,7 @@ impl<'py> PyExprCompiler<'_, 'py> {
                 let comparators = field!("comparators");
                 let mut pairs = Vec::new();
                 for (op, right) in ops.cast::<PyList>()?.iter().zip(comparators.cast::<PyList>()?.iter()) {
-                    let op = match self::kind(&op)?.as_str() {
+                    let op = match kind(&op)?.as_str() {
                         "Eq" => CmpOp::Rich(CompareOp::Eq),
                         "NotEq" => CmpOp::Rich(CompareOp::Ne),
                         "Lt" => CmpOp::Rich(CompareOp::Lt),
@@ -270,14 +268,14 @@ impl<'py> PyExprCompiler<'_, 'py> {
             "BoolOp" => {
                 let values = self.lower_all(&field!("values"), cx)?;
                 let Some(values) = values else { return Ok(None) };
-                match self::kind(&field!("op"))?.as_str() {
+                match kind(&field!("op"))?.as_str() {
                     "And" => Expr::And(values),
                     "Or" => Expr::Or(values),
                     _ => return Ok(None),
                 }
             }
             "BinOp" => {
-                let op = match self::kind(&field!("op"))?.as_str() {
+                let op = match kind(&field!("op"))?.as_str() {
                     "Add" => BinaryOp::Add,
                     "Sub" => BinaryOp::Sub,
                     "Mult" => BinaryOp::Mul,
@@ -308,7 +306,7 @@ impl<'py> PyExprCompiler<'_, 'py> {
                     return Ok(None);
                 }
                 let Some(items) = self.lower_all(&field!("elts"), cx)? else { return Ok(None) };
-                if kind == "List" {
+                if node_kind == "List" {
                     return Ok(Some(Expr::List(items)));
                 }
                 // A tuple of constants is one constant (CPython's compiler folds it).
@@ -360,7 +358,7 @@ fn is_load(ctx: &Bound<'_, PyAny>) -> PyResult<bool> {
 
 fn intern_str(s: &Bound<'_, PyAny>) -> PyResult<Py<PyString>> {
     let s = s.cast::<PyString>()?;
-    Ok(crate::convert::intern(s.py(), s.to_str()?).unbind())
+    Ok(crate::objects::intern(s.py(), s.to_str()?).unbind())
 }
 
 /// A value the compiler treats as a constant: a literal, or a tuple of them (not an alias

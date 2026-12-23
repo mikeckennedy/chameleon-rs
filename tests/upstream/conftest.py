@@ -1,16 +1,13 @@
 """
 Runs Chameleon's own test suite (vendored, unmodified, from malthe/chameleon at commit
-71e32cc4d7598aa0fe7525062be835a2152659f7) against a selectable engine.
+40f8403ba45c1a0b3a652e91122f536c5e0b1eaf) against a selectable engine.
 
     CHAMELEON_ENGINE=python  -> the reference Chameleon (the baseline)
     CHAMELEON_ENGINE=rust    -> chameleon_rs, aliased in as the `chameleon` package
 
-The tests import `chameleon.*`, so the Rust engine is tested by installing chameleon_rs's
-compatibility package under that name before collection starts.
-
-The Rust ratchet (expected_failures_rust.txt) is strict: a listed test that starts passing
-fails the run, so the list always matches reality. The environmental failures are not strict,
-because they depend on the machine: they fail on the maintainer's Mac and pass on CI runners.
+The list of expected failures on Rust (expected_failures_rust.txt) is strict: a listed test that
+starts passing fails the run. The environmental failures are not, because they pass on some
+machines and fail on others (README.md).
 """
 
 import os
@@ -20,8 +17,7 @@ from pathlib import Path
 
 import pytest
 
-# Chameleon's settings are read from the environment when the engine is imported; a
-# developer's shell (for example `CHAMELEON_EAGER=1`) must not change what the suite sees.
+# Read when the engine is imported: a developer's shell must not change what the suite sees.
 for _name in ('CHAMELEON_EAGER', 'CHAMELEON_DEBUG', 'CHAMELEON_CACHE', 'CHAMELEON_RELOAD'):
     os.environ.pop(_name, None)
 
@@ -36,7 +32,7 @@ elif ENGINE != 'python':
     pytest.exit(f'Unknown CHAMELEON_ENGINE={ENGINE!r}; use "python" or "rust".', returncode=2)
 
 try:
-    # A name for Activity Monitor and `ps` (see bench/procname.py); `setproctitle` is a dev tool.
+    # A name for Activity Monitor and `ps`.
     import setproctitle
 
     setproctitle.setproctitle(f'chameleon-rs-upstream-{ENGINE}')
@@ -64,10 +60,9 @@ _alias_vendored_test_module()
 
 
 def _alias_vendored_test_resources() -> None:
-    # Fixtures 081, 082 and 089 load `chameleon:tests/inputs/hello_world.pt`, a resource of the
-    # package named `chameleon`, which stock Chameleon ships its tests in. Under the Rust
-    # engine that package is chameleon_rs; as for the module alias above, resources of the
-    # package `chameleon` are looked up in a directory whose `tests` is the vendored suite.
+    # Fixtures 081, 082 and 089 load `chameleon:tests/inputs/hello_world.pt`: stock Chameleon
+    # ships its tests in the package, and chameleon_rs doesn't. So look up resources of the
+    # package `chameleon` in a directory whose `tests` is the vendored suite.
     import atexit
     import contextlib
     import shutil
@@ -96,8 +91,8 @@ def _alias_vendored_test_resources() -> None:
 if ENGINE == 'rust':
     _alias_vendored_test_resources()
 
-# Fail on the reference Chameleon too, in this environment; excluded from the compatibility
-# score. See tests/upstream/README.md for why each one fails.
+# These fail on the reference Chameleon too, on some machines, so the compatibility score leaves
+# them out. tests/upstream/README.md says why each one fails.
 ENVIRONMENTAL_FAILURES = {
     'test_loader.py::LoadPageTests::test_load_egg',
     'test_loader.py::LoadPageTests::test_load_wheel',

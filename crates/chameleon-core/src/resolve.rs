@@ -16,8 +16,8 @@
 
 use crate::error::{CompileError, ErrorKind};
 use crate::escape::Escape;
-use crate::expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId, FreeVars};
-use crate::interpolate::{Implicit, Part, interpolate_full};
+use crate::expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId};
+use crate::interpolate::{Implicit, Part, interpolate};
 use crate::nodes::{Attr, AttrValue, AttrsId, Interp, Node, Translation, Tree, Value, ValueId};
 use crate::options::Options;
 use crate::tok::Tok;
@@ -35,14 +35,10 @@ pub(crate) enum Resolved {
     Parts(Vec<Part>, Option<Implicit>),
 }
 
-/// The compiled expressions of a tree and their analyses, indexed by [`ValueId`].
+/// The compiled expressions of a tree, indexed by [`ValueId`].
 #[derive(Debug, Default)]
 pub(crate) struct Table {
     pub(crate) values: Vec<Option<Resolved>>,
-    /// The names each expression site reads and writes (D9): an interpolation's is the union
-    /// of its parts'. Kept here, by site, for the analyses that need them (concurrent
-    /// evaluation, last use), not in the tree.
-    pub(crate) free: Vec<Option<FreeVars>>,
     /// The sites whose code makes their function a generator (see
     /// [`ExprCompiler::is_generator`]).
     pub(crate) generators: Vec<bool>,
@@ -53,17 +49,13 @@ impl Table {
         self.values.get(id.0 as usize).and_then(Option::as_ref)
     }
 
-    pub(crate) fn free_vars(&self, id: ValueId) -> Option<&FreeVars> {
-        self.free.get(id.0 as usize).and_then(Option::as_ref)
-    }
-
     pub(crate) fn is_generator(&self, id: ValueId) -> bool {
         self.generators.get(id.0 as usize).copied().unwrap_or(false)
     }
 }
 
-/// The engine of `${...}` interpolation with escape `escape` (`char_escape` is empty for
-/// CDATA and text mode).
+/// The [`Engine::escape`] of a `${...}` interpolation: `None` for CDATA and text mode, where
+/// Chameleon's `char_escape` is empty.
 fn interp_escape(escape: Escape) -> Option<Escape> {
     (escape != Escape::Structure).then_some(escape)
 }
@@ -82,12 +74,7 @@ pub(crate) fn resolve<C: ExprCompiler>(tree: &Tree, compiler: &mut C, options: &
         engine: Engine::default(),
         cached: vec![false; tree.values as usize],
         translations: Vec::new(),
-        late_error: None,
-        table: Table {
-            values: vec![None; tree.values as usize],
-            free: vec![None; tree.values as usize],
-            generators: vec![false; tree.values as usize],
-        },
+        table: Table { values: vec![None; tree.values as usize], generators: vec![false; tree.values as usize] },
     };
     for (_, node) in &tree.macros {
         r.compiler.begin_macro();
@@ -95,9 +82,6 @@ pub(crate) fn resolve<C: ExprCompiler>(tree: &Tree, compiler: &mut C, options: &
     }
     r.compiler.begin_macro();
     r.node(&tree.body)?;
-    if let Some(e) = r.late_error {
-        return Err(e);
-    }
     Ok(r.table)
 }
 
@@ -115,9 +99,6 @@ struct Resolver<'t, C: ExprCompiler> {
     cached: Vec<bool>,
     /// `_translations`: the `i18n:name`s of each open `i18n:translate`.
     translations: Vec<Vec<String>>,
-    /// An error Chameleon raises only once the whole template is visited (while generating
-    /// code from the visited tree), so any expression error found meanwhile is raised instead.
-    late_error: Option<CompileError<C::Error>>,
     table: Table,
 }
 
@@ -161,20 +142,10 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
         if let Some(g) = self.table.generators.get_mut(id.0 as usize) {
             *g |= generator;
         }
-        let free = match &value {
-            Resolved::Expr(e) => self.compiler.free_vars(*e),
-            Resolved::Parts(parts, _) => parts.iter().fold(FreeVars::none(), |acc, p| match p {
-                Part::Text(_) => acc,
-                Part::Expr(e) => acc.union(self.compiler.free_vars(*e)),
-            }),
-        };
         if let Some(slot) = self.table.values.get_mut(id.0 as usize)
             && slot.is_none()
         {
             *slot = Some(value);
-            if let Some(f) = self.table.free.get_mut(id.0 as usize) {
-                *f = Some(free);
-            }
         }
     }
 
@@ -214,7 +185,7 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
             return Ok(());
         }
         let cx = self.cx(emitted);
-        let resolved = match interpolate_full(&i.source, cx, self.compiler, self.surrogate_base) {
+        let resolved = match interpolate(&i.source, cx, self.compiler, self.surrogate_base) {
             Ok((parts, implicit)) => Resolved::Parts(parts, implicit),
             Err(CompileError::Template { kind: ErrorKind::Expression, message, token }) if !self.strict => {
                 let (text, pos) = token.resolve("");
@@ -260,21 +231,8 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
                     let engine = Engine { marker: true, ..Engine::default() };
                     self.with_engine(engine, |r| r.cache(dict, false))?;
                 }
-                let cached = e.start.dicts().count();
                 for attr in &e.start.attrs {
                     match attr {
-                        // An `on-error` fallback keeps only the static attributes, with the
-                        // filters that refer to the element's dictionaries, which the fallback
-                        // never caches: Chameleon's compiler then uses `None` as an AST node,
-                        // which fails when the generated code is processed, after every
-                        // expression of the template compiled (an expression error wins).
-                        Attr::Static { filters, .. } if !filters.is_empty() && cached == 0 => {
-                            if self.late_error.is_none() {
-                                let message = "'NoneType' object has no attribute '_fields'";
-                                self.late_error =
-                                    Some(CompileError::new(ErrorKind::Attribute, message, Tok::plain("")));
-                            }
-                        }
                         Attr::Static { .. } | Attr::Dict { .. } => {}
                         Attr::Dynamic { value, filters, default, .. } => {
                             // A filtered value is checked before it is written, so it is not
@@ -382,7 +340,9 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
             Node::UseMacro(m) => {
                 if let Some(slots) = self.tree.slot_lists.get(m.slots.0 as usize) {
                     for slot in slots {
+                        self.compiler.begin_fill().map_err(CompileError::Expr)?;
                         self.node(&slot.body)?;
+                        self.compiler.end_fill();
                     }
                 }
                 self.value(&m.expr, false)?;

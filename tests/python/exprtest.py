@@ -1,5 +1,5 @@
-"""Helpers for the expression differential tests: evaluate one TALES expression in a scope
-with each engine and describe the outcome so the two can be compared."""
+"""Helpers for the expression differential tests: evaluate one TALES expression in a scope and
+describe the outcome so that the two engines' can be compared."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def attribute_text(expression: str) -> str:
 
 
 def canon(text: str) -> str:
-    """Object addresses and the engine's package name differ between the engines."""
+    """`text` without what differs between the engines: object addresses and the package name."""
     text = ADDRESS.sub('0x?', text)
     # A few messages print the scope's type fully qualified (`module.qualname`); ours is a
     # native class in `chameleon_rs._native`, Chameleon's the Python class in `chameleon.utils`.
@@ -37,8 +37,8 @@ def describe_error(error: BaseException) -> tuple[str, str, str]:
     # Chameleon wraps render errors in a `RenderError` subclass named like the original.
     args = error.args if not isinstance(error, (chameleon.exc.TemplateError, chameleon_rs.exc.TemplateError)) else ()
     if isinstance(error, SyntaxError):
-        # Chameleon's location points into its generated module, ours into the expression
-        # (a documented difference); on some Python versions it is set, on others not.
+        # Only the message: Chameleon's location points into its generated module, ours into the
+        # expression, and not every Python version sets it.
         args = (error.msg,)
     return 'raise', type(error).__name__, canon(repr(args))
 

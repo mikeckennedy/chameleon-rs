@@ -3,7 +3,7 @@
 
 //! Template-level settings that change the program (Chameleon's `MacroProgram` keywords).
 
-/// How the source is tokenized (`mode`).
+/// How the source is tokenized.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Mode {
     /// Markup (`iter_xml`): `PageTemplate`.
@@ -22,29 +22,29 @@ pub enum Mode {
 #[allow(clippy::struct_excessive_bools)] // Chameleon's independent on/off settings
 pub struct Options {
     pub mode: Mode,
-    /// Escape `&`, `<`, `>` in text and comment interpolation (`escape`; true in XML mode).
+    /// Escape `&`, `<`, `>` in text and comment interpolation (true in XML mode).
     pub escape: bool,
-    /// Attribute names with boolean behaviour (`boolean_attributes`), compared exactly.
+    /// Attribute names with boolean behaviour, compared exactly.
     pub boolean_attributes: Vec<String>,
-    /// Translate text without explicit markup (`implicit_i18n_translate`).
+    /// Translate text without explicit markup.
     pub implicit_i18n_translate: bool,
-    /// Attributes translated without explicit markup (`implicit_i18n_attributes`), compared
-    /// with the lower-cased attribute name.
+    /// Attributes translated without explicit markup, compared with the lower-cased attribute
+    /// name.
     pub implicit_i18n_attributes: Vec<String>,
-    /// Collapse whitespace at line ends around tags and attributes (`trim_attribute_space`).
+    /// Collapse whitespace at line ends around tags and attributes.
     pub trim_attribute_space: bool,
-    /// `data-tal-*` style attributes (`enable_data_attributes`).
+    /// `data-tal-*` style attributes.
     pub enable_data_attributes: bool,
-    /// `${...}` in comments (`enable_comment_interpolation`).
+    /// `${...}` in comments.
     pub enable_comment_interpolation: bool,
-    /// Undeclared namespace prefixes are errors (`restricted_namespace`).
+    /// Undeclared namespace prefixes are errors.
     pub restricted_namespace: bool,
-    /// Expression syntax errors raise at compile time (`strict`); otherwise they raise when
-    /// the expression is reached at render time.
+    /// Expression syntax errors raise at compile time; otherwise they raise when the expression
+    /// is reached at render time.
     pub strict: bool,
-    /// chameleon-rs, opt-in: a start tag that is never closed is a `ParseError` when it
-    /// carries TAL, METAL or i18n attributes or is in one of their namespaces (HTML void
-    /// elements excepted). Chameleon builds an empty element and goes on.
+    /// Not in Chameleon, which builds an empty element and goes on: a start tag that is never
+    /// closed is a `ParseError` when it carries TAL, METAL or i18n attributes or is in one of
+    /// their namespaces (HTML void elements excepted).
     pub strict_tags: bool,
     /// The private-use block the source's lone surrogates were mapped to
     /// ([`crate::surrogates`]); a character reference to a lone surrogate decodes into it.

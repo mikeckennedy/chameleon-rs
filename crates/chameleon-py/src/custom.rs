@@ -3,7 +3,7 @@
 // `assign_bool`, `emit_bool`), modified: a custom expression type's sub-expressions are
 // compiled natively and called from its Python code through `SubEval`.
 
-//! Custom expression types (D11): a user's `expression_types` entry runs at compile time and
+//! Custom expression types: a user's `expression_types` entry runs at compile time and
 //! returns Python AST statements, which `chameleon_rs._bridge` turns into a function. The
 //! sub-expressions it asked the engine for (`engine.parse(s).assign_value(target)`) are
 //! compiled here, natively, and its code evaluates them through a [`SubEval`] handle.
@@ -16,7 +16,9 @@ use pyo3::types::{PyDict, PyString};
 use pyo3::{PyTraverseError, PyVisit};
 
 use crate::convert::convert_text;
-use crate::expr::{Cx, Expr, FrameCx, RenderCtx, TextConv, eval};
+use crate::eval::eval;
+use crate::expr::{Expr, TextConv};
+use crate::render::{Cx, Namespace, RenderCtx, SavedFrame};
 use crate::scope::Scope;
 
 /// What the custom code asked for a sub-expression.
@@ -37,8 +39,8 @@ pub(crate) struct Sub {
     pub(crate) kind: SubKind,
 }
 
-/// Without recursing, as a site (`Site`'s `Drop`): the last owner of shared sub-expressions
-/// may be another site's.
+/// Without recursing, as `Site`'s `Drop`: the sub-expressions are shared, so their last owner
+/// may be a [`SubEval`], and then no site's drop takes them apart.
 impl Drop for Sub {
     fn drop(&mut self) {
         self.expr.dismantle();
@@ -80,22 +82,15 @@ impl Custom {
     pub(crate) fn eval<'py>(&self, cx: &Cx<'_, 'py>) -> PyResult<Bound<'py, PyAny>> {
         let py = cx.scope.py();
         let rcontext = cx.rcontext();
-        let serial = cx.frame.serial;
-        let namespace =
-            cx.render.namespaces.borrow().iter().rev().find(|(k, _)| *k == serial).map(|(_, ns)| ns.clone().unbind());
+        let namespace = cx.render.namespace(cx.frame.serial).map(|ns| ns.map(Bound::unbind));
         let sub = SubEval {
             subs: Arc::clone(&self.subs),
             scope: cx.scope.clone().unbind(),
             rcontext: rcontext.clone().unbind(),
-            marker: cx.marker().clone().unbind(),
             defaults: cx.defaults().map(|d| d.clone().unbind()),
             builtins: cx.builtins().clone().unbind(),
-            serial,
             namespace,
-            domain: cx.frame.domain.as_ref().map(|d| d.clone().unbind()),
-            context: cx.frame.context.as_ref().map(|c| c.clone().unbind()),
-            target_language: cx.frame.target_language.clone().unbind(),
-            helpers: cx.frame.helpers.as_ref().map(|h| h.unbind()),
+            frame: cx.frame.save(),
         };
         self.func.bind(py).call1((cx.scope, rcontext, cx.marker(), cx.builtins(), sub))
     }
@@ -107,45 +102,34 @@ pub(crate) struct SubEval {
     subs: Arc<[Sub]>,
     scope: Py<Scope>,
     rcontext: Py<PyDict>,
-    marker: Py<PyAny>,
+    /// The defaults and builtins of the frame's render (a native partial's own).
     defaults: Option<Py<PyDict>>,
     builtins: Py<PyDict>,
-    serial: u64,
     /// The frame's code-block namespace, if it has one: a sub-expression reads the names a
     /// `<?python ?>` block defined (a `def`, an import) from it, as any other expression.
-    namespace: Option<Py<PyDict>>,
-    domain: Option<Py<PyString>>,
-    context: Option<Py<PyString>>,
-    target_language: Py<PyAny>,
-    helpers: Option<crate::expr::HelpersPy>,
+    namespace: Option<Namespace<Py<PyDict>>>,
+    frame: SavedFrame,
 }
 
 #[pymethods]
 impl SubEval {
     fn __call__<'py>(&self, py: Python<'py>, index: usize) -> PyResult<Bound<'py, PyAny>> {
         let sub = self.subs.get(index).ok_or_else(|| PyIndexError::new_err("sub-expression index"))?;
+        let frame = self.frame.bind(py);
         let render = RenderCtx::new(
-            self.marker.bind(py).clone(),
+            frame.marker.clone(),
             self.defaults.as_ref().map(|d| d.bind(py).clone()),
             self.builtins.bind(py).clone(),
         );
         let _ = render.rcontext.set(self.rcontext.bind(py).clone());
         if let Some(ns) = &self.namespace {
-            render.namespaces.borrow_mut().push((self.serial, ns.bind(py).clone()));
+            render.namespaces.borrow_mut().push(Namespace {
+                serial: ns.serial,
+                names: ns.names.bind(py).clone(),
+                inherited: ns.inherited,
+            });
         }
-        let scope = self.scope.bind(py);
-        let frame = FrameCx {
-            builtins: Some(self.builtins.bind(py).clone()),
-            unit: 0,
-            target: None,
-            marker: render.marker.clone(),
-            serial: self.serial,
-            domain: self.domain.as_ref().map(|d| d.bind(py).clone()),
-            context: self.context.as_ref().map(|c| c.bind(py).clone()),
-            target_language: self.target_language.bind(py).clone(),
-            helpers: self.helpers.as_ref().map(|h| Box::new(h.bind(py))),
-        };
-        let cx = Cx { scope, render: &render, frame: &frame };
+        let cx = Cx { scope: self.scope.bind(py), render: &render, frame: &frame };
         let value = eval(&sub.expr, &cx)?;
         match &sub.kind {
             SubKind::Value => Ok(value),
@@ -163,24 +147,13 @@ impl SubEval {
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         visit.call(&self.scope)?;
         visit.call(&self.rcontext)?;
-        visit.call(&self.marker)?;
         visit.call(&self.builtins)?;
-        visit.call(&self.target_language)?;
         if let Some(ns) = &self.namespace {
-            visit.call(ns)?;
-        }
-        if let Some(d) = &self.domain {
-            visit.call(d)?;
-        }
-        if let Some(c) = &self.context {
-            visit.call(c)?;
-        }
-        if let Some(h) = &self.helpers {
-            h.traverse(&visit)?;
+            visit.call(&ns.names)?;
         }
         if let Some(d) = &self.defaults {
             visit.call(d)?;
         }
-        Ok(())
+        self.frame.traverse(&visit)
     }
 }

@@ -92,7 +92,7 @@ def test_the_setting_is_part_of_the_cache_digest() -> None:
     plain = chameleon_rs.PageTemplate(body)
     strict = chameleon_rs.PageTemplate(body, strict_tags=True)
     assert plain.digest(body, []) != strict.digest(body, [])
-    # Off, the digest is what it was before the setting existed.
+    # Off, it leaves the digest alone, so the default digest stays Chameleon's.
     assert chameleon_rs.PageTemplate(body, strict_tags=False).digest(body, []) == plain.digest(body, [])
 
 

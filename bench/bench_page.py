@@ -1,9 +1,9 @@
 """
-App-shaped page benchmark (Phase 10): a page that fills a layout macro's slots (through
-`load:`), with a navigation loop, a signed-in user block, helper calls (`cache_id`,
-`format_date`), `structure:` and `__html__` values, and a list of 50 episode cards with
-nested loops and attribute chains. Two variants: the cards inline, and each card through
-`render_partial` (chameleon_partials for Chameleon; the built-in for chameleon_rs). Outputs are asserted identical first.
+App-shaped page benchmark: a page that fills a layout macro's slots (through `load:`), with a
+navigation loop, a signed-in user block, helper calls, `structure:` and `__html__` values, and a
+list of 50 episode cards with nested loops and attribute chains: the cards inline, and each card
+through `render_partial` (chameleon_partials for Chameleon, the built-in for chameleon_rs). Then a
+report of 1,000 rows. Outputs are asserted identical first.
 
 Build first:  make build-release
 Run:          venv/bin/python bench/bench_page.py [--runs 3] [--episodes 50]
@@ -93,7 +93,7 @@ MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 
 
 
 def format_date(d: datetime.date) -> str:
-    # Not `strftime`, which costs more than the rest of a card (time.strftime's locale work).
+    # Not `strftime`: its locale work costs more than the rest of a card.
     return f'{MONTHS[d.month - 1]} {d.day:02d}, {d.year}'
 
 

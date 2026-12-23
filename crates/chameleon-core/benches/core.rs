@@ -1,8 +1,8 @@
-//! Micro-benchmarks of the core's hot paths (plan.md, "How speed is measured"): escaping,
-//! the tokenizer, and the VM loop over a toy runtime (no Python: the cost of the VM's own
-//! dispatch, text, attribute and loop instructions).
+//! Micro-benchmarks of the core's hot paths: escaping, the tokenizer, and the VM loop over a
+//! toy runtime (no Python: the cost of the VM's own dispatch, text, attribute and loop
+//! instructions).
 //!
-//! Run: `cargo bench -p chameleon-core` (numbers recorded in plan.md, Phase 6a).
+//! Run: `cargo bench -p chameleon-core`.
 
 use std::hint::black_box;
 use std::sync::Arc;
@@ -142,6 +142,10 @@ impl Eval for Toy {
         false
     }
 
+    fn is_none(&mut self, _value: &V) -> bool {
+        false
+    }
+
     fn truthy(&mut self, value: &V) -> Result<bool, String> {
         Ok(!matches!(value, V::None))
     }
@@ -228,6 +232,10 @@ impl Attrs for Toy {
 
     fn case_compare(&mut self, _value: &V, _switch: Option<&V>) -> Result<V, String> {
         Ok(V::Unit)
+    }
+
+    fn missing_switch(&mut self, _case: ExprId) -> String {
+        "no switch".to_owned()
     }
 }
 

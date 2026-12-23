@@ -21,9 +21,8 @@ makes ``import chameleon_flask`` give this module)::
   the process-wide configuration (the same as ``chameleon_rs.configure``, so it also tells
   ``render_partial`` where templates live), or with ``app=`` one for that Flask app, kept in
   ``app.extensions['chameleon_rs']`` and used while it handles a request. ``global_init``
-  is chameleon-flask's call: it configures the views only, as it always did (partials keep
-  the folder ``register_extensions`` gave them), and its ``cache_init=True`` ignores a second
-  call.
+  is chameleon-flask's call: it configures the views only (partials keep the folder
+  ``register_extensions`` gave them), and its ``cache_init=True`` ignores a second call.
 - ``@template``, ``@template()``, ``@template('home/index.pt', content_type=...,
   status_code=...)`` (``mimetype=`` is accepted too): renders what the view returns (a
   ``dict``, any ``Mapping``, a dataclass or a Pydantic-like model) and builds a
@@ -78,8 +77,8 @@ __all__ = [
 
 EXTENSION = 'chameleon_rs'
 
-# chameleon-flask's module state: the configured folder (or 'templates', which a bare
-# `@template` falls back to when nothing was configured before the view was decorated).
+# chameleon-flask's module state, the folder a bare `@template` looks in: the configured one, or
+# 'templates' when a view was decorated before anything was configured.
 template_path: Optional[str] = None
 
 # Fallback name matching for Response implementations that predate the shared werkzeug base class.
@@ -114,7 +113,7 @@ class FlaskChameleonGenericException(ErrorPage, FlaskChameleonException):
     ``template_data``) and ``status_code``."""
 
 
-class _Flask(_views.Integration):
+class FlaskIntegration(_views.Integration):
     name = 'flask'
     module = __name__
     error = FlaskChameleonException
@@ -141,7 +140,7 @@ class _Flask(_views.Integration):
         return isinstance(value, werkzeug.sansio.response.Response) or str(type(value)) in response_classes
 
     def make_response(self, html: str, content_type: str, status_code: int) -> flask.Response:
-        return _response(html, content_type, status_code)
+        return html_response(html, content_type, status_code)
 
     def routes(self, app: Any) -> Iterator[tuple[Any, str]]:
         rules: dict[str, list[str]] = {}
@@ -157,9 +156,9 @@ class _Flask(_views.Integration):
             raise TypeError(msg)
 
     def watch(self, app: Any, check: Callable[[], None]) -> None:
-        # Quart: when the app starts serving (`before_serving`), and before its first request
-        # (the test client does not serve). Flask has no start event: before its first request,
-        # through a one-shot `wsgi_app` wrapper that puts the original back once the check passed.
+        # Quart: when the app starts serving, and before its first request because the test
+        # client does not serve. Flask has no start event, so only before its first request. The
+        # wrappers put the original app back once the check passed.
         if hasattr(app, 'before_serving') and hasattr(app, 'asgi_app'):
 
             async def serving() -> None:
@@ -188,7 +187,7 @@ class _Flask(_views.Integration):
         app.wsgi_app = guard
 
 
-_flask = _Flask()
+integration = FlaskIntegration()
 
 
 def configure(
@@ -202,15 +201,17 @@ def configure(
 ) -> None:
     """Configures where templates live and how they load: for the whole process (the same as
     ``chameleon_rs.configure``: for views and for ``render_partial``), or, with ``app``, for that
-    Flask app's views only (stored in ``app.extensions['chameleon_rs']``). Settings left out keep
-    their current values.
+    Flask app's views only (stored in ``app.extensions['chameleon_rs']``; a ``render_partial``
+    called from Python code still uses the process-wide folder). Settings left out keep their
+    current values, and with only ``app`` given nothing is stored: the app's views keep
+    following the process-wide configuration.
 
     With ``app``, the app also checks its views (Flask has no startup hook: before its first
     request; Quart: when it starts serving, and before its first request): a view registered by
     its route before ``@template`` wrapped it (``@template`` written above ``@app.route``) raises
-    ``chameleon_rs.web.DecoratorOrderError``. ``check_order=False`` turns that off, for an app
-    whose routes call a function raw that is also used through a ``@template`` wrapper not
-    routed on this app (call ``check_views(app, ignore=[...])`` in a test instead).
+    ``chameleon_rs.web.DecoratorOrderError``. ``check_order=False`` turns the check off, for an
+    app that routes an undecorated function on purpose while its ``@template`` wrapper is used
+    elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
     Raises ``TypeError`` if ``app`` is not a Flask or Quart application.
 
     ``builtins``: names every template can use without the view passing them (pages and
@@ -220,8 +221,12 @@ def configure(
     Raises ``FlaskChameleonException`` if the folder is missing or not a directory.
     """
     if app is not None:
-        _flask.check_app(app)
-        base = app.extensions.get(EXTENSION) or _settings.views['flask']
+        integration.check_app(app)
+        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
+            if check_order:
+                integration.watch_app(app)
+            return
+        base = app.extensions.get(EXTENSION) or _settings.views['flask'] or _settings.partials
         app.extensions[EXTENSION] = _settings.build(
             template_folder,
             auto_reload,
@@ -231,17 +236,16 @@ def configure(
             error=FlaskChameleonException,
         )
         if check_order:
-            _flask.watch_app(app)
+            integration.watch_app(app)
         return
-    settings = _settings.build(
+    _settings.configure_view(
+        'flask',
         template_folder,
-        auto_reload,
-        restricted_namespace,
+        auto_reload=auto_reload,
+        restricted_namespace=restricted_namespace,
         builtins=builtins,
-        base=_settings.views['flask'] or _settings.partials,
         error=FlaskChameleonException,
     )
-    _settings.install(partials_settings=settings, views_settings={'flask': settings})
 
 
 def global_init(
@@ -258,17 +262,16 @@ def global_init(
     the views' folder is configured does nothing. ``app``: check that app's views before its
     first request, as ``configure(app=...)`` does (the settings stay process-wide;
     ``check_order=False`` turns the check off)."""
-    if app is not None:
-        _flask.check_app(app)
-    _flask.global_init(template_folder, auto_reload, cache_init, restricted_namespace)
-    if app is not None and check_order:
-        _flask.watch_app(app)
+    integration.global_init(
+        template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
+    )
 
 
 def clear() -> None:
-    """Forgets the views' process-wide configuration, so a later ``configure()`` /
-    ``global_init()`` starts afresh. Mostly useful in tests."""
-    _flask.clear()
+    """Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes
+    effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every
+    template stay: ``chameleon_rs.clear()`` resets everything, between tests for example."""
+    integration.clear()
 
 
 def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
@@ -279,27 +282,18 @@ def check_views(app: Any, ignore: Iterable[Any] = ()) -> None:
     It cannot tell the mistake from a function routed raw on purpose whose ``@template``
     wrapper is used elsewhere (called from another view, or routed on another app): list such
     functions in ``ignore``."""
-    _flask.check_app(app)
-    _flask.check_views(app, ignore)
+    integration.check_app(app)
+    integration.check_views(app, ignore)
 
 
-def _sync() -> None:
-    # Called by `_settings.install`: chameleon-flask's `template_path` module state.
+def sync_template_path() -> None:
+    # `_settings.install` calls this after every change.
     global template_path
-    template_path = _flask.template_path()
+    template_path = integration.template_path()
 
 
-_settings.listeners[__name__] = _sync
-_sync()  # configured before this module was imported: the legacy global already says so
-
-
-def _current_settings() -> Optional[_settings.Settings]:
-    """The configuration for this request: its app's, else the process-wide one."""
-    return _flask.settings()
-
-
-def _page(template_file: str) -> Any:
-    return _flask.page(template_file)
+_settings.listeners[__name__] = sync_template_path
+sync_template_path()  # for a configuration made before this module was imported
 
 
 def render(template_file: str, **template_data: Any) -> str:
@@ -307,13 +301,13 @@ def render(template_file: str, **template_data: Any) -> str:
 
     Raises ``FlaskChameleonException`` if nothing is configured.
     """
-    return _flask.render(template_file, template_data)
+    return integration.render(template_file, template_data)
 
 
 async def render_async(template_file: str, **template_data: Any) -> str:
     """``render`` as a coroutine: the template's ``render_async``, which awaits awaitable
     values where the template uses them (see ``PageTemplate.render_async``)."""
-    return await _flask.render_async(template_file, template_data)
+    return await integration.render_async(template_file, template_data)
 
 
 def response(
@@ -323,9 +317,9 @@ def response(
     **template_data: Any,
 ) -> flask.Response:
     """Renders a template to a ``flask.Response``. (Unlike ``@template``, ``mimetype`` is not a
-    keyword here: as in chameleon-flask, every other keyword is the model.)"""
+    keyword here: as in chameleon-flask, every other keyword goes to the model.)"""
     html = render(template_file, **template_data)
-    return _response(html, content_type, status_code)
+    return html_response(html, content_type, status_code)
 
 
 async def response_async(
@@ -336,13 +330,12 @@ async def response_async(
 ) -> flask.Response:
     """``response`` as a coroutine, rendering with ``render_async``."""
     html = await render_async(template_file, **template_data)
-    return _response(html, content_type, status_code)
+    return html_response(html, content_type, status_code)
 
 
-def _response(html: str, content_type: str, status_code: int) -> flask.Response:
-    # Flask encodes the `str` as UTF-8: a text type says so, as Flask's own `render_template`
-    # responses do (`text/html; charset=utf-8`), so browsers never have to guess the encoding.
-    # chameleon-flask sent `text/html` alone. A type that names a charset is kept as given.
+def html_response(html: str, content_type: str, status_code: int) -> flask.Response:
+    # Flask encodes the `str` as UTF-8, and a text type says so, as Flask's own `render_template`
+    # responses do. chameleon-flask sends `text/html` alone, which leaves browsers to guess.
     if content_type.startswith('text/') and 'charset' not in content_type.lower():
         content_type = f'{content_type}; charset=utf-8'
     return flask.Response(response=html, content_type=content_type, status=status_code)
@@ -409,7 +402,7 @@ def template(
     content_type = mimetype or content_type
 
     def response_inner(f: Callable[..., Any]) -> Callable[..., Any]:
-        return _flask.decorate(f, template_file, content_type, status_code, concurrent, offload)
+        return integration.decorate(f, template_file, content_type, status_code, concurrent, offload)
 
     return response_inner(wrapped_function) if wrapped_function else response_inner
 
@@ -445,8 +438,7 @@ def generic_error(template_file: str, status_code: int, template_data: Optional[
     raise FlaskChameleonGenericException(template_file, status_code, msg, template_data)
 
 
-# chameleon-flask's submodules (`chameleon_flask.engine`, `chameleon_flask.exceptions`) are
-# this module (`chameleon_rs.compat.install()` maps their names here).
+# `chameleon_flask.engine` and `chameleon_flask.exceptions` are this module (`compat.INTEGRATIONS`).
 engine = exceptions = sys.modules[__name__]
 
 __author__ = 'Michael Kennedy <michael@talkpython.fm>'

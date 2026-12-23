@@ -1,16 +1,14 @@
-"""`chameleon_rs.flask` (Phase 9): chameleon-flask's API built in. Each case runs the same view
+"""`chameleon_rs.flask`: chameleon-flask's API built in. Each differential case runs the same view
 through the original chameleon-flask (pinned clone in temp/, on stock Chameleon) and through
-`chameleon_rs.flask`, and compares the response (body, status, headers) or the exception."""
+`chameleon_rs.flask`. Then what chameleon-flask does not have."""
 
 from __future__ import annotations
 
 import asyncio
 import dataclasses
-import functools
 import importlib
 import re
 import sys
-import types
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -23,6 +21,7 @@ flask = pytest.importorskip('flask')
 import chameleon_rs
 import chameleon_rs.flask as ours
 import chameleon_rs.web
+from asyncviews import as_async
 
 ORIGINAL = Path(__file__).resolve().parents[2] / 'temp' / 'chameleon-flask'
 
@@ -81,8 +80,7 @@ def result(module: ModuleType, make_view: Callable[[ModuleType], Callable[..., A
             resp = asyncio.run(resp)
     except Exception as e:  # noqa: BLE001 - comparing exceptions across implementations
         return ('raise', type(e).__name__, re.sub(r'0x[0-9a-f]+', '0x?', str(e)))
-    # Ours names the charset of a text type (`test_text_responses_name_their_charset`);
-    # chameleon-flask sent the bare type.
+    # Ours names the charset of a text type; chameleon-flask sends the bare type.
     content_type = (resp.headers.get('Content-Type') or '').removesuffix('; charset=utf-8')
     return ('ok', type(resp).__name__, resp.status_code, content_type, resp.get_data(as_text=True))
 
@@ -396,7 +394,7 @@ def test_flask_app_with_async_view(folder: Path) -> None:
 
 
 def test_async_views_render_with_render_async(folder: Path) -> None:
-    # A value the view returns that is awaitable is awaited where the template uses it.
+    # An awaitable value in the model is awaited where the template uses it.
     app = flask.Flask('c')
 
     async def later(value: Any) -> Any:
@@ -441,7 +439,7 @@ def test_render_async_and_response_async(folder: Path) -> None:
     ],
 )
 def test_text_responses_name_their_charset(folder: Path, given: str, sent: str) -> None:
-    # As Flask's own `render_template` responses: browsers never guess the encoding.
+    # As Flask's own `render_template` responses do, so browsers never guess the encoding.
     app = flask.Flask('charset')
 
     @app.get('/')
@@ -452,39 +450,10 @@ def test_text_responses_name_their_charset(folder: Path, given: str, sent: str) 
     assert app.test_client().get('/').content_type == sent
 
 
-def _async_copy(f: Callable[..., Any]) -> Callable[..., Any]:
-    @functools.wraps(f)
-    async def view(*args: Any, **kwargs: Any) -> Any:
-        await asyncio.sleep(0)
-        value = f(*args, **kwargs)
-        return await value if asyncio.iscoroutine(value) else value
-
-    return view
-
-
-def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[[ModuleType], Callable[..., Any]]:
-    """The case with every view the decorator gets made an async view."""
-
-    def make(fc: ModuleType) -> Callable[..., Any]:
-        real = fc.template
-
-        def template(*args: Any, **kwargs: Any) -> Any:
-            if len(args) == 1 and callable(args[0]) and not kwargs:
-                return real(_async_copy(args[0]))
-            decorator = real(*args, **kwargs)
-            return lambda f: decorator(_async_copy(f))
-
-        proxy = types.SimpleNamespace(**{n: getattr(fc, n) for n in dir(fc) if not n.startswith('__')})
-        proxy.template = template
-        return make_view(proxy)  # ty: ignore[invalid-argument-type] - a stand-in module
-
-    return make
-
-
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])
 def test_async_views_same_as_chameleon_flask(folder: Path, theirs: ModuleType, make_view: Callable[..., Any]) -> None:
-    # Every case as an async view: ours renders with render_async, chameleon-flask renders
-    # synchronously; with no awaitable value the responses are the same.
+    # Ours renders with render_async, chameleon-flask synchronously; with no awaitable value the
+    # responses are the same.
     same(as_async(make_view), theirs, '<x>')
 
 
@@ -518,7 +487,7 @@ def test_concurrent_false_turns_a_page_setting_off(folder: Path) -> None:
         '<ul><tal:x repeat="i items">${render_partial("shared/_p.pt", v=fetch(i))}</tal:x></ul>'
     )
     app = flask.Flask('f')
-    page = ours._page('home/cards2.pt')
+    page = ours.integration.page('home/cards2.pt')
     page.concurrent = True
 
     async def fetch(i: int) -> int:
@@ -728,3 +697,33 @@ def test_flask_escape_hatch_and_app_type(folder: Path) -> None:
     assert app.test_client().get('/html').get_data(as_text=True) == '<h1>Hello 2 -!</h1>'
     with pytest.raises(TypeError, match='Flask or Quart application, not Blueprint'):
         ours.configure(app=flask.Blueprint('b', __name__))
+
+
+def test_app_alone_checks_the_order_and_stores_nothing(folder: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
+    app = misordered_flask_app()  # calls `configure(app=app)`
+    assert ours.EXTENSION not in app.extensions
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError):
+        app.test_client().get('/fine')
+
+    app = flask.Flask('follows')
+    ours.configure(app=app)
+
+    @app.get('/')
+    @ours.template('home/index.pt')
+    def index() -> Any:
+        return {'a': 1}
+
+    assert app.test_client().get('/').get_data(as_text=True) == '<h1>Hello 1 -!</h1>'
+    # The app follows the process-wide folder, whenever that is set.
+    other = tmp_path_factory.mktemp('other')
+    (other / 'home').mkdir()
+    (other / 'home' / 'index.pt').write_text('<h2>${a}</h2>')
+    chameleon_rs.configure(template_folder=str(other))
+    assert app.test_client().get('/').get_data(as_text=True) == '<h2>1</h2>'
+
+
+def test_app_alone_needs_no_folder_yet() -> None:
+    chameleon_rs.clear()
+    app = flask.Flask('early')
+    ours.configure(app=app)
+    assert ours.EXTENSION not in app.extensions

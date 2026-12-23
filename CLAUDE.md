@@ -4,9 +4,9 @@ A Rust re-implementation of Python's Chameleon page template engine, shipped as 
 package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Chameleon
 (95%+ of its test suite, byte-identical output on real sites) and much faster.
 
-- Decisions: `docs/architecture.md`. Build plan and completed phases: `docs/plan.md`. Current feature plans (`plans/01-upstream-bugs.md`, `plans/02-zope-integration.md`): `plans/`. Historical feature notes: `docs/vision.md`.
+- Decisions: `docs/architecture.md`. Build plan and completed phases: `docs/plan.md`. Current plans (`plans/01-upstream-bugs.md`, `plans/02-zope-integration.md`, `plans/03-release-1.0.md`): `plans/`. Historical feature notes: `docs/vision.md`.
 - Reference implementation: `temp/chameleon` (gitignored clone of malthe/chameleon at
-  `71e32cc`, installed editable in `venv`). When behavior is unclear, read it and run it.
+  `40f8403`, installed editable in `venv`). When behavior is unclear, read it and run it.
 - Chameleon's test suite is vendored unmodified in `tests/upstream/chameleon_tests`. Never
   edit those files; adapt the harness (`tests/upstream/conftest.py`) instead.
 
@@ -35,7 +35,11 @@ package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Ch
   plus the first four again against the built-in modules (`chameleon_rs.fastapi`, `.flask`, `.robyn`, `.partials`).
 - `make bench`: baseline benchmarks.
 - `make docs`: build the Great Docs documentation site into `site/` (`make docs-serve` to preview).
-- `make release-local`: build macOS/Linux release wheels and sdist into `dist/`.
+- `make release-check`: everything to run before a release (no GitHub workflow runs tests on a push
+  or pull request); `make test-matrix` on the mini covers the other Pythons and Linux.
+- Releases: `docs/releasing.md`. Pushing `release` builds on GitHub, pushing a `v*` tag publishes to
+  PyPI (irreversible: only when Michael says so). `make release-local` builds macOS/Linux wheels and
+  the sdist into `dist/`, the fallback.
 
 ## Conventions
 
@@ -44,6 +48,8 @@ package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Ch
 - Files that port Chameleon logic start with a comment naming the source file and noting it
   was modified (license requirement).
 - Positions shown to Python users are code-point offsets, not byte offsets.
+- The public API is frozen for 1.x (`user_guide/stability.qmd`, `tests/python/test_public_api.py`):
+  add names and optional arguments, never remove or change one.
 - Default behavior must match Chameleon exactly; new capabilities (async, concurrency) are
   opt-in.
 - No runtime Python dependencies, ever: the package imports only the standard library and must

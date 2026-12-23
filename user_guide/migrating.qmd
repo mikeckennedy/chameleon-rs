@@ -23,7 +23,7 @@ longer needed.
 | `from litestar_chameleon import ChameleonTemplateEngine` | `from chameleon_rs.litestar import ChameleonEngine`, and return `chameleon_rs.litestar.Template` |
 | `chameleon_partials.render_partial(path, **m).html_text` | `chameleon_rs.render_partial(path, **m).html_text` |
 | `except chameleon_partials.PartialsException`, `except chameleon_flask.exceptions.FlaskChameleonException` | Still work. `except chameleon_rs.web.TemplateError` catches both |
-| `has_registered_extensions = False` in test teardown | `chameleon_rs.partials.clear()` |
+| `has_registered_extensions = False` in test teardown | `chameleon_rs.clear()`, which resets every setting |
 
 ## chameleon_partials
 
@@ -86,7 +86,8 @@ call sites as they are, import it `as chameleon_flask` instead. New in chameleon
 - `configure()` also sets the partials folder, so you need only one setup call.
 - `error(template_file, status_code=500, **data)` renders any error page.
 - Views can return mappings, dataclasses and Pydantic models, not only `dict`.
-- `configure(..., app=app)` gives one app its own configuration.
+- `configure(app=app)` checks the decorator order, and with a folder too it gives that app its own
+  configuration.
 
 See [Flask and Quart](flask.qmd).
 

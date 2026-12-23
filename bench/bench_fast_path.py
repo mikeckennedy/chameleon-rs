@@ -1,24 +1,22 @@
 """
-D4's revisit criterion, re-measured with the real expression layer (docs/architecture.md, D4):
-revisit if a fallback-only build meets both the inline (0.6 us) and partial (0.8 us) targets,
-or if the fast path saves less than 20 ns per expression on the benchmark mix.
+What the Rust fast path for expressions saves (docs/architecture.md, "Expressions"). Reconsider it if
+a build without it meets both the inline (0.6 us) and partial (0.8 us) targets, or if it saves less
+than 20 ns per expression on the benchmark mix.
 
-"Fallback only" compiles every Python expression to the exact fallback (a Python function
-built with Chameleon's rewriting), through the private `_fast_path=False` template option.
-Native `render_partial` frames stay native in both builds (they are frames, not expression
-evaluation); their keyword arguments are single names.
+"Fallback only" compiles every Python expression to a Python function built with Chameleon's
+rewriting, through the private `_fast_path=False` template option. `render_partial` frames stay
+native in both.
 
 Build first:  make build-release
-Run:          venv/bin/python bench/bench_d4.py [--runs 3]
+Run:          venv/bin/python bench/bench_fast_path.py [--runs 3]
 
 Per expression: an item renders eight copies of one expression; the time of an item with no
-expressions is subtracted and the rest divided by eight (spike 1's method, docs/spike-1.md).
+expressions is subtracted and the rest divided by eight.
 """
 
 import argparse
 import statistics
 import sys
-import timeit
 from pathlib import Path
 
 import chameleon_rs
@@ -26,6 +24,7 @@ import chameleon_rs
 sys.path.insert(0, str(Path(__file__).parent))
 from bench_render import make_videos
 from bench_skeleton import LISTING, PARTIAL_LISTING, TEMPLATES
+from timing import per_unit
 
 N = 500
 
@@ -40,8 +39,8 @@ EXPRESSIONS = [
 
 
 def per_item(fn) -> float:
-    number, _ = timeit.Timer(fn).autorange()
-    return min(timeit.repeat(fn, number=number, repeat=7)) / number / N * 1e9
+    """Nanoseconds per item: the fastest of seven repeats."""
+    return per_unit(fn, N)[0]
 
 
 def listing(fast: bool) -> chameleon_rs.PageTemplate:
@@ -49,8 +48,8 @@ def listing(fast: bool) -> chameleon_rs.PageTemplate:
 
 
 def partial_listing(fast: bool) -> chameleon_rs.PageTemplate:
-    # The partials themselves come from the configured folder's loader (fast path on): only the
-    # listing's own expressions change between the builds.
+    # The partials come from the configured folder's loader, always with the fast path: only the
+    # listing's own expressions change.
     chameleon_rs.configure(template_folder=str(TEMPLATES))
     return chameleon_rs.PageTemplate(PARTIAL_LISTING, _fast_path=fast)
 

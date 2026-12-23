@@ -1,29 +1,20 @@
-"""Lone surrogates in the template source (plan.md, Phase 8; architecture.md, Phase 8
-amendments): Chameleon renders them in text, attributes, `string:` and translations, and its
-Python expressions fail with `UnicodeEncodeError`. chameleon-rs maps them onto a private-use
-block the source does not use and back; every case here is compared with Chameleon.
+"""Lone surrogates in the template source: Chameleon renders them in text, attributes, `string:` and
+translations, and its Python expressions fail with `UnicodeEncodeError`. chameleon-rs maps them onto
+a private-use block the source does not use, and back.
 """
 
 from __future__ import annotations
 
-import re
 from typing import Any
 
 import chameleon
 import chameleon_rs
 import pytest
 from chameleon_rs import exc
+from outcomes import canon
 
 S = '\ud800'
 T = '\udfff'
-
-
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-
-
-def canon(text: str) -> str:
-    """Object addresses and the package name differ between the engines (as in test_errors)."""
-    return ADDRESS.sub('0x?', text).replace('chameleon_rs.', 'chameleon.')
 
 
 def tr(msgid: Any, mapping: Any = None, default: Any = None, **kw: Any) -> str:
@@ -195,6 +186,14 @@ def test_no_free_private_use_block_is_refused() -> None:
     assert 'U+D800' in str(e.value)
     # One more free code point between two of them is enough.
     assert chameleon_rs.PageTemplate(f'<p>{S}</p>')() == f'<p>{S}</p>'
+
+
+def test_an_out_of_range_surrogate_block_is_refused() -> None:
+    from chameleon_rs import _native
+
+    for base in (0xF101, 0xFFFFF800, 0xFFFFFFFF):
+        with pytest.raises(ValueError, match='private-use block'):
+            _native.Program('<p/>', surrogate_base=base)
 
 
 def test_programs_with_and_without_surrogates_share_a_render() -> None:

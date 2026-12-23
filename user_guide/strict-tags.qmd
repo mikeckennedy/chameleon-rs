@@ -77,7 +77,9 @@ Chameleon unless you ask otherwise. Turn it on in whichever way suits you:
 
 - **For the whole process:** `chameleon_rs.configure(template_folder='templates', strict_tags=True)`.
   That covers `render_partial` and every framework integration, including the frameworks'
-  own `configure()` calls made afterwards.
+  own `configure()` calls made afterwards. It doesn't cover Starlette's `Templates` or
+  Litestar's `ChameleonEngine` when you give them a directory. Leave the directory out, and they
+  use this configuration.
 - **Without changing code:** set the environment variable `CHAMELEON_STRICT_TAGS=1`. This is
   handy in development and in tests. Together with `CHAMELEON_EAGER=1`, a test that loads
   every template catches these mistakes before they ship.

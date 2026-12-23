@@ -1,4 +1,4 @@
-//! The compile-time expression interface (D1).
+//! The compile-time expression interface.
 //!
 //! The core decides *where* expressions are (TAL attributes, `${...}` interpolation) and in
 //! what lexical context, but never parses them: an [`ExprCompiler`] supplied by the caller
@@ -81,9 +81,10 @@ pub struct ExprContext<'a> {
     pub engine: Engine<'a>,
 }
 
-/// The template-scope names an expression reads and writes (D9): what concurrent evaluation
-/// (an expression may start once the names it reads exist) and last-use analysis need. The
-/// resolve pass records one per expression site, by `ValueId`.
+/// The template-scope names an expression reads and writes. A macro or slot body can run without
+/// a copy of its caller's scope only if every expression in it is [`FreeVars::Known`] and writes
+/// none ([`Program::mark_scope_sharing`](crate::Program::mark_scope_sharing) has the other
+/// conditions).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum FreeVars {
     /// Anything: the expression uses `econtext` or `rcontext` as a value, or a custom
@@ -143,8 +144,7 @@ pub trait ExprCompiler {
     fn compile(&mut self, source: &Tok, cx: ExprContext<'_>) -> Result<ExprId, ExprCompileError<Self::Error>>;
 
     /// Whether [`candidate_bound`](Self::candidate_bound) may be asked about the `${...}` of
-    /// `text` (an interpolated text, whole): asked once per text, so a check of all of it
-    /// costs nothing per expression.
+    /// `text` (an interpolated text, whole). Asked once per text, so it may look at all of it.
     fn bounds_candidates(&self, text: &str) -> bool {
         let _ = text;
         false
@@ -157,8 +157,8 @@ pub trait ExprCompiler {
     /// the longest candidate that ends at or before it. `None`: nothing is known, every
     /// candidate is tried.
     ///
-    /// Without it a text of n interpolations compiles n candidates for each, every one as
-    /// long as the text: 2,000 `${a}` in one text node took 6 s (54 s in Chameleon).
+    /// Without it a text of n interpolations compiles up to n candidates for each, every one
+    /// up to as long as the text: seconds for a text node of 2,000 `${a}`.
     fn candidate_bound(&self, candidate: &str, cx: ExprContext<'_>) -> Option<usize> {
         let _ = (candidate, cx);
         None
@@ -169,6 +169,21 @@ pub trait ExprCompiler {
     /// blocks of another one bound are not its locals.
     fn begin_macro(&mut self) {}
 
+    /// Called before the expressions of a slot's fill are compiled. A fill is a function of
+    /// its own too, but one inside the function around it: it sees the names bound so far, and
+    /// those its own code blocks bind end with it ([`end_fill`](Self::end_fill)). Fills nest.
+    ///
+    /// # Errors
+    ///
+    /// When the names can't be copied; compiling then ends.
+    fn begin_fill(&mut self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    /// Called after the expressions of the fill the last [`begin_fill`](Self::begin_fill)
+    /// began. Not called if one of them doesn't compile, which ends the whole compile.
+    fn end_fill(&mut self) {}
+
     /// Parses and registers a `<?python ... ?>` code block (statements, not an expression).
     fn compile_code(&mut self, source: &Tok) -> Result<ExprId, ExprCompileError<Self::Error>>;
 
@@ -177,7 +192,7 @@ pub trait ExprCompiler {
     /// the moment the expression is reached (`ExpressionTransform.__call__`).
     fn deferred(&mut self, message: &str, token: &Tok) -> Result<ExprId, ExprCompileError<Self::Error>>;
 
-    /// The names expression `id` reads and writes (D9). Unknown means [`FreeVars::Dynamic`].
+    /// The names expression `id` reads and writes. Unknown means [`FreeVars::Dynamic`].
     fn free_vars(&self, id: ExprId) -> FreeVars {
         let _ = id;
         FreeVars::Dynamic

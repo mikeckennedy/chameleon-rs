@@ -3,8 +3,8 @@
 //! Patterns without lookaround or backreferences run on the `regex` crate, whose
 //! leftmost-first matches (and groups) are the ones Python's backtracking `re` reports.
 //! fancy-regex, which also has lookaround and backreferences, runs the full patterns as test
-//! references only (see [`compile`] for why). What differs is syntax and the meaning of the shorthand classes, so a
-//! pattern written for Python is translated before it is compiled:
+//! references only (see [`compile`] for why). The syntax and the meaning of the shorthand
+//! classes differ, so a pattern written for Python is translated before it is compiled:
 //!
 //! - `\s`, `\d`, `\w` (and `\S`, `\D`, `\W` outside classes) become explicit classes with
 //!   Python's code points ([`crate::pychars`]);
@@ -12,7 +12,6 @@
 //!   classes and set operations; Python treats them as literals);
 //! - outside a class, a `]` is escaped (a literal in Python);
 //! - `re.DOTALL` becomes the `s` flag.
-//!
 
 #[cfg(test)]
 use fancy_regex::{Regex, RegexBuilder};
@@ -101,11 +100,11 @@ pub(crate) fn translate(pattern: &str, dotall: bool) -> Result<String, String> {
 /// Compiles a Python pattern on fancy-regex (the test references). Panics only on a bad
 /// built-in pattern, which the unit tests compile; callers hold the result in a `LazyLock`.
 ///
-/// fancy-regex's backtracking VM has a fixed stack of 1,000,000 entries (not configurable in
-/// 0.19): a match that needs more fails with `StackOverflow` where Python's `re` succeeds.
-/// That is why production matching uses [`compile_plain`] (patterns without lookaround or
-/// backreferences) and hand-written matchers (the two that have them), and fancy-regex only
-/// checks them in tests, whose callers must treat its errors as errors.
+/// fancy-regex's backtracking VM has a fixed stack of 1,000,000 entries: a match that needs more
+/// fails with `StackOverflow` where Python's `re` succeeds. That is why production matching uses
+/// [`compile_plain`] (patterns without lookaround or backreferences) and hand-written matchers
+/// (the ones that have them), and fancy-regex only checks them in tests, whose callers must treat
+/// its errors as errors.
 #[cfg(test)]
 pub(crate) fn compile(pattern: &str, dotall: bool) -> Regex {
     let translated = translate(pattern, dotall).unwrap_or_else(|e| panic!("bad built-in pattern: {e}"));
@@ -116,7 +115,7 @@ pub(crate) fn compile(pattern: &str, dotall: bool) -> Regex {
 }
 
 /// Compiles a Python pattern that has no lookaround or backreferences on the `regex` crate:
-/// linear time, no stack, and the same match and groups a backtracking engine reports
+/// linear time, no stack to overflow, and the same match and groups as a backtracking engine
 /// (leftmost-first). Panics only on a bad built-in pattern, as [`compile`].
 pub(crate) fn compile_plain(pattern: &str, dotall: bool) -> regex::Regex {
     let translated = translate(pattern, dotall).unwrap_or_else(|e| panic!("bad built-in pattern: {e}"));

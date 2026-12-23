@@ -1,6 +1,6 @@
 // Generated from Python's `html.entities.name2codepoint` (the HTML 4 entity names that
 // Chameleon's `decode_htmlentities` uses, via utils.py `substitute_entity`). Sorted by name
-// for binary search. Regenerate with the snippet in `entities.rs` if Python ever changes it.
+// for binary search.
 
 pub(crate) const NAME_TO_CODEPOINT: [(&str, u32); 252] = [
     ("AElig", 198),
