@@ -461,7 +461,7 @@ exact, and the places where they change D2, D3 and D8. Every quirk below was fou
 by running the reference.
 
 - **D3 item 2, `tal:on-error` as built.** `Try { handler, name }` / `EndTry { end }` around the
-  body, the fallback after it. A runtime error unwinds (`unwind_error` in `vm.rs`): the
+  body, the fallback after it. A runtime error unwinds (`unwind_error` in `vm/run.rs`): the
   innermost `Try` entry of the *current frame* that catches it (`Runtime::is_catchable`:
   `Exception`, so `BaseException`s pass) wins; every unwind entry above it is **dropped
   without restoring** (`Define` and `Loop` backups too, so a failed body's defines and loop

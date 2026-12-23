@@ -199,11 +199,11 @@ pub struct Namespaces {
     parent: Option<Arc<Namespaces>>,
     /// What is set here: new prefixes in order, and prefixes of `parent` given a new value
     /// (with the span of their first declaration, the key object a dict keeps).
-    own: Vec<NsEntry>,
+    own: Vec<PrefixEntry>,
 }
 
 /// A prefix (its key object), where it was first declared, and its value.
-type NsEntry = (Option<Arc<str>>, Option<Span>, NsValue);
+type PrefixEntry = (Option<Arc<str>>, Option<Span>, NsValue);
 
 /// The prefixes in effect while [`parse`] runs, by prefix, so a lookup takes the same time at
 /// any depth. Walking up the maps' chain takes a step per enclosing declaration, which would
@@ -211,14 +211,14 @@ type NsEntry = (Option<Arc<str>>, Option<Span>, NsValue);
 #[derive(Default)]
 struct Scope {
     /// Each prefix's entries, innermost last (`xmlns="..."`'s in `default`).
-    default: Vec<NsEntry>,
-    named: HashMap<Arc<str>, Vec<NsEntry>>,
+    default: Vec<PrefixEntry>,
+    named: HashMap<Arc<str>, Vec<PrefixEntry>>,
     /// Per level of the stack, the prefixes it set.
     levels: Vec<Vec<Option<Arc<str>>>>,
 }
 
 impl Scope {
-    fn get(&self, prefix: Option<&str>) -> Option<&NsEntry> {
+    fn get(&self, prefix: Option<&str>) -> Option<&PrefixEntry> {
         match prefix {
             None => self.default.last(),
             Some(p) => self.named.get(p).and_then(|entries| entries.last()),
@@ -226,7 +226,7 @@ impl Scope {
     }
 
     /// A level for a map whose entries in `own` are set over the current ones.
-    fn push(&mut self, own: &[NsEntry]) {
+    fn push(&mut self, own: &[PrefixEntry]) {
         let mut level = Vec::with_capacity(own.len());
         for entry in own {
             match &entry.0 {
@@ -305,7 +305,7 @@ impl Namespaces {
         self.entry(prefix).map(|(_, _, ns)| ns)
     }
 
-    fn entry(&self, prefix: Option<&str>) -> Option<&NsEntry> {
+    fn entry(&self, prefix: Option<&str>) -> Option<&PrefixEntry> {
         let mut map = self;
         loop {
             if let Some(entry) = map.own.iter().find(|(p, _, _)| p.as_deref() == prefix) {
@@ -487,7 +487,7 @@ pub fn parse(src: &str, tokens: &[Span], options: &ParseOptions) -> Result<Vec<I
     let mut index: Vec<(Span, usize)> = Vec::new();
     let mut namespaces: Vec<Arc<Namespaces>> = vec![Arc::new(options.namespaces.clone())];
     let mut scope = Scope::default();
-    let root: Vec<NsEntry> =
+    let root: Vec<PrefixEntry> =
         options.namespaces.iter_spans().map(|(p, s, v)| (p.map(Arc::from), s, v.clone())).collect();
     scope.push(&root);
     let restricted = options.restricted_namespace;
@@ -546,11 +546,16 @@ pub fn parse(src: &str, tokens: &[Span], options: &ParseOptions) -> Result<Vec<I
 fn processing_instruction(src: &str, span: Span) -> Item {
     let token = span.text(src);
     let Some(c) = PROCESSING_INSTRUCTION.captures(token) else { return Item::Default(span) };
-    let group = |name: &str| c.name(name).map(|m| span.sub(m.start(), m.end()));
-    match (group("name"), group("text")) {
+    let base = span.start as usize;
+    match (group(&c, "name", base), group(&c, "text", base)) {
         (Some(name), Some(text)) => Item::ProcessingInstruction { span, name, text },
         _ => Item::Default(span),
     }
+}
+
+/// The span of a named group, relative to `base`.
+fn group(c: &regex::Captures<'_>, name: &str, base: usize) -> Option<Span> {
+    c.name(name).map(|m| Span::new(base + m.start(), base + m.end()))
 }
 
 /// `parse_tag`: `match_tag`, then `update_namespace` and `unpack_attributes`. `namespaces` is
@@ -635,11 +640,6 @@ fn parse_tag(
 
 /// Attribute count from which `parse_tag` indexes `ns_attrs` instead of scanning it.
 const INDEX_FROM: usize = 16;
-
-/// The span of a named group, relative to `base`.
-fn group(c: &regex::Captures<'_>, name: &str, base: usize) -> Option<Span> {
-    c.name(name).map(|m| Span::new(base + m.start(), base + m.end()))
-}
 
 /// `match_tag`: the `match_tag_prefix_and_name` regex, then `match_single_attribute` with
 /// `finditer` over the rest of the token.

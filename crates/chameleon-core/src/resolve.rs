@@ -16,7 +16,7 @@
 
 use crate::error::{CompileError, ErrorKind};
 use crate::escape::Escape;
-use crate::expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId, FreeVars};
+use crate::expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId};
 use crate::interpolate::{Implicit, Part, interpolate};
 use crate::nodes::{Attr, AttrValue, AttrsId, Interp, Node, Translation, Tree, Value, ValueId};
 use crate::options::Options;
@@ -35,13 +35,10 @@ pub(crate) enum Resolved {
     Parts(Vec<Part>, Option<Implicit>),
 }
 
-/// The compiled expressions of a tree and their analyses, indexed by [`ValueId`].
+/// The compiled expressions of a tree, indexed by [`ValueId`].
 #[derive(Debug, Default)]
 pub(crate) struct Table {
     pub(crate) values: Vec<Option<Resolved>>,
-    /// The names each expression site reads and writes: an interpolation's are the union of its
-    /// parts'.
-    pub(crate) free: Vec<Option<FreeVars>>,
     /// The sites whose code makes their function a generator (see
     /// [`ExprCompiler::is_generator`]).
     pub(crate) generators: Vec<bool>,
@@ -50,10 +47,6 @@ pub(crate) struct Table {
 impl Table {
     pub(crate) fn get(&self, id: ValueId) -> Option<&Resolved> {
         self.values.get(id.0 as usize).and_then(Option::as_ref)
-    }
-
-    pub(crate) fn free_vars(&self, id: ValueId) -> Option<&FreeVars> {
-        self.free.get(id.0 as usize).and_then(Option::as_ref)
     }
 
     pub(crate) fn is_generator(&self, id: ValueId) -> bool {
@@ -81,11 +74,7 @@ pub(crate) fn resolve<C: ExprCompiler>(tree: &Tree, compiler: &mut C, options: &
         engine: Engine::default(),
         cached: vec![false; tree.values as usize],
         translations: Vec::new(),
-        table: Table {
-            values: vec![None; tree.values as usize],
-            free: vec![None; tree.values as usize],
-            generators: vec![false; tree.values as usize],
-        },
+        table: Table { values: vec![None; tree.values as usize], generators: vec![false; tree.values as usize] },
     };
     for (_, node) in &tree.macros {
         r.compiler.begin_macro();
@@ -153,20 +142,10 @@ impl<'t, C: ExprCompiler> Resolver<'t, C> {
         if let Some(g) = self.table.generators.get_mut(id.0 as usize) {
             *g |= generator;
         }
-        let free = match &value {
-            Resolved::Expr(e) => self.compiler.free_vars(*e),
-            Resolved::Parts(parts, _) => parts.iter().fold(FreeVars::none(), |acc, p| match p {
-                Part::Text(_) => acc,
-                Part::Expr(e) => acc.union(self.compiler.free_vars(*e)),
-            }),
-        };
         if let Some(slot) = self.table.values.get_mut(id.0 as usize)
             && slot.is_none()
         {
             *slot = Some(value);
-            if let Some(f) = self.table.free.get_mut(id.0 as usize) {
-                *f = Some(free);
-            }
         }
     }
 

@@ -37,38 +37,42 @@ pub enum Element {
     Hr,
 }
 
-/// The elements `classes` can name, by tag name.
-const ELEMENTS: [(&str, Element); 17] = [
-    ("p", Element::P),
-    ("h1", Element::H(1)),
-    ("h2", Element::H(2)),
-    ("h3", Element::H(3)),
-    ("h4", Element::H(4)),
-    ("h5", Element::H(5)),
-    ("h6", Element::H(6)),
-    ("blockquote", Element::Blockquote),
-    ("ul", Element::Ul),
-    ("ol", Element::Ol),
-    ("li", Element::Li),
-    ("pre", Element::Pre),
-    ("code", Element::Code),
-    ("table", Element::Table),
-    ("a", Element::A),
-    ("img", Element::Img),
-    ("hr", Element::Hr),
+/// The elements `classes` can name.
+const ELEMENTS: [Element; 17] = [
+    Element::P,
+    Element::H(1),
+    Element::H(2),
+    Element::H(3),
+    Element::H(4),
+    Element::H(5),
+    Element::H(6),
+    Element::Blockquote,
+    Element::Ul,
+    Element::Ol,
+    Element::Li,
+    Element::Pre,
+    Element::Code,
+    Element::Table,
+    Element::A,
+    Element::Img,
+    Element::Hr,
 ];
 
 impl Element {
     /// The element for a tag name (`'h1'` to `'h6'`, `'ul'`, ...), or `None`.
     #[must_use]
     pub fn from_tag(tag: &str) -> Option<Self> {
-        ELEMENTS.iter().find(|(name, _)| *name == tag).map(|(_, element)| *element)
+        ELEMENTS.into_iter().find(|element| element.tag() == tag)
     }
 
     /// The tag names `classes` accepts, comma-separated, for error messages.
     #[must_use]
     pub fn tags() -> String {
-        ELEMENTS.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
+        ELEMENTS.map(Self::tag).join(", ")
+    }
+
+    fn tag(self) -> &'static str {
+        &self.open()[1..]
     }
 
     /// The start of this element's opening tag (`<p`, `<h2`, ...).

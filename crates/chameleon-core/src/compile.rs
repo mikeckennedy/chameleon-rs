@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use crate::error::{CompileError, ErrorKind};
 use crate::escape::Escape;
-use crate::expr::{ExprCompiler, ExprId};
+use crate::expr::{ExprCompiler, ExprId, FreeVars};
 use crate::interpolate::{Implicit, Part};
 use crate::nodes::{
     Attr, AttrValue, Content, ContentKind, Define, Element, Interp, Node, Translation, Tree, UseMacro, Value,
@@ -57,9 +57,8 @@ pub fn compile_tokens<C: ExprCompiler>(
     let tree = build_tree_with(src, tokens, options).map_err(widen)?;
     let table = resolve(&tree, compiler, options)?;
     let mut program = lower(&tree, &table).map_err(widen)?;
-    program.mark_scope_sharing(
-        |id| matches!(compiler.free_vars(id), crate::expr::FreeVars::Known { writes, .. } if writes.is_empty()),
-    );
+    program
+        .mark_scope_sharing(|id| matches!(compiler.free_vars(id), FreeVars::Known { writes, .. } if writes.is_empty()));
     Ok(program)
 }
 
@@ -97,18 +96,28 @@ fn build_tree_with(src: &str, tokens: Option<Vec<Span>>, options: &Options) -> L
     build(src, &items, options)
 }
 
-/// Each expression site's source text and the names it reads and writes, in tree order (for
-/// tests).
+/// Each expression site's source text and the names it reads and writes (an interpolation's are
+/// the union of its parts'), in tree order (for tests).
 pub fn free_variables<C: ExprCompiler>(
     src: &str,
     compiler: &mut C,
     options: &Options,
-) -> std::result::Result<Vec<(String, crate::expr::FreeVars)>, CompileError<C::Error>> {
+) -> std::result::Result<Vec<(String, FreeVars)>, CompileError<C::Error>> {
     let tree = build_tree(src, options).map_err(widen)?;
     let table = resolve(&tree, compiler, options)?;
     Ok(crate::nodes::value_sites(&tree, src)
         .into_iter()
-        .map(|(id, text)| (text, table.free_vars(id).cloned().unwrap_or_default()))
+        .map(|(id, text)| {
+            let free = match table.get(id) {
+                None => FreeVars::default(),
+                Some(Resolved::Expr(e)) => compiler.free_vars(*e),
+                Some(Resolved::Parts(parts, _)) => parts.iter().fold(FreeVars::none(), |acc, p| match p {
+                    Part::Text(_) => acc,
+                    Part::Expr(e) => acc.union(compiler.free_vars(*e)),
+                }),
+            };
+            (text, free)
+        })
         .collect())
 }
 
@@ -372,10 +381,7 @@ impl<'a> Lower<'a> {
                 let expr = self.expr(expr)?;
                 let at = self.op(Op::JumpIfNot { expr, target: 0 })?;
                 self.node(body)?;
-                let target = self.here()?;
-                if let Some(Op::JumpIfNot { target: t, .. }) = self.ops.get_mut(at) {
-                    *t = target;
-                }
+                self.jump_here(at)?;
             }
             Node::Repeat(r) => {
                 let expr = self.expr(&r.expr)?;
@@ -386,10 +392,8 @@ impl<'a> Lower<'a> {
                 let start = self.op(Op::LoopStart { info, expr, next: 0 })?;
                 self.node(&r.body)?;
                 let body = index(start + 1)?;
-                let next = self.op(Op::LoopNext { info, body })?;
-                if let Some(Op::LoopStart { next: n, .. }) = self.ops.get_mut(start) {
-                    *n = index(next)?;
-                }
+                self.jump_here(start)?;
+                self.op(Op::LoopNext { info, body })?;
             }
             Node::Switch { expr, body } => {
                 let expr = self.expr(expr)?;
@@ -401,31 +405,22 @@ impl<'a> Lower<'a> {
                 let expr = self.expr(expr)?;
                 let test = self.op(Op::CaseTest { expr, no_match: 0, matched: 0 })?;
                 let default = self.op(Op::CaseDefault { expr, no_match: 0 })?;
-                let matched = index(default + 1)?;
+                let body_start = self.here()?;
+                if let Some(Op::CaseTest { matched, .. }) = self.ops.get_mut(test) {
+                    *matched = body_start;
+                }
                 self.node(body)?;
-                let no_match = self.here()?;
-                if let Some(Op::CaseTest { no_match: n, matched: m, .. }) = self.ops.get_mut(test) {
-                    *n = no_match;
-                    *m = matched;
-                }
-                if let Some(Op::CaseDefault { no_match: n, .. }) = self.ops.get_mut(default) {
-                    *n = no_match;
-                }
+                self.jump_here(test)?;
+                self.jump_here(default)?;
             }
             Node::OnError { fallback, body } => {
                 let name = self.name("error")?;
                 let at = self.op(Op::Try { handler: 0, name })?;
                 self.node(body)?;
                 let leave = self.op(Op::EndTry { end: 0 })?;
-                let handler = self.here()?;
+                self.jump_here(at)?;
                 self.node(fallback)?;
-                let end = self.here()?;
-                if let Some(Op::Try { handler: h, .. }) = self.ops.get_mut(at) {
-                    *h = handler;
-                }
-                if let Some(Op::EndTry { end: e }) = self.ops.get_mut(leave) {
-                    *e = end;
-                }
+                self.jump_here(leave)?;
             }
             Node::CodeBlock(code) => {
                 let expr = self.expr(code)?;
@@ -485,10 +480,7 @@ impl<'a> Lower<'a> {
                     .ok_or_else(|| CompileError::unsupported("internal: slot not collected", name))?;
                 let at = self.op(Op::DefineSlot { slot: index(slot)?, end: 0 })?;
                 self.node(body)?;
-                let end = self.here()?;
-                if let Some(Op::DefineSlot { end: e, .. }) = self.ops.get_mut(at) {
-                    *e = end;
-                }
+                self.jump_here(at)?;
             }
             Node::UseMacro(m) => self.use_macro(m)?,
             Node::UseInternalMacro(name) => {
@@ -545,10 +537,7 @@ impl<'a> Lower<'a> {
             if translate {
                 // There is no default content to skip, so `end` is the next instruction.
                 let at = self.op(Op::ContentTranslate { expr, esc, end: 0 })?;
-                let end = index(at + 1)?;
-                if let Some(Op::ContentTranslate { end: e, .. }) = self.ops.get_mut(at) {
-                    *e = end;
-                }
+                self.jump_here(at)?;
             } else {
                 self.op(Op::Emit { expr, esc, stage: Stage::Content })?;
             }
@@ -560,11 +549,7 @@ impl<'a> Lower<'a> {
             Op::Content { expr, esc, end: 0 }
         })?;
         self.node(default)?;
-        let end = self.here()?;
-        if let Some(Op::Content { end: e, .. } | Op::ContentTranslate { end: e, .. }) = self.ops.get_mut(at) {
-            *e = end;
-        }
-        Ok(())
+        self.jump_here(at)
     }
 
     /// `visit_Define`: local names are backed up before each assignment and restored, in
@@ -635,20 +620,14 @@ impl<'a> Lower<'a> {
         self.pending.extend_from_slice(e.start.close.as_bytes());
         if let Some(at) = omit {
             // Only an omit test splits the text: the jump needs a target.
-            let after_start = self.here()?;
-            if let Some(Op::JumpIfOmitted { target }) = self.ops.get_mut(at) {
-                *target = after_start;
-            }
+            self.jump_here(at)?;
         }
         self.node(&e.content)?;
         if let Some(end) = &e.end {
             let skip = if omit.is_some() { Some(self.op(Op::JumpIfOmitted { target: 0 })?) } else { None };
             self.pending.extend_from_slice(end.as_bytes());
             if let Some(at) = skip {
-                let after_end = self.here()?;
-                if let Some(Op::JumpIfOmitted { target }) = self.ops.get_mut(at) {
-                    *target = after_end;
-                }
+                self.jump_here(at)?;
             }
         }
         if omit.is_some() {
@@ -806,6 +785,27 @@ impl<'a> Lower<'a> {
         self.flush()?;
         self.ops.push(op);
         Ok(self.ops.len() - 1)
+    }
+
+    /// Points the jump at instruction `at`, added with no target yet, to the next instruction.
+    fn jump_here(&mut self, at: usize) -> LResult<()> {
+        let here = self.here()?;
+        if let Some(
+            Op::JumpIfNot { target, .. }
+            | Op::JumpIfOmitted { target }
+            | Op::LoopStart { next: target, .. }
+            | Op::CaseTest { no_match: target, .. }
+            | Op::CaseDefault { no_match: target, .. }
+            | Op::Try { handler: target, .. }
+            | Op::EndTry { end: target }
+            | Op::DefineSlot { end: target, .. }
+            | Op::Content { end: target, .. }
+            | Op::ContentTranslate { end: target, .. },
+        ) = self.ops.get_mut(at)
+        {
+            *target = here;
+        }
+        Ok(())
     }
 
     /// The index the next instruction will get (after flushing pending text).

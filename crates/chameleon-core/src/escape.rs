@@ -104,19 +104,26 @@ const fn gate_bytes(word: u64) -> u64 {
     eq_bytes(word, b'&') | eq_bytes(word, b'<') | eq_bytes(word, b'>') | eq_bytes(word, b'"') | eq_bytes(word, b'\'')
 }
 
-/// The position of the first gate character, eight bytes at a time.
+/// The position of the first gate character.
 #[inline]
 fn find_gate(s: &[u8]) -> Option<usize> {
-    let (words, rest) = s.as_chunks::<8>();
-    let mut at = 0;
+    find_byte(s, 0, gate_bytes, |b| GATE[b as usize])
+}
+
+/// The first position at or after `from` of a byte `marks` finds in a word (marked as
+/// [`eq_bytes`] marks it), eight bytes at a time, or `matches` in the bytes left over.
+#[inline]
+fn find_byte(s: &[u8], from: usize, marks: impl Fn(u64) -> u64, matches: impl Fn(u8) -> bool) -> Option<usize> {
+    let (words, rest) = s.get(from..)?.as_chunks::<8>();
+    let mut at = from;
     for word in words {
-        let found = gate_bytes(u64::from_le_bytes(*word));
+        let found = marks(u64::from_le_bytes(*word));
         if found != 0 {
             return Some(at + (found.trailing_zeros() / 8) as usize);
         }
         at += 8;
     }
-    rest.iter().position(|&b| GATE[b as usize]).map(|i| at + i)
+    rest.iter().position(|&b| matches(b)).map(|i| at + i)
 }
 
 /// Whether Chameleon would escape this string at all.
@@ -164,16 +171,7 @@ fn replaced_bytes(word: u64, extra: Option<u8>) -> u64 {
 /// The next position at or after `from` whose byte `table` replaces.
 #[inline]
 fn find_replaced(s: &[u8], from: usize, table: &[u8; 256], extra: Option<u8>) -> Option<usize> {
-    let (words, rest) = s.get(from..)?.as_chunks::<8>();
-    let mut at = from;
-    for word in words {
-        let found = replaced_bytes(u64::from_le_bytes(*word), extra);
-        if found != 0 {
-            return Some(at + (found.trailing_zeros() / 8) as usize);
-        }
-        at += 8;
-    }
-    rest.iter().position(|&b| table[b as usize] != 0).map(|i| at + i)
+    find_byte(s, from, |word| replaced_bytes(word, extra), |b| table[b as usize] != 0)
 }
 
 /// Copies `s` from `from` on, replacing the bytes `table` classifies (`extra` is the one
