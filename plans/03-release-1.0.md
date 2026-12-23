@@ -306,3 +306,5 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   last. Speed against 0.4.61: no row more than 5% slower. The worst are attributes (+4.1% on 3.14, +0.9% on 3.14t)
   and Markdown (+3.6% and +3.9%); long text is 5% to 9% faster. Load on Granian: requests within 0.8%, p99 at
   most +0.4%, no errors, the same peak memory. So the free-threading classifier moves from Beta to Stable.
+- 2026-12-23: phase 7, the version: 1.0.62 with its changelog entry. Every part of `make release-check` passes on it,
+  a profile-guided build included. What remains is the merge, the TestPyPI rehearsal and the tag, which is Michael's.

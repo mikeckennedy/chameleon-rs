@@ -6,9 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `MAJOR.MINOR.BUILD`: MINOR goes up for new features and changes in behaviour, MAJOR for breaking
 changes, and BUILD counts releases, so it goes up by one each time and never resets.
 
-## [Unreleased]
+## [1.0.62] - 2026-12-23
 
-This is 1.0: the public API is now stable. Names, arguments and defaults stay for all of 1.x; [what that covers](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) is in the guide. chameleon-rs now follows Chameleon's `master` at `40f8403` (it was `71e32cc`), which has two more fixes. Chameleon's suite at that commit, 249 tests, passes unmodified.
+This is 1.0: the public API is now stable. Names, arguments and defaults stay for all of 1.x; [what that covers](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) is in the guide. chameleon-rs now follows Chameleon's `master` at `40f8403` (it was `71e32cc`), which has two more fixes. Chameleon's suite at that commit, 249 tests, passes unmodified. Free-threaded Python is now marked stable too, after a clean 8-hour soak on 3.14t.
 
 ### Security
 
