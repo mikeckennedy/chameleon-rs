@@ -10,11 +10,11 @@ Threads render pages through a shared loader (macros, slots, partials from the c
 from beside the page, translations), `extend-macro`, text templates and code blocks, compile
 templates never seen before, convert Markdown past the cache's size, and raise errors through macros,
 partials and `tal:on-error`. One thread calls `configure()` and replaces the files the others use, and
-checks that the next render shows it; now and then it calls `clear()` first, and a render that
-overlaps that may say that nothing is configured, but nothing else. Two run event loops with async
-renders: awaited data, `@concurrent` helpers that work and that fail, `offload=True`, and renders
-cancelled partway. With `--web`, one more serves pages and error pages from Flask, Starlette and
-Litestar apps, called in this process. Every render has data of its own, and the whole of what it
+checks that the next render shows it; now and then it calls `clear()` first, and another thread's
+render that overlaps that may say that nothing is configured, but nothing else. Two run event loops
+with async renders: awaited data, `@concurrent` helpers that work and that fail, `offload=True`, and
+renders cancelled partway. With `--web`, two more serve overlapping requests for pages and error
+pages from the same Flask, Starlette and Litestar apps, called in this process. Every render has data of its own, and the whole of what it
 returns is compared.
 
 It fails on a wrong result, any exception (a Rust panic, and those in background tasks, included), a
@@ -86,6 +86,9 @@ GONE = """<p>no ${who}</p>"""
 SITE = {'layout': LAYOUT, 'page': PAGE, 'near': NEAR, 'macros': MACROS, 'use': USE, 'failing': FAILING, 'fails': FAILS}
 SITE |= {'handled': HANDLED, 'async': ASYNC, 'async_fails': ASYNC_FAILS, 'block': BLOCK}
 CLEARED = 'renders that a clear() left unconfigured'
+CHANGES = 'changes'  # the thread that configures and clears
+RAISED = 'soak.error'  # where a request's scope has the error its view raised
+SMALL_CACHE = 64  # of Markdown conversions, so that it fills up and evicts between two clears
 UNCONFIGURED = re.compile(
     r'^Template not found: shared/card\.pt\.|^You must call (register_extensions|global_init)\(\) before'
 )
@@ -156,7 +159,7 @@ class Soak:
             self.put_card(folder, 0)
             put(folder / 'web.pt', WEB)
             put(folder / 'gone.pt', GONE)
-        self.configure(0)
+        self.configure(0, SMALL_CACHE)
         self.loader = chameleon_rs.PageTemplateLoader(str(self.site), auto_reload=True, translate=translate)
         self.text = chameleon_rs.PageTextTemplateFile(str(self.site / 'text.txt'))
         self.markdown = chameleon_rs.PageTemplate('<div>${markdown: text}</div>')
@@ -187,27 +190,28 @@ class Soak:
     def put_card(self, folder: Path, version: int) -> None:
         put(folder / 'shared' / 'card.pt', CARD.replace('Cv0;F?;', f'Cv{version};F{folder.name};'))
 
-    def configure(self, n: int) -> None:
+    def configure(self, n: int, markdown_cache: Optional[int] = None) -> None:
         chameleon_rs.configure(
             template_folder=str(self.folders[n % 2]),
-            auto_reload=True,
+            auto_reload=n % 5 < 3,
             builtins={'site': 'S'},
             markdown=True,
             strict_tags=bool(n % 3),
-            # Setting it empties the cache, so only seldom: it must fill up and evict too.
-            markdown_cache=64 if n % 100 == 0 else None,
+            markdown_cache=markdown_cache,
         )
 
     def clear(self, n: int) -> None:
         self.clears += 1
         chameleon_rs.clear()
         time.sleep(0.002)
-        self.configure(n)
+        self.configure(n, SMALL_CACHE)
         self.clears += 1
 
     def unconfigured(self, error: BaseException, clears: int) -> bool:
-        """Whether `error` only says that nothing is configured, and a `clear()` can be why:
-        `clears` is the count when the work began."""
+        """Whether `error` only says that nothing is configured, and another thread's `clear()` can
+        be why: `clears` is the count when the work began."""
+        if threading.current_thread().name == CHANGES:
+            return False
         return bool(clears % 2 or clears != self.clears) and bool(UNCONFIGURED.search(str(error)))
 
     def compare(self, name: str, html: str, who: int) -> None:
@@ -443,31 +447,35 @@ class Soak:
 
         return work
 
-    def web(self) -> Callable[[], None]:
-        apps = web_apps()
-        rng = random.Random(7)
+    def web(self, index: int, apps: dict[str, Callable[[str], Any]]) -> Callable[[], None]:
+        rng = random.Random(7 + index)
         loop = asyncio.new_event_loop()
 
-        def check(name: str, who: int, status: int, html: str) -> None:
+        async def request(name: str, get: Callable[[str], Any], who: int) -> None:
+            clears = self.clears
+            try:
+                status, html = await get(f'/{who}')
+            except Exception as e:
+                if not self.unconfigured(e, clears):
+                    raise
+                self.done[f'{index} web {CLEARED}'] += 1
+                return
             if who % 5 == 0:
                 expect((status, html), (404, f'<p>no {who}</p>'), f'{name}, not found')
             else:
                 wanted = f'<main><h1>&lt;{who}&gt;</h1>{shown_card(who)}<p>home {who}</p>\n<p>about {who}</p></main>'
                 got = re.sub(r'Cv\d+;F[ab];', '', html)
                 expect((status, re.sub(r'</p>\s+<p>', '</p>\n<p>', got)), (200, wanted), name)
+            self.done[f'{index} {name}'] += 1
+
+        async def round_of_requests() -> None:
+            requests = [request(name, get, rng.randrange(10**7, 10**12)) for name, get in apps.items() for _ in 'ab']
+            await asyncio.gather(*requests)
 
         def work() -> None:
-            for name, get in apps.items():
-                who = rng.randrange(10**7, 10**12)
-                clears = self.clears
-                try:
-                    check(name, who, *loop.run_until_complete(get(f'/{who}')))
-                except Exception as e:
-                    if not self.unconfigured(e, clears):
-                        raise
-                    self.done[f'web {CLEARED}'] += 1
-                else:
-                    self.done[name] += 1
+            loop.run_until_complete(round_of_requests())
+            if self.stop.is_set():
+                loop.close()
 
         return work
 
@@ -512,27 +520,23 @@ def web_apps() -> dict[str, Callable[[str], Any]]:
 
     starlette_app = starlette.applications.Starlette(routes=[starlette.routing.Route('/{who:int}', starlette_page)])
 
-    raised: list[Exception] = []
-
     @litestar.get('/{who:int}')
     @chameleon_rs.litestar.template('web.pt')
     async def litestar_page(who: int) -> Any:
         found = data(chameleon_rs.litestar, who)
         return found | {'title': later(found['title'])}
 
-    def keep(_: Any, error: Exception) -> Any:
-        raised.append(error)
+    def keep(request: Any, error: Exception) -> Any:
+        request.scope[RAISED] = error
         return litestar.Response(content='', status_code=500)
 
     litestar_app = litestar.Litestar([litestar_page], exception_handlers={Exception: keep}, openapi_config=None)
 
-    async def get_litestar(path: str) -> tuple[int, str]:
-        found = await asgi_get(litestar_app, path)
-        if raised:
-            raise raised.pop()
-        return found
-
-    return {'Flask': get_flask, 'Starlette': lambda path: asgi_get(starlette_app, path), 'Litestar': get_litestar}
+    return {
+        'Flask': get_flask,
+        'Starlette': lambda path: asgi_get(starlette_app, path),
+        'Litestar': lambda path: asgi_get(litestar_app, path),
+    }
 
 
 async def asgi_get(app: Any, path: str) -> tuple[int, str]:
@@ -560,6 +564,8 @@ async def asgi_get(app: Any, path: str) -> tuple[int, str]:
         'state': {},
     }
     await app(scope, receive, send)
+    if RAISED in scope:
+        raise scope[RAISED]
     return sent[0]['status'], b''.join(m.get('body', b'') for m in sent[1:]).decode()
 
 
@@ -662,9 +668,10 @@ def main() -> int:
     sys.unraisablehook = lambda u: soak.fail('unraisable', u.exc_value, f'{u.err_msg} {u.object!r} ')
     threading.excepthook = lambda a: soak.fail('thread', a.exc_value)
     works = {f'mixed {i}': soak.mixed(i) for i in range(args.threads)}
-    works |= {'changes': soak.changes(), 'event loop 0': soak.event_loop(0), 'event loop 1': soak.event_loop(1)}
+    works |= {CHANGES: soak.changes(), 'event loop 0': soak.event_loop(0), 'event loop 1': soak.event_loop(1)}
     if args.web:
-        works['web'] = soak.web()
+        apps = web_apps()
+        works |= {f'web {i}': soak.web(i, apps) for i in range(2)}
     threads = [
         threading.Thread(target=soak.run, args=(name, work), name=name, daemon=True) for name, work in works.items()
     ]
@@ -727,8 +734,11 @@ def main() -> int:
     for name, count in soak.done.items():
         work[CLEARED if name.endswith(CLEARED) else re.sub(r'^\d+ ', '', name)] += count
     kinds = 10 + 3 + 3 * args.web
-    if len(work.keys() - {CLEARED}) != kinds:
-        problems.append(f'{len(work)} kinds of work ran, not {kinds}')
+    ran = len(work.keys() - {CLEARED})
+    if ran != kinds:
+        problems.append(f'{ran} kinds of work ran, not {kinds}')
+    if args.minutes >= 30 and not work[CLEARED]:
+        problems.append('no render overlapped a clear()')
     if soak.failures:
         problems.append(f'{len(soak.failures)} wrong results or errors')
     facts, wrong = judge(rows, grow)

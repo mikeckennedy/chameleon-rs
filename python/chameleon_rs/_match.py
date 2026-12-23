@@ -1,3 +1,5 @@
+# Ported in part from Chameleon's src/chameleon/astutil.py (NameLookupRewriteVisitor's
+# `visit_match_case`), modified: patterns read the template's scope too, also in a class.
 """The ``match`` statement in a template's Python code, which Chameleon can't compile where a
 pattern names something of the scope."""
 
