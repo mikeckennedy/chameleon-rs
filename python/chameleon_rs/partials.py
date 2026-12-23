@@ -124,6 +124,11 @@ class PartialRenderer:
             template_data['render_partial'] = getattr(template, '_partial_renderer', self)
         return HTML(template.render(encoding='utf-8', **template_data))
 
+    def __deepcopy__(self, memo: dict[int, Any]) -> PartialRenderer:
+        # Copied with its template, the copy's; otherwise itself, as a function is.
+        template = memo.get(id(self.template))
+        return self if template is None else PartialRenderer(template)
+
     def __repr__(self) -> str:
         template = self.template
         return '<render_partial>' if template is None else f'<render_partial of {template!r}>'

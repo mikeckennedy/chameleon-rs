@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import builtins as builtins_module
+import copy
 import datetime
 import hashlib
 import importlib
@@ -87,7 +88,7 @@ from chameleon_rs.utils import (
 
 log = logging.getLogger('chameleon.template')
 
-# Seconds a render waits for what another thread's `cook` override does after `BaseTemplate.cook`.
+# Seconds a render or a copy waits for what another thread's `cook` override does after `BaseTemplate.cook`.
 COOK_WAIT = 5.0
 
 BOOLEAN_HTML_ATTRIBUTES = [
@@ -192,6 +193,74 @@ def _make_module_loader() -> ModuleLoader:
     return ModuleLoader(path, remove)
 
 
+class TemplateLock:
+    """A file template's lock: an ``RLock``, which can't be copied itself. A deep copy of the
+    template gets a new one."""
+
+    __slots__ = ('acquire', 'release')
+
+    def __init__(self) -> None:
+        lock = threading.RLock()
+        self.acquire = lock.acquire
+        self.release = lock.release
+
+    def __enter__(self) -> None:
+        self.acquire()
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.release()
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> TemplateLock:
+        return TemplateLock()
+
+
+class Compiled(tuple[Program, dict[str, Any]]):
+    """One compilation of a template: ``(program, builtins)``, never changed.
+
+    A deep copy of the template shares it, values of the builtins included, as in Chameleon,
+    where they are part of the compiled function: until it is compiled again, the copy's
+    ``template`` and ``macros`` builtins are the original's."""
+
+    __slots__ = ()
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Compiled:
+        program, builtins = self
+        template = memo.get(id(builtins.get('__rs_template')))
+        if template is None:
+            return self
+        # What isn't Chameleon's belongs to the copy: whose `value_repr` formats an error, and
+        # the template partials are looked for from.
+        builtins = {**builtins, '__rs_template': template}
+        renderer = builtins.get('render_partial')
+        if isinstance(renderer, PartialRenderer):
+            builtins['render_partial'] = copy.deepcopy(renderer, memo)
+        return Compiled((program, builtins))
+
+
+# Caches on an instance, filled in again when used: a copy starts without them. They can hold
+# what the template's class has (a translator, say), which a deep copy must not try to copy.
+INSTANCE_CACHES = ('_defaults_state', '_encoded', '_partial_cache', '_rs_settings')
+
+
+def copied_state(state: Any) -> Any:
+    """A template's state (``__getstate__``, or a subclass's) as its copy gets it."""
+    if isinstance(state, tuple) and len(state) == 2:
+        # With the values of a subclass's `__slots__`.
+        return copied_state(state[0]), state[1]
+    if not isinstance(state, dict):
+        return state
+    # A new dict: the state is the template's own `__dict__`, which other threads add to.
+    state = state.copy()
+    for name in INSTANCE_CACHES:
+        state.pop(name, None)
+    # Only ours: a subclass may have a `_lock` of its own.
+    if isinstance(state.get('_lock'), TemplateLock):
+        state['_lock'] = TemplateLock()
+    # Set when `cook` copies its own template; nothing is compiling the copy.
+    state.pop('_cooking', None)
+    return state
+
+
 class BaseTemplate:
     """Template base class.
 
@@ -263,6 +332,13 @@ class BaseTemplate:
     def __repr__(self) -> str:
         return f'<{self.__class__.__name__} {self.filename}>'
 
+    def __reduce_ex__(self, protocol: Any) -> Any:
+        # For `copy.copy` and `copy.deepcopy`.
+        reduced = super().__reduce_ex__(protocol)
+        if isinstance(reduced, str) or len(reduced) < 3:
+            return reduced
+        return (*reduced[:2], copied_state(reduced[2]), *reduced[3:])
+
     @property
     def keep_body(self) -> bool:
         # By default, we only save the template body if we're in debugging mode.
@@ -293,8 +369,7 @@ class BaseTemplate:
             self._keep_removed_macros(previous, program)
         # One attribute read by renders and macro lookups, so a reload in another thread can
         # never pair one compilation's program with another's builtins.
-        self._compiled = (program, builtins_dict)
-        self._builtin_dict = builtins_dict
+        self._compiled = Compiled((program, builtins_dict))
         self._program = program
         self._cooked = True
 
@@ -304,7 +379,7 @@ class BaseTemplate:
             # A readable dump of the compiled program, not generated Python code.
             self.source = program.dump()
 
-    def _keep_removed_macros(self, previous: tuple[Program, dict[str, Any]], program: Program) -> None:
+    def _keep_removed_macros(self, previous: Compiled, program: Program) -> None:
         """Chameleon's ``cook`` sets each macro's function on the template (``_render_<name>``)
         and never removes one, so a macro the new source no longer defines (a reload, or
         pyramid_chameleon's ``cook``) still renders its last compilation, and ``macros.names``
@@ -322,7 +397,7 @@ class BaseTemplate:
         self._removed_macros = removed
         self._macro_order = order + tuple(name for name in names if name not in seen)
 
-    _removed_macros: dict[str, tuple[Program, dict[str, Any]]] = {}  # noqa: RUF012 - replaced, never mutated
+    _removed_macros: dict[str, Compiled] = {}  # noqa: RUF012 - replaced, never mutated
     _macro_order: tuple[str, ...] = ()
 
     def _compile_program(self, body: str, builtins: Mapping[str, Any]) -> Program:
@@ -408,7 +483,7 @@ class BaseTemplateFile(BaseTemplate):
     auto_reload = AUTO_RELOAD
 
     # Guards compiling; an instance gets its own in `__init__`.
-    _lock = threading.RLock()
+    _lock = TemplateLock()
 
     _v_last_read: Optional[float] = None
 
@@ -424,7 +499,7 @@ class BaseTemplateFile(BaseTemplate):
         post_init_hook: Optional[Callable[[], object]] = None,
         **config: Any,
     ) -> None:
-        self._lock = threading.RLock()
+        self._lock = TemplateLock()
         if package_name is None:
             # Normalize filename
             filename = os.path.abspath(os.path.normpath(os.path.expanduser(filename)))
@@ -442,6 +517,16 @@ class BaseTemplateFile(BaseTemplate):
 
         if EAGER_PARSING:
             self.cook_check()
+
+    def __reduce_ex__(self, protocol: Any) -> Any:
+        # Not copied halfway through a reload on another thread. But that thread's `cook` override
+        # may be waiting for this copy, so not for ever, as in `cook_check`.
+        acquired = self._lock.acquire(timeout=COOK_WAIT)
+        try:
+            return super().__reduce_ex__(protocol)
+        finally:
+            if acquired:
+                self._lock.release()
 
     def cook_check(self) -> bool:
         """Compiles the template if it is not compiled yet, or (with ``auto_reload``) if its
@@ -545,6 +630,16 @@ class Macros:
         self.template = template
         # name -> (program, macro): a lookup is cached until the template is compiled again.
         self._cache: dict[str, tuple[Program, Macro]] = {}
+
+    def __reduce_ex__(self, protocol: Any) -> Any:
+        # For `copy`: without the cache, which renders on other threads add to.
+        reduced = super().__reduce_ex__(protocol)
+        if isinstance(reduced, tuple) and len(reduced) > 2:
+            # The state of a class with `__slots__`: its `__dict__` (a subclass's) and the slots.
+            state = reduced[2]
+            if isinstance(state, tuple) and len(state) == 2 and isinstance(state[1], dict) and '_cache' in state[1]:
+                return (*reduced[:2], (state[0], {**state[1], '_cache': {}}), *reduced[3:])
+        return reduced
 
     def __getitem__(self, name: str) -> Macro:
         # Chameleon looks the function up as `_render_<name>`, with `-` replaced; it defined

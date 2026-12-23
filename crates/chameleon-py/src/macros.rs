@@ -60,6 +60,15 @@ impl Macro {
         Ok(Self { program: program.unbind(), entry, builtins: builtins.unbind() })
     }
 
+    /// Immutable, so a copy is the object itself, as a function's is.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
     /// Chameleon's `Macro.include`: the function that renders the macro. The macro itself is
     /// not callable, as in Chameleon: Zope's path expressions call whatever they resolve to
     /// (`context/@@main_template/macros/master`), and must get the macro back.
@@ -125,6 +134,15 @@ impl MacroInclude {
         )?;
         stream.call_method1(pyo3::intern!(py, "append"), (text,))?;
         Ok(())
+    }
+
+    /// Immutable, so a copy is the object itself, as a function's is.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     fn __repr__(&self, py: Python<'_>) -> String {

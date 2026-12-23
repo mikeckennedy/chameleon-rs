@@ -1,15 +1,17 @@
 # Ported from Chameleon's src/chameleon/loader.py (`cache`, `import_package_resource`,
 # `TemplateLoader`, `MemoryLoader`, `ModuleLoader`), modified: type annotations; `cache`
 # stores with `setdefault`, so concurrent loads share one template, and doesn't store one with no
-# file; search paths and specs may be `os.PathLike` (malthe/chameleon#342). chameleon-rs does not
-# compile templates into Python modules, so `MemoryLoader` and `ModuleLoader` are kept only for
-# code that uses them directly (and as a template's `loader` attribute).
+# file; a loader can be deep-copied while it loads; search paths and specs may be `os.PathLike`
+# (malthe/chameleon#342). chameleon-rs does not compile templates into Python modules, so
+# `MemoryLoader` and `ModuleLoader` are kept only for code that uses them directly (and as a
+# template's `loader` attribute).
 """Template loading by path spec: what the ``load:`` expression type calls (as the
 ``__loader`` template builtin of file templates) and what ``PageTemplateLoader`` builds on."""
 
 from __future__ import annotations
 
 import contextlib
+import copy
 import functools
 import importlib.resources
 import logging
@@ -98,6 +100,23 @@ def import_package_resource(name: str) -> Generator[Traversable, None, None]:
         root.close()
 
 
+class Registry(dict[tuple[Any, ...], Any]):
+    """The templates a loader has loaded. Other threads may load more while it is copied."""
+
+    __slots__ = ()
+
+    def __copy__(self) -> Registry:
+        return Registry(self.copy())
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Registry:
+        registry = Registry()
+        # First: a template's own loader may be this one.
+        memo[id(self)] = registry
+        # Copied in one step, then item by item.
+        registry.update(copy.deepcopy(self.copy(), memo))
+        return registry
+
+
 class TemplateLoader:
     """Template loader class.
 
@@ -129,7 +148,7 @@ class TemplateLoader:
         if default_extension is not None:
             self.default_extension = '.' + default_extension.lstrip('.')
         self.search_path = paths
-        self.registry = {}
+        self.registry = Registry()
         self.kwargs = kwargs
 
     @cache
