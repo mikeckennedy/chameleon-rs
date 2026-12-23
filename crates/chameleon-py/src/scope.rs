@@ -79,10 +79,8 @@ impl Scope {
     /// Chameleon's generator): changing the scope while iterating it raises `RuntimeError`.
     fn __iter__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
         let py = slf.py();
-        let iter = SCOPE_ITER
-            .get_or_try_init(py, || Ok::<_, PyErr>(py.import("chameleon_rs.utils")?.getattr("scope_iter")?.unbind()))?;
         let root = slf.get().root.as_ref().map(|r| r.bind(py).clone());
-        iter.bind(py).call1((slf, root))
+        SCOPE_ITER.import(py, "chameleon_rs.utils", "scope_iter")?.call1((slf, root))
     }
 
     #[pyo3(signature = (key, default = None))]

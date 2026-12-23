@@ -5,20 +5,27 @@
 //! else lives in `chameleon-core`.
 
 mod awaitable;
+mod awaiting;
 mod compiler;
 mod convert;
+mod coroutines;
 mod custom;
 mod deferred;
 mod elements;
 mod errors;
+mod eval;
 mod expr;
 mod lower;
 mod macros;
 mod markdown;
+mod objects;
 mod partials;
 mod program;
+mod render;
 mod repeat;
+mod running;
 mod runtime;
+mod scan;
 mod scope;
 mod strexpr;
 mod testing;
@@ -39,7 +46,7 @@ mod _native {
     #[pymodule_export]
     use super::elements::{parse_elements, tokenize_ranges};
     #[pymodule_export]
-    use super::expr::py_lookup_attr;
+    use super::eval::py_lookup_attr;
     #[pymodule_export]
     use super::macros::{Macro, MacroInclude, SlotFill};
     #[pymodule_export]

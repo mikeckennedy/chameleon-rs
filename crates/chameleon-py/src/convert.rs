@@ -21,11 +21,14 @@ use std::fmt::Write as _;
 use pyo3::exceptions::PyTypeError;
 use pyo3::intern;
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyDict, PyFloat, PyInt, PyString};
 
 use chameleon_core::{Emitted, Escape, Output, Stage, escape_into};
 
-use crate::expr::Cx;
+use crate::expr::TextConv;
+use crate::objects::{encode_wtf8, is_type, source_str};
+use crate::render::Cx;
 
 /// Result of the first stage.
 enum Quoted<'py> {
@@ -194,8 +197,7 @@ fn quote<'py>(
         decode(cx, value)?
     } else if let Some(html) = html_of(value)? {
         // The markup is returned as is, never escaped.
-        let markup = html;
-        return Ok(if markup.is_none() { Quoted::Nothing } else { Quoted::Other(markup) });
+        return Ok(if html.is_none() { Quoted::Nothing } else { Quoted::Other(html) });
     } else {
         translate(cx, value, Target::Local)?
     };
@@ -210,28 +212,20 @@ fn quote<'py>(
     }
 }
 
-static MARKUP: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::new();
-static MARKDOWN: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::new();
+static MARKUP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+static MARKDOWN: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Whether the value is a `markdown:` result (`chameleon_rs.utils.MarkdownMarkup`): markup in
 /// content, but escaped in an attribute value. Its HTML is made from untrusted text and quotes
 /// its own attributes (`<a href="...">`), so written raw into `alt="..."` it would close that
 /// attribute and let the text add others (`onmouseover`).
 fn is_markdown(value: &Bound<'_, PyAny>) -> PyResult<bool> {
-    let py = value.py();
-    let markdown = MARKDOWN.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.utils"))?.getattr(intern!(py, "MarkdownMarkup"))?.unbind())
-    })?;
-    Ok(crate::repeat::is_type(value, markdown.bind(py)))
+    Ok(is_type(value, MARKDOWN.import(value.py(), "chameleon_rs.utils", "MarkdownMarkup")?))
 }
 
 /// Whether the value is an exact `chameleon_rs.utils.Markup` (what `structure:` makes).
 fn is_markup(value: &Bound<'_, PyAny>) -> PyResult<bool> {
-    let py = value.py();
-    let markup = MARKUP.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.utils"))?.getattr(intern!(py, "Markup"))?.unbind())
-    })?;
-    Ok(crate::repeat::is_type(value, markup.bind(py)))
+    Ok(is_type(value, MARKUP.import(value.py(), "chameleon_rs.utils", "Markup")?))
 }
 
 /// `value.__html__()` if the value has the method (`None` if it has not). For `Markup` and
@@ -320,14 +314,14 @@ fn translate<'py>(cx: &Cx<'_, 'py>, value: &Bound<'py, PyAny>, target: Target) -
     if converted.is(value) { Ok(value.str()?.into_any()) } else { Ok(converted) }
 }
 
-static SIMPLE_TRANSLATE: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::new();
+static SIMPLE_TRANSLATE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// Whether calling `translate` on `value` is `simple_translate(value)`: it is that function,
 /// or `PageTemplate`'s `encoding` wrapper around it (marked `__chameleon_rs_simple__`), which
 /// only decodes a `bytes` message id first. The wrapper seen last is remembered for the render.
 fn is_simple(cx: &Cx<'_, '_>, translate: &Bound<'_, PyAny>, value: &Bound<'_, PyAny>) -> PyResult<bool> {
     let py = value.py();
-    if translate.is(simple_translate(py)?) {
+    if translate.is(SIMPLE_TRANSLATE.import(py, "chameleon_rs.i18n", "simple_translate")?) {
         return Ok(true);
     }
     if value.is_instance_of::<pyo3::types::PyBytes>() {
@@ -346,16 +340,7 @@ fn is_simple(cx: &Cx<'_, '_>, translate: &Bound<'_, PyAny>, value: &Bound<'_, Py
     Ok(simple)
 }
 
-/// The default translation function, `chameleon_rs.i18n.simple_translate`.
-fn simple_translate(py: Python<'_>) -> PyResult<&Bound<'_, PyAny>> {
-    Ok(SIMPLE_TRANSLATE
-        .get_or_try_init(py, || {
-            Ok::<_, PyErr>(
-                py.import(intern!(py, "chameleon_rs.i18n"))?.getattr(intern!(py, "simple_translate"))?.unbind(),
-            )
-        })?
-        .bind(py))
-}
+static INTERPOLATE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// `simple_translate(value)` with no mapping or default, natively (the conversion of a value
 /// that is not a string, a number or markup, with the default translation function):
@@ -378,20 +363,9 @@ fn simple_translate_value<'py>(value: &Bound<'py, PyAny>) -> PyResult<Bound<'py,
     if let Some(mapping) = value.getattr_opt(intern!(py, "mapping"))?
         && mapping.is_truthy()?
     {
-        return interpolate(py)?.call1((default, mapping));
+        return INTERPOLATE.import(py, "chameleon_rs.i18n", "_interpolate")?.call1((default, mapping));
     }
     Ok(default)
-}
-
-static INTERPOLATE: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::new();
-
-/// `chameleon_rs.i18n._interpolate(default, mapping)`: `simple_translate`'s interpolation.
-fn interpolate(py: Python<'_>) -> PyResult<&Bound<'_, PyAny>> {
-    Ok(INTERPOLATE
-        .get_or_try_init(py, || {
-            Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.i18n"))?.getattr(intern!(py, "_interpolate"))?.unbind())
-        })?
-        .bind(py))
 }
 
 /// `__append(value)`: Chameleon's final `''.join` accepts only strings.
@@ -433,10 +407,7 @@ pub(crate) fn write_str(s: &Bound<'_, PyString>, esc: Escape, out: &mut Output) 
         }
         return Ok(());
     }
-    let py = s.py();
-    let encoded = s.call_method1(intern!(py, "encode"), (intern!(py, "utf-8"), intern!(py, "surrogatepass")))?;
-    let bytes = encoded.cast::<PyBytes>()?;
-    escape_into(bytes.as_bytes(), esc, out);
+    escape_into(encode_wtf8(s)?.as_bytes(), esc, out);
     out.set_has_surrogates();
     Ok(())
 }
@@ -448,7 +419,7 @@ pub(crate) fn write_str(s: &Bound<'_, PyString>, esc: Escape, out: &mut Output) 
 pub(crate) fn convert_text<'py>(
     cx: &Cx<'_, 'py>,
     value: &Bound<'py, PyAny>,
-    conv: &crate::expr::TextConv,
+    conv: &TextConv,
 ) -> PyResult<Bound<'py, PyAny>> {
     let py = value.py();
     if (!conv.literal_false && !value.is_truthy()?) || value.is_none() {
@@ -496,51 +467,6 @@ pub(crate) fn convert_text<'py>(
     }
 }
 
-static SYS_INTERN: pyo3::sync::PyOnceLock<Py<PyAny>> = pyo3::sync::PyOnceLock::new();
-
-/// `sys.intern(text)`: a name read from a template, interned as Python code's identifiers
-/// are, so scope lookups compare by identity. Not PyO3's `PyString::intern`: that makes the
-/// string immortal (`PyUnicode_InternFromString`), so templates built per request with
-/// generated names would grow the process without bound. `sys.intern` makes it mortal where
-/// CPython can (3.13 and later with the GIL; 3.12 and free-threaded builds intern only
-/// immortally), so it goes with the last template using it.
-pub(crate) fn intern<'py>(py: Python<'py>, text: &str) -> Bound<'py, PyString> {
-    let fresh = PyString::new(py, text);
-    let Ok(sys_intern) = SYS_INTERN.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "sys"))?.getattr(intern!(py, "intern"))?.unbind())
-    }) else {
-        return fresh;
-    };
-    match sys_intern.bind(py).call1((&fresh,)).map(Bound::cast_into::<PyString>) {
-        Ok(Ok(interned)) => interned,
-        _ => fresh,
-    }
-}
-
-/// A `str` for a piece of template source: with lone surrogates mapped to the private-use
-/// block at `base` (`chameleon_core::surrogates`), mapped back.
-pub(crate) fn source_str<'py>(py: Python<'py>, text: &str, base: Option<u32>) -> PyResult<Bound<'py, PyString>> {
-    if let Some(base) = base
-        && let Some(bytes) = chameleon_core::surrogates::to_wtf8(text, base)
-    {
-        let bytes = PyBytes::new(py, &bytes);
-        return PyString::from_encoded_object(&bytes, Some(c"utf-8"), Some(c"surrogatepass"));
-    }
-    Ok(PyString::new(py, text))
-}
-
-/// A `str` for text taken from the output (WTF-8: lone surrogates as `surrogatepass` bytes).
-pub(crate) fn wtf8_str<'py>(
-    py: Python<'py>,
-    text: &chameleon_core::surrogates::Wtf8Buf,
-) -> PyResult<Bound<'py, PyString>> {
-    if let Some(s) = text.as_str() {
-        return Ok(PyString::new(py, s));
-    }
-    let bytes = PyBytes::new(py, text.as_bytes());
-    PyString::from_encoded_object(&bytes, Some(c"utf-8"), Some(c"surrogatepass"))
-}
-
 /// `__quote(value, quote, entity, default, marker)` as a value: the attribute engine (`esc`
 /// is an attribute's) converts the marker to `default` (source text of a program whose lone
 /// surrogates were mapped to the block at `base`).
@@ -552,7 +478,7 @@ pub(crate) fn quote_value<'py>(
     base: Option<u32>,
 ) -> PyResult<Bound<'py, PyAny>> {
     let py = value.py();
-    let conv = crate::expr::TextConv {
+    let conv = TextConv {
         escape: Some(esc),
         marker: esc.drops_default(),
         default: default.map(|d| source_str(py, d, base)).transpose()?.map(Bound::unbind),
@@ -563,7 +489,7 @@ pub(crate) fn quote_value<'py>(
 
 /// `emit_convert` with the attribute engine's settings (the marker converts to `None`).
 pub(crate) fn convert_value<'py>(cx: &Cx<'_, 'py>, value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
-    let conv = crate::expr::TextConv { escape: None, marker: true, default: None, literal_false: true };
+    let conv = TextConv { escape: None, marker: true, default: None, literal_false: true };
     convert_text(cx, value, &conv)
 }
 

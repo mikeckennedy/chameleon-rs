@@ -24,6 +24,8 @@ use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple, PyType};
 use pyo3::{PyTraverseError, PyVisit};
 
+use crate::objects::is_type;
+
 /// Chameleon's `RepeatDict`: a proxy writing to and reading from the mapping it was made with.
 ///
 /// ```python
@@ -146,13 +148,6 @@ impl RepeatDict {
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
         visit.call(&self.d)
     }
-}
-
-/// Whether `value`'s type is exactly `ty`, without taking a reference to the type (PyO3's
-/// `get_type()` does). Types of user objects are shared by every thread, so on free-threaded
-/// Python that reference is an atomic operation that contends, on every attribute lookup.
-pub(crate) fn is_type(value: &Bound<'_, PyAny>, ty: &Bound<'_, PyAny>) -> bool {
-    std::ptr::eq(value.get_type_ptr().cast::<pyo3::ffi::PyObject>(), ty.as_ptr())
 }
 
 struct Classes {

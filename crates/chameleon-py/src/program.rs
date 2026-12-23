@@ -5,15 +5,18 @@ use std::sync::Arc;
 use pyo3::exceptions::{PyRecursionError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyBytes, PyDict, PyList, PyString, PyTuple};
+use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 use pyo3::{PyTraverseError, PyVisit, intern};
 
-use chameleon_core::{Done, ErrorSite, Mode, Options, Output, VmError, VmState, run};
+use chameleon_core::{Done, ErrorSite, Mode, Options, VmError, VmState, run};
 
 use crate::awaitable::RenderAwaitable;
 use crate::compiler::{Config, PyExprCompiler, TokenSpan};
 use crate::errors::{catch_panics, compile_error_mapped, internal_error, vm_error};
-use crate::expr::{Model, RenderCtx, Site};
+use crate::expr::Site;
+use crate::objects::output_str;
+use crate::render::{Model, RenderCtx};
+use crate::repeat::RepeatDict;
 use crate::runtime::PyRuntime;
 use crate::scope::Scope;
 
@@ -42,10 +45,6 @@ static MARKER: PyOnceLock<Py<DefaultMarker>> = PyOnceLock::new();
 
 pub(crate) fn marker(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     Ok(MARKER.get_or_try_init(py, || Py::new(py, DefaultMarker))?.bind(py).clone().into_any())
-}
-
-pub(crate) fn new_repeat_dict(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
-    crate::repeat::RepeatDict::empty(py)
 }
 
 /// An immutable compiled template. Frozen, so it is `Sync` and can be shared by threads
@@ -163,14 +162,14 @@ impl Program {
             if let Some(base) = surrogate_base {
                 core.set_surrogate_base(base);
             }
-            let names = core.names().iter().map(|n| crate::convert::intern(py, n).unbind()).collect();
+            let names = core.names().iter().map(|n| crate::objects::intern(py, n).unbind()).collect();
             let mut slot_keys: Vec<(Box<str>, Py<PyString>)> = Vec::new();
             for name in core.slot_names() {
                 if !slot_keys.iter().any(|(n, _)| **n == *name) {
-                    let key = crate::convert::source_str(py, &format!("__slot_{name}"), surrogate_base)?;
+                    let key = crate::objects::source_str(py, &format!("__slot_{name}"), surrogate_base)?;
                     // Interned unless it holds lone surrogates (a `str` Rust cannot borrow).
                     let key = match key.to_str() {
-                        Ok(text) => crate::convert::intern(py, text),
+                        Ok(text) => crate::objects::intern(py, text),
                         Err(_) => key,
                     };
                     slot_keys.push((name.into(), key.unbind()));
@@ -394,7 +393,7 @@ fn page<'py>(
     };
     let repeat = intern!(py, "repeat");
     if p.needs_repeat && !locals.contains(repeat)? {
-        locals.set_item(repeat, new_repeat_dict(py)?)?;
+        locals.set_item(repeat, RepeatDict::empty(py)?)?;
     }
     Ok(Page::Native { program, scope, defaults, builtins, model })
 }
@@ -431,7 +430,7 @@ fn render_in<'py>(
         match run(&mut st, &mut rt) {
             Ok(Done::Finished) => {}
             Ok(Done::Suspended(_)) => return Err(internal_error(py, "a synchronous render suspended")),
-            Err(VmError::Runtime(e)) => return Err(render_error(py, e, scope, &render)),
+            Err(VmError::Runtime(e)) => return Err(render_error(e, scope, &render)),
             Err(e) => return Err(vm_error(py, e)),
         }
         program.core.record_size(st.out.len());
@@ -439,39 +438,45 @@ fn render_in<'py>(
     })
 }
 
+/// An error that ended the render, as [`formatted_error`] raises it.
+pub(crate) fn render_error(error: PyErr, scope: &Bound<'_, Scope>, render: &RenderCtx<'_>) -> PyErr {
+    let econtext = || match (&render.model, &render.defaults) {
+        (Some(model), Some(defaults)) => {
+            completed_econtext(scope.as_super(), model.initial, model.added.as_ref(), defaults).map(Bound::into_any)
+        }
+        _ => Ok(scope.clone().into_any()),
+    };
+    formatted_error(error, render.rcontext.get(), &render.builtins, econtext)
+}
+
 static RENDER_ERROR: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
-/// An error that ended the render (`BaseTemplate.render`'s handler): a `RecursionError` passes
-/// through; otherwise, if the frames recorded where it happened in `rcontext['__error__']`,
-/// Chameleon's formatted `RenderError` subclass of its type is raised instead (built by
-/// `chameleon_rs.exc.render_error`).
-pub(crate) fn render_error(py: Python<'_>, error: PyErr, econtext: &Bound<'_, Scope>, render: &RenderCtx<'_>) -> PyErr {
+/// An error that ended a render, the page's or a native partial's (`BaseTemplate.render`'s
+/// handler): a `RecursionError` passes through; otherwise, if the frames recorded where it
+/// happened in `rcontext['__error__']`, Chameleon's formatted `RenderError` subclass of its type
+/// is raised instead (built by `chameleon_rs.exc.render_error`).
+pub(crate) fn formatted_error<'py>(
+    error: PyErr,
+    rcontext: Option<&Bound<'py, PyDict>>,
+    builtins: &Bound<'py, PyDict>,
+    econtext: impl FnOnce() -> PyResult<Bound<'py, PyAny>>,
+) -> PyErr {
+    let py = builtins.py();
     if error.is_instance_of::<PyRecursionError>(py) {
         return error;
     }
-    let Some(rcontext) = render.rcontext.get() else { return error };
+    let Some(rcontext) = rcontext else { return error };
     let errors = match rcontext.get_item(intern!(py, "__error__")) {
         Ok(Some(errors)) if errors.is_truthy().unwrap_or(false) => errors,
         _ => return error,
     };
-    let econtext = match (&render.model, &render.defaults) {
-        (Some(model), Some(defaults)) => {
-            match completed_econtext(econtext.as_super(), model.initial, model.added.as_ref(), defaults) {
-                Ok(full) => full.into_any(),
-                // Formatting is best effort: the render's own error is what is raised.
-                Err(_) => return error,
-            }
-        }
-        _ => econtext.clone().into_any(),
-    };
-    let formatted = RENDER_ERROR
-        .get_or_try_init(py, || {
-            Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.exc"))?.getattr(intern!(py, "render_error"))?.unbind())
-        })
-        .and_then(|f| f.bind(py).call1((error.value(py), errors, econtext, rcontext, &render.builtins)));
+    let formatted = econtext().and_then(|econtext| {
+        let format = RENDER_ERROR.import(py, "chameleon_rs.exc", "render_error")?;
+        format.call1((error.value(py), errors, econtext, rcontext, builtins))
+    });
     match formatted {
         Ok(exc) => PyErr::from_value(exc),
-        // The formatter failed: its own error would hide what went wrong in the template.
+        // The formatting failed: its own error would hide what went wrong in the template.
         Err(_) => error,
     }
 }
@@ -512,7 +517,7 @@ pub(crate) fn completed_econtext<'py>(
     }
     let repeat = intern!(py, "repeat");
     if !locals.contains(repeat)? {
-        out.set_item(repeat, new_repeat_dict(py)?)?;
+        out.set_item(repeat, RepeatDict::empty(py)?)?;
     }
     for (key, value) in rest {
         if !out.contains(&key)? {
@@ -531,7 +536,7 @@ pub(crate) fn record_error(
     error: &PyErr,
 ) -> PyResult<()> {
     let Some((text, line, column)) = program.token_info(token) else { return Ok(()) };
-    let text = crate::convert::source_str(py, text, program.core.surrogate_base())?;
+    let text = crate::objects::source_str(py, text, program.core.surrogate_base())?;
     let key = intern!(py, "__error__");
     let list = if let Some(list) = rcontext.get_item(key)? {
         list
@@ -585,14 +590,4 @@ pub(crate) fn options(kwargs: Option<&Bound<'_, PyDict>>) -> PyResult<Options> {
 /// The strings of any iterable (a set's order does not matter: only membership is used).
 fn strings(value: &Bound<'_, PyAny>) -> PyResult<Vec<String>> {
     value.try_iter()?.map(|v| v?.extract::<String>()).collect()
-}
-
-/// Builds the final `str` once: a plain UTF-8 decode, or `surrogatepass` if some value had
-/// lone surrogates.
-pub(crate) fn output_str<'py>(py: Python<'py>, out: &Output) -> PyResult<Bound<'py, PyString>> {
-    if out.has_surrogates() {
-        let bytes = PyBytes::new(py, out.as_bytes());
-        return PyString::from_encoded_object(&bytes, Some(c"utf-8"), Some(c"surrogatepass"));
-    }
-    PyString::from_bytes(py, out.as_bytes())
 }

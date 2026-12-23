@@ -20,23 +20,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyDict, PyString, PyType};
+use pyo3::types::{PyDict, PyString};
 use pyo3::{PyTraverseError, PyVisit};
 
 use chameleon_core::{Escape, Output, Stage};
 
+use crate::objects::{encode_wtf8, is_type};
 use crate::program::Program;
+use crate::render::SavedFrame;
 use crate::scope::Scope;
 
 /// Placeholders are this character (plane 16 private use), a key of [`KEY_WIDTH`] hex digits
 /// (the render's 128-bit nonce and the entry's id), and the character again.
 pub(crate) const PREFIX: &[u8] = "\u{10FFFD}".as_bytes();
 pub(crate) const KEY_WIDTH: usize = 40;
-
-static CONCURRENT_CALL: PyOnceLock<Py<PyType>> = PyOnceLock::new();
-static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
-static GET_RUNNING_LOOP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
-static NONCES: AtomicU64 = AtomicU64::new(0);
 
 /// A per-render nonce for placeholder keys: 128 random bits from the operating system. It must
 /// not be predictable, or a rendered value could be made to match a placeholder and be replaced
@@ -51,6 +48,8 @@ pub(crate) fn nonce() -> u128 {
     };
     nonce.max(1)
 }
+
+static NONCES: AtomicU64 = AtomicU64::new(0);
 
 fn hashed_nonce() -> u128 {
     use std::hash::{BuildHasher, Hasher};
@@ -71,32 +70,21 @@ pub(crate) fn placeholder(nonce: u128, id: u64) -> Vec<u8> {
     p
 }
 
+static CONCURRENT_CALL: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
 /// Whether `value` is a `@concurrent` helper's call.
 pub(crate) fn is_concurrent_call(value: &Bound<'_, PyAny>) -> PyResult<bool> {
-    let py = value.py();
-    let class = CONCURRENT_CALL.get_or_try_init(py, || {
-        Ok::<_, PyErr>(
-            py.import(intern!(py, "chameleon_rs._async"))?
-                .getattr(intern!(py, "ConcurrentCall"))?
-                .cast_into::<PyType>()?
-                .unbind(),
-        )
-    })?;
-    Ok(crate::repeat::is_type(value, class.bind(py)))
+    Ok(is_type(value, CONCURRENT_CALL.import(value.py(), "chameleon_rs._async", "ConcurrentCall")?))
 }
+
+static GET_RUNNING_LOOP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// The running event loop, if any (a render driven by hand has none: nothing is deferred).
 pub(crate) fn running_loop(py: Python<'_>) -> Option<Bound<'_, PyAny>> {
-    let get = GET_RUNNING_LOOP
-        .get_or_try_init(py, || {
-            Ok::<_, PyErr>(py.import(intern!(py, "asyncio"))?.getattr(intern!(py, "get_running_loop"))?.unbind())
-        })
-        .ok()?;
-    get.bind(py).call0().ok()
+    GET_RUNNING_LOOP.import(py, "asyncio", "get_running_loop").ok()?.call0().ok()
 }
 
 static LIMIT: PyOnceLock<usize> = PyOnceLock::new();
-static COROUTINE_TYPE: PyOnceLock<Py<PyType>> = PyOnceLock::new();
 
 /// How many tasks one render starts (`chameleon_rs.config.CONCURRENT_LIMIT`): past it, a call
 /// is awaited where it stands, so the fan-out stays bounded however many calls the data makes.
@@ -110,6 +98,8 @@ pub(crate) fn limit(py: Python<'_>) -> PyResult<usize> {
         .copied()
 }
 
+static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
+
 /// `loop.create_task(...)` for `awaitable`. A `@concurrent` call's coroutine becomes the task
 /// itself, so a task cancelled before it starts closes it (wrapped in another, it would be left
 /// never awaited, which Python warns about); anything else goes through `_await`. Returned with
@@ -121,21 +111,13 @@ pub(crate) fn start_task<'py>(
     let py = event_loop.py();
     if is_concurrent_call(awaitable)? {
         let inner = awaitable.getattr(intern!(py, "awaitable"))?;
-        let coroutine = COROUTINE_TYPE.get_or_try_init(py, || {
-            Ok::<_, PyErr>(
-                py.import(intern!(py, "types"))?.getattr(intern!(py, "CoroutineType"))?.cast_into::<PyType>()?.unbind(),
-            )
-        })?;
-        if crate::repeat::is_type(&inner, coroutine.bind(py)) {
+        if crate::coroutines::is_coroutine(&inner)? {
             let convert = Some(awaitable.getattr(intern!(py, "convert"))?).filter(|c| !c.is_none());
             let task = event_loop.call_method1(intern!(py, "create_task"), (inner,))?;
             return Ok((task, convert.map(Bound::unbind)));
         }
     }
-    let wrap = AWAIT.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs._async"))?.getattr(intern!(py, "_await"))?.unbind())
-    })?;
-    let coroutine = wrap.bind(py).call1((awaitable,))?;
+    let coroutine = AWAIT.import(py, "chameleon_rs._async", "_await")?.call1((awaitable,))?;
     Ok((event_loop.call_method1(intern!(py, "create_task"), (coroutine,))?, None))
 }
 
@@ -145,13 +127,7 @@ pub(crate) struct ValueSite {
     pub(crate) esc: Escape,
     pub(crate) stage: Stage,
     pub(crate) scope: Py<Scope>,
-    pub(crate) builtins: Option<Py<PyDict>>,
-    pub(crate) marker: Py<PyAny>,
-    pub(crate) serial: u64,
-    pub(crate) domain: Option<Py<PyString>>,
-    pub(crate) context: Option<Py<PyString>>,
-    pub(crate) target_language: Py<PyAny>,
-    pub(crate) helpers: Option<crate::expr::HelpersPy>,
+    pub(crate) frame: SavedFrame,
     pub(crate) program: Py<Program>,
     pub(crate) token: u32,
     /// Applied to the task's result before it is written (see [`start_task`]).
@@ -179,20 +155,7 @@ impl Deferred {
             if let Some(c) = &site.convert {
                 visit.call(c)?;
             }
-            if let Some(b) = &site.builtins {
-                visit.call(b)?;
-            }
-            visit.call(&site.marker)?;
-            if let Some(d) = &site.domain {
-                visit.call(d)?;
-            }
-            if let Some(c) = &site.context {
-                visit.call(c)?;
-            }
-            visit.call(&site.target_language)?;
-            if let Some(h) = &site.helpers {
-                h.traverse(visit)?;
-            }
+            site.frame.traverse(visit)?;
             visit.call(&site.program)?;
         }
         Ok(())
@@ -211,13 +174,11 @@ static GATHER: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 /// `asyncio.gather(*tasks, return_exceptions=True)`: what awaits cancelled tasks to their end.
 pub(crate) fn join<'py>(py: Python<'py>, entries: &[Deferred]) -> PyResult<Bound<'py, PyAny>> {
-    let gather = GATHER.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "asyncio"))?.getattr(intern!(py, "gather"))?.unbind())
-    })?;
+    let gather = GATHER.import(py, "asyncio", "gather")?;
     let tasks = pyo3::types::PyTuple::new(py, entries.iter().map(|e| e.task.bind(py)))?;
     let kwargs = PyDict::new(py);
     kwargs.set_item(intern!(py, "return_exceptions"), true)?;
-    gather.bind(py).call(tasks, Some(&kwargs))
+    gather.call(tasks, Some(&kwargs))
 }
 
 static WAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
@@ -226,10 +187,7 @@ static WAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 /// or one failed or was cancelled (`asyncio.wait`'s `FIRST_EXCEPTION` waits on past a
 /// cancelled one).
 pub(crate) fn wait_first_failure<'py>(py: Python<'py>, tasks: Vec<Bound<'py, PyAny>>) -> PyResult<Bound<'py, PyAny>> {
-    let wait = WAIT.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs._async"))?.getattr(intern!(py, "_wait_failed"))?.unbind())
-    })?;
-    wait.bind(py).call1((pyo3::types::PyList::new(py, tasks)?,))
+    WAIT.import(py, "chameleon_rs._async", "_wait_failed")?.call1((pyo3::types::PyList::new(py, tasks)?,))
 }
 
 /// A partial render's output (a `str`) as UTF-8 bytes, and whether they hold lone surrogates.
@@ -238,9 +196,7 @@ pub(crate) fn text_bytes(value: &Bound<'_, PyAny>) -> PyResult<(Vec<u8>, bool)> 
     if let Ok(text) = s.to_str() {
         return Ok((text.as_bytes().to_vec(), false));
     }
-    let py = value.py();
-    let bytes = s.call_method1(intern!(py, "encode"), (intern!(py, "utf-8"), intern!(py, "surrogatepass")))?;
-    Ok((bytes.extract::<Vec<u8>>()?, true))
+    Ok((encode_wtf8(s)?.as_bytes().to_vec(), true))
 }
 
 /// Fills each placeholder of this render (`nonce`) with its text (`filled`, by id). Each

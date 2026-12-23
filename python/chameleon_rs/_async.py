@@ -108,7 +108,7 @@ async def _wait_failed(tasks: list[asyncio.Future[Any]]) -> None:
 
 
 class _Once:
-    """A coroutine passed to a native partial in an asynchronous render (``partials.rs``):
+    """A coroutine passed to a native partial in an asynchronous render (``coroutines.rs``):
     awaited the first time the partial uses it, its result (or error) is the value of every
     later use too, as a ``tal:define`` of it would be. A coroutine itself can be awaited only
     once, so ``<i>${v}${v}</i>`` in the partial would fail on the second ``${v}``."""

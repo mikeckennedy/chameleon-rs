@@ -117,9 +117,7 @@ impl MarkdownProfile {
 static MARKUP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 fn markup<'py>(py: Python<'py>, html: &str) -> PyResult<Bound<'py, PyAny>> {
-    let class = MARKUP
-        .get_or_try_init(py, || Ok::<_, PyErr>(py.import("chameleon_rs.utils")?.getattr("MarkdownMarkup")?.unbind()))?;
-    class.bind(py).call1((html,))
+    MARKUP.import(py, "chameleon_rs.utils", "MarkdownMarkup")?.call1((html,))
 }
 
 /// A `markdown:` value as markup (`MarkdownMarkup`, which attribute values escape): `None` and

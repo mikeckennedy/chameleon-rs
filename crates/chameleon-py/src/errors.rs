@@ -125,7 +125,7 @@ pub(crate) fn compile_error_mapped(
                     let offset = p.offset(&Source::new(src));
                     make_token(py, &text, offset, src, filename, base)
                 }
-                None => crate::convert::source_str(py, &text, base).map(Bound::into_any),
+                None => crate::objects::source_str(py, &text, base).map(Bound::into_any),
             };
             match token.and_then(|token| exc_class(py, class)?.call1((message, token))) {
                 Ok(exc) => PyErr::from_value(exc),
@@ -144,8 +144,8 @@ pub(crate) fn make_token<'py>(
     filename: &str,
     base: Option<u32>,
 ) -> PyResult<Bound<'py, PyAny>> {
-    let text = crate::convert::source_str(py, text, base)?;
-    let source = crate::convert::source_str(py, source, base)?;
+    let text = crate::objects::source_str(py, text, base)?;
+    let source = crate::objects::source_str(py, source, base)?;
     py.import(intern!(py, "chameleon_rs.tokenize"))?.getattr(intern!(py, "Token"))?.call1((text, pos, source, filename))
 }
 

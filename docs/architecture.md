@@ -345,7 +345,7 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   copies what concurrent evaluation needs into the `Program`, and last-use analysis can walk
   the tree with the table. `chameleon_core::testing::free_variables` and
   `_native._testing.free_variables` expose them for tests.
-- **TALES as built** (`chameleon-py`: `compiler.rs`, `lower.rs`, `strexpr.rs`, `custom.rs`).
+- **TALES as built** (`chameleon-py`: `compiler.rs`, `scan.rs`, `lower.rs`, `eval.rs`, `strexpr.rs`, `custom.rs`).
   `ExpressionParser` uses the template's `expression_types` and `default_expression`, which
   `chameleon_rs.tales.native_types` classifies: Chameleon's own types (ours or, by qualified
   name, `chameleon.tales`'s; `partial(StringExpr, braces_required=...)`,
@@ -839,7 +839,7 @@ Real-site verification. Every behaviour below was checked against the reference.
     reads numeric references as Chameleon does (`\d`/`\w` and `int()`, Unicode digits and
     underscores included) both to detect them and to keep the window clear of their code points.
   - The runtime converts every piece of *static* source text it hands to Python through
-    `convert::source_str`, which maps the window back: `text_value` (`macroname`), message ids
+    `objects::source_str`, which maps the window back: `text_value` (`macroname`), message ids
     from `i18n:translate` and `i18n:attributes`, mapping keys, `i18n:domain`/`context`, slot keys,
     attribute filters and dictionary exclusions, `tal:attributes` defaults. The compiler does
     the same for `string:` text parts (joined by Python, so the surrogates survive), custom
@@ -1140,7 +1140,7 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   (`coro().title` is the coroutine's attribute), nor is a native partial's keyword argument
   until the partial writes it. A value is awaited once: an awaitable result is a value.
   *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async._Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
-  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaitable::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `_Once` wrapping pass (`await_once`).
+  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaiting::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `_Once` wrapping pass (`await_once`).
   *(Amended 2026-12-03:)* `Running` keeps the VM state as `Option<VmState>` and `drive` moves it onto its own stack frame while the VM runs, as a synchronous render keeps it. Left in the pyclass's heap box, its distance from the VM's stack variables depended on the caller's stack depth and the process's address layout, and in many layouts the VM's stores to it falsely aliased its loads from the stack: served on Linux arm64, the VM loop took up to ~28% longer under `await` than driven by `send(None)`, varying per process. `__traverse__` checks for the state anyway (PyO3 skips it while `drive` holds the borrow).
 - **Delegation (PEP 380).** `await_iter`: `type(v).__await__(v)` (a non-iterator result is
   `TypeError("__await__() returned non-iterator of type ...")`), or the iterable coroutine
@@ -1490,7 +1490,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
     `asgi_app` for HTTP/WebSocket scopes (Quart's test client does not serve).
   Review fixes: the check is memoized per app (a middleware wrapped around `wsgi_app` after
   `configure(app=...)`, such as ProxyFix, keeps the Flask guard in place, which then costs one
-  flag test per request instead of a scan); views are compared by `_views._key` (a bound
+  flag test per request instead of a scan); views are compared by `_views.view_identity` (a bound
   method by its function and instance, since `obj.method` is a new equal object each time,
   anything else by identity); `check_views(app, ignore=[...])` and `configure(app=...,
   check_order=False)` (and `global_init`'s) are the escape hatch for a function routed raw whose
