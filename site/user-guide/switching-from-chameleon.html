@@ -434,7 +434,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </thead>
 <tbody>
 <tr class="odd">
-<td><a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>, <code>chameleon.zpt.template</code>, <code>chameleon.tales</code>, …</td>
+<td><code class="gd-no-link">chameleon</code>, <code>chameleon.zpt.template</code>, <code>chameleon.tales</code>, …</td>
 <td>the chameleon-rs module of the same name</td>
 </tr>
 <tr class="even">
@@ -455,7 +455,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-<div id="60ff685d" class="cell" data-execution_count="1">
+<div id="90fa09bb" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.compat</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>chameleon_rs.compat.install()</span>
@@ -482,12 +482,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p><code>install()</code> must run before any module imports <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>. If a module was already imported, <code>install()</code> replaces it in <code>sys.modules</code> and warns with a <code>RuntimeWarning</code> that names it. Objects imported from it earlier (<code>from chameleon import PageTemplateLoader</code> at the top of a module that’s already loaded) stay stock Chameleon objects.</p>
+<p><code>install()</code> must run before any module imports <code class="gd-no-link">chameleon</code>. If a module was already imported, <code>install()</code> replaces it in <code>sys.modules</code> and warns with a <code>RuntimeWarning</code> that names it. Objects imported from it earlier (<code>from chameleon import PageTemplateLoader</code> at the top of a module that’s already loaded) stay stock Chameleon objects.</p>
 </div>
 </div>
 <section id="keep-the-original-chameleon_partials-or-chameleon-flask" class="level2">
 <h2 class="anchored" data-anchor-id="keep-the-original-chameleon_partials-or-chameleon-flask">Keep the original chameleon_partials or chameleon-flask</h2>
-<p><code>install(integrations=False)</code> maps only <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>. <code>chameleon_partials</code> and <code>chameleon_flask</code> then import the original packages, which still render through chameleon-rs’s engine. Use it if you depend on behaviour of those packages that the built-ins don’t copy. A <code>chameleon_partials.render_partial</code> from the original package, passed into a template, still renders natively.</p>
+<p><code>install(integrations=False)</code> maps only <code class="gd-no-link">chameleon</code>. <code>chameleon_partials</code> and <code>chameleon_flask</code> then import the original packages, which still render through chameleon-rs’s engine. Use it if you depend on behaviour of those packages that the built-ins don’t copy. A <code>chameleon_partials.render_partial</code> from the original package, passed into a template, still renders natively.</p>
 </section>
 </section>
 <section id="or-change-the-imports" class="level1">

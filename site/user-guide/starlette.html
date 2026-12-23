@@ -426,7 +426,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import Starlette. Only <code>import chameleon_rs.starlette</code> does, and it uses the Starlette your app already has (1.x, and 0.46 or later).</p>
 <section id="templates-jinja2templates-for-chameleon-rs" class="level1">
 <h1>Templates: Jinja2Templates for chameleon-rs</h1>
-<div id="40092a69" class="cell" data-execution_count="2">
+<div id="beb3cd98" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.applications <span class="im">import</span> Starlette</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.routing <span class="im">import</span> Route</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.testclient <span class="im">import</span> TestClient</span>
@@ -486,7 +486,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <section id="awaiting-data-while-a-page-renders" class="level1">
 <h1>Awaiting data while a page renders</h1>
 <p><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> is synchronous, as Jinja’s is, so everything it shows must be loaded first. <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> takes the same arguments and renders with <code>render_async</code>: a value that’s awaitable is awaited where the template uses it, and other requests run while it waits. (A page that is all CPU work still holds the event loop while it renders: see <a href="../user-guide/async.html#offloading-a-render-to-a-thread">Offloading</a>.)</p>
-<div id="44b1c424" class="cell" data-execution_count="3">
+<div id="1741c582" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -517,7 +517,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="3657b07f" class="cell" data-execution_count="4">
+<div id="04465db8" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.starlette <span class="im">as</span> chameleon</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
@@ -550,7 +550,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <li><code>@template</code>, <code>@template()</code>, <code>@template('page.pt', content_type=..., status_code=...)</code> (<code>mimetype=</code> works too). Bare, it renders <code>{module}/{function}.html</code>, or <code>.pt</code>. The endpoint returns a dict, a mapping, a dataclass or a Pydantic model; a Starlette response passes through. The template also gets <code>request</code> and <code>url_for</code> (unless the model has them).</li>
 <li>Function endpoints and the methods of an <code>HTTPEndpoint</code> class, sync or async. An <code>async def</code> endpoint renders with <code>render_async</code> on the event loop; a sync one renders with <code>render()</code> in Starlette’s thread pool. <code>concurrent=</code> and <code>offload=</code> as above.</li>
 <li><code>not_found(template_file='errors/404.pt', **data)</code>, <code>error(template_file, status_code=500, **data)</code> and <code>generic_error(template_file, status_code, template_data)</code> end a decorated endpoint with an error page. The error page also gets <code>request</code> and <code>url_for</code> (the data you pass wins), so a layout that links with <code>url_for</code> works there too.</li>
-<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code>, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear()</a>, <code>check_views(app)</code>. In <code>response()</code>, every keyword but <code>content_type</code> and <code>status_code</code> is a template variable, <code>mimetype</code> too.</li>
+<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code>, <code class="gd-no-link">clear()</code>, <code>check_views(app)</code>. In <code>response()</code>, every keyword but <code>content_type</code> and <code>status_code</code> is a template variable, <code>mimetype</code> too.</li>
 </ul>
 <p>Errors are <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a> and <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">DecoratorOrderError</a>, also importable from <code>chameleon_rs.starlette</code> (a missing template here is Chameleon’s <code>ValueError</code>, as in the other integrations).</p>
 <div class="callout callout-style-default callout-warning callout-titled">

@@ -597,7 +597,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>@template('page.pt')</code></strong> renders what the view returns: a <code>dict</code>, any mapping, a dataclass or a Pydantic model. A framework response passes through unchanged, for redirects. <code>status_code=</code> and <code>content_type=</code> set the response; bare <code>@template</code> picks <code>{module}/{function}.html</code> or <code>.pt</code>.</li>
 <li><strong><code>not_found()</code> and <code>error(template_file, status_code=500)</code></strong> end a view with an error page.</li>
 <li><strong><code>render()</code> and <code>response()</code></strong>, with <code>render_async()</code> and <code>response_async()</code>, render without the decorator: an email body, a feed, an HTMX fragment.</li>
-<li><strong><code>check_views(app)</code></strong> and <strong><a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">clear()</a></strong> for tests.</li>
+<li><strong><code>check_views(app)</code></strong> and <strong><code class="gd-no-link">clear()</code></strong> for tests.</li>
 <li><strong>Errors</strong> share one base class, <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, whichever module raised them.</li>
 </ul>
 <section id="async-views" class="level2">

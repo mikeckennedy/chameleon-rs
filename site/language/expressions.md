@@ -31,7 +31,7 @@ These are the available TALES expression types:
 |----|----|
 | `exists` | Evaluate the result inside an exception handler; if one of the exceptions `AttributeError`, `LookupError`, `TypeError`, `NameError`, or `KeyError` is raised during evaluation, the result is `False`, otherwise `True`. Note that the original result is discarded in any case. |
 | `import` | Import a global symbol using dotted notation. |
-| [load](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader.load) | Load a template relative to the current template or absolute. |
+| `load` | Load a template relative to the current template or absolute. |
 | `not` | Negate the expression result. |
 | `python` | Evaluate a Python expression. |
 | `string` | Format a string. |

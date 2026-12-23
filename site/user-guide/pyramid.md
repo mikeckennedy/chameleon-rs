@@ -35,7 +35,7 @@ def main(global_config, **settings):
     return config.make_wsgi_app()
 ```
 
-`config.include('pyramid_chameleon')` imports pyramid_chameleon, which imports [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon), and gets chameleon-rs. Every `.pt` (and `.txt`) renderer in the app now renders on chameleon-rs.
+`config.include('pyramid_chameleon')` imports pyramid_chameleon, which imports `chameleon`, and gets chameleon-rs. Every `.pt` (and `.txt`) renderer in the app now renders on chameleon-rs.
 
 Other entry points need the same two lines first: a `conftest.py` for your tests, and any script that loads the app without `pserve` (`pshell` and `prequest` go through `main()`, so they're covered).
 
@@ -100,7 +100,7 @@ Pyramid is a WSGI framework: views and renderers run synchronously, in your serv
 
 ## Precompiling isn't needed
 
-pyramid_chameleon's `pyramid-chameleon-precompile` script fills `CHAMELEON_CACHE` with compiled Python modules, to save compile time at startup. chameleon-rs doesn't write a cache (see [Compatibility](compatibility.md#known-differences)), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon) without running your app's `main()`.
+pyramid_chameleon's `pyramid-chameleon-precompile` script fills `CHAMELEON_CACHE` with compiled Python modules, to save compile time at startup. chameleon-rs doesn't write a cache (see [Compatibility](compatibility.md#known-differences)), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import `chameleon` without running your app's `main()`.
 
 ## Compatibility
 
