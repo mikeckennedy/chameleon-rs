@@ -105,8 +105,7 @@ integrations put it in an HTTP response: you get the framework's own error page,
 debug mode is on. Keep debug mode off in production, and don't render with secrets that
 the template doesn't need.
 
-[Shadow mode](switching-from-chameleon.qmd#check-your-own-app-first-shadow-mode) logs up to
-4 KB of the difference between the two engines' output, which can include users' data. It's
+[Shadow mode](switching-from-chameleon.qmd#check-your-own-app-first-shadow-mode) logs up to 4 KB of the difference between the two engines' output, which can include users' data. It's
 meant for staging, and it's off unless you install it.
 
 ## Untrusted input size
