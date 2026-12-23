@@ -231,12 +231,7 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
                 search_path: Any = os.fspath(directory)
             else:
                 search_path = [os.fspath(folder) for folder in directory]
-            options: dict[str, Any] = {}
-            if auto_reload is not None:
-                options['auto_reload'] = auto_reload
-            if restricted_namespace is not None:
-                options['restricted_namespace'] = restricted_namespace
-            self._loader = TemplateLoader(search_path, **options)
+            self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace)
         # Replaced whole when a callable is registered (templates already handed out keep theirs).
         self.template_callables: Mapping[str, Callable[..., Any]] = dict(_DEFAULT_CALLABLES)
         # Compiled `render_string` templates by (loader, string). The lock guards them because
@@ -591,22 +586,14 @@ def configure(
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory, and
     ``TypeError`` if ``app`` is not a Litestar application.
     """
-    if app is not None:
-        _litestar.check_app(app)
-        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
-            if check_order:
-                _litestar.watch_app(app)
-            return
-    _settings.configure_view(
-        'litestar',
+    _litestar.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
         builtins=builtins,
-        error=TemplateError,
+        app=app,
+        check_order=check_order,
     )
-    if app is not None and check_order:
-        _litestar.watch_app(app)
 
 
 def global_init(
@@ -624,11 +611,9 @@ def global_init(
     starts, as ``configure(app=...)`` does.
 
     Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory."""
-    if app is not None:
-        _litestar.check_app(app)
-    _litestar.global_init(template_folder, auto_reload, cache_init, restricted_namespace)
-    if app is not None and check_order:
-        _litestar.watch_app(app)
+    _litestar.global_init(
+        template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
+    )
 
 
 def clear() -> None:

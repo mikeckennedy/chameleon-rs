@@ -85,7 +85,7 @@ def read_bytes(body: bytes, default_encoding: str) -> tuple[str, str, Optional[s
             document = body.decode(encoding)
             return document, encoding, 'text/xml' if document.startswith('<?xml') else None
 
-        if prefix != encode_string('<?xml') and body.startswith(prefix):
+        if prefix != _xml_decl and body.startswith(prefix):
             return body.decode(encoding), encoding, 'text/xml'
 
     content_type: Optional[str]

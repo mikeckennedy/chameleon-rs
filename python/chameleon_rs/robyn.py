@@ -65,7 +65,6 @@ Errors: ``chameleon_rs.web.TemplateError`` and ``NotFound``; chameleon-robyn's
 from __future__ import annotations
 
 import inspect
-import os
 import sys
 import weakref
 from collections.abc import Callable, Coroutine, Iterable, Iterator, Mapping
@@ -329,24 +328,17 @@ def _error_model(page: ErrorPage) -> dict[str, Any]:
 
 
 def _resolver(f: Callable[..., Any], template_file: Optional[str]) -> Callable[[], str]:
-    """chameleon-robyn's template name: ``template_file``, or for a bare ``@template``
-    ``{last module name}/{function name}.html``, else ``.pt``, looked for in the configured
-    folder (``templates`` until one is configured) at each request until a folder is
-    configured, then fixed."""
+    """chameleon-robyn's template name: ``template_file``, or for a bare ``@template`` the one
+    named after the handler (``_views.bare_template``), looked for in the configured folder
+    (``templates`` until one is configured) at each request until a folder is configured, then
+    fixed."""
     resolved = template_file if isinstance(template_file, str) and template_file else None
 
     def resolve() -> str:
         nonlocal resolved
         if resolved is not None:
             return resolved
-        module_name = f.__module__
-        if '.' in module_name:
-            module_name = module_name.split('.')[-1]
-        view = f.__name__  # ty: ignore[unresolved-attribute] - handlers are functions
-        candidate = f'{module_name}/{view}.html'
-        folder = template_path or 'templates'
-        if not os.path.exists(os.path.join(folder, candidate)):
-            candidate = f'{module_name}/{view}.pt'
+        candidate = _views.bare_template(f, template_path or 'templates')
         if template_path:
             resolved = candidate
         return candidate
@@ -386,22 +378,14 @@ def configure(
     ``TypeError`` if ``app`` is not a Robyn application (a ``SubRouter`` is checked through the
     app that includes it).
     """
-    if app is not None:
-        _robyn.check_app(app)
-        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
-            if check_order:
-                _robyn.watch_app(app)
-            return
-    _settings.configure_view(
-        'robyn',
+    _robyn.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
         builtins=builtins,
-        error=ChameleonRobynException,
+        app=app,
+        check_order=check_order,
     )
-    if app is not None and check_order:
-        _robyn.watch_app(app)
 
 
 def global_init(
@@ -420,11 +404,7 @@ def global_init(
     starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
 
     Raises ``ChameleonRobynException`` if the folder is missing or not a directory."""
-    if app is not None:
-        _robyn.check_app(app)
-    _robyn.global_init(template_folder, auto_reload, cache_init, restricted_namespace)
-    if app is not None and check_order:
-        _robyn.watch_app(app)
+    _robyn.global_init(template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order)
 
 
 def clear() -> None:

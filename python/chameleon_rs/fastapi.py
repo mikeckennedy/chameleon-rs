@@ -160,22 +160,14 @@ def configure(
     ``TypeError`` if ``app`` is not a FastAPI or Starlette application (an ``APIRouter`` is
     checked through the app that includes it).
     """
-    if app is not None:
-        _fastapi.check_app(app)
-        if template_folder is None and auto_reload is None and restricted_namespace is None and builtins is None:
-            if check_order:
-                _fastapi.watch_app(app)
-            return
-    _settings.configure_view(
-        'fastapi',
+    _fastapi.configure(
         template_folder,
         auto_reload=auto_reload,
         restricted_namespace=restricted_namespace,
         builtins=builtins,
-        error=FastAPIChameleonException,
+        app=app,
+        check_order=check_order,
     )
-    if app is not None and check_order:
-        _fastapi.watch_app(app)
 
 
 def global_init(
@@ -193,11 +185,9 @@ def global_init(
     starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
 
     Raises ``FastAPIChameleonException`` if the folder is missing or not a directory."""
-    if app is not None:
-        _fastapi.check_app(app)
-    _fastapi.global_init(template_folder, auto_reload, cache_init, restricted_namespace)
-    if app is not None and check_order:
-        _fastapi.watch_app(app)
+    _fastapi.global_init(
+        template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order
+    )
 
 
 def clear() -> None:

@@ -366,7 +366,7 @@ _SIMPLE: dict[type, tuple[Any, ...]] = {
 _CHAMELEON = {'PythonExpr', 'StringExpr', 'NotExpr', 'ExistsExpr', 'ImportExpr', 'StructureExpr', 'ProxyExpr'}
 
 
-def _ours(cls: Any) -> Any:
+def our_class(cls: Any) -> Any:
     """Our class for Chameleon's own ``cls`` (the very class: one that only names itself after
     it is another class, kept on the bridge), else ``cls``."""
     if isinstance(cls, type) and cls.__module__ == 'chameleon.tales' and cls.__qualname__ in _CHAMELEON:
@@ -377,14 +377,14 @@ def _ours(cls: Any) -> Any:
 
 
 def _spec(factory: Any) -> tuple[Any, ...]:
-    cls = _ours(factory)
+    cls = our_class(factory)
     if cls in _SIMPLE:
         return _SIMPLE[cls]
     if cls is StringExpr:
         return ('string', False)
     # Exactly a partial: a subclass may change what calling it does.
     if type(factory) is functools.partial:
-        func = _ours(factory.func)
+        func = our_class(factory.func)
         keywords = factory.keywords or {}
         if func is StringExpr and not factory.args and set(keywords) <= {'braces_required'}:
             return ('string', bool(keywords.get('braces_required', False)))

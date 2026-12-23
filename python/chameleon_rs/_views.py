@@ -22,10 +22,11 @@ from functools import wraps
 from typing import Any, Optional
 
 from chameleon_rs import _settings
+from chameleon_rs._files import FileId, remembered_spelling, stat_identity
 from chameleon_rs.loader import import_package_resource
-from chameleon_rs.partials import FileId, remembered_spelling, stat_identity
 from chameleon_rs.template import _render_async
 from chameleon_rs.web import DecoratorOrderError, ErrorPage, TemplateError, model_of
+from chameleon_rs.zpt.loader import TemplateLoader
 
 
 class Integration:
@@ -71,28 +72,57 @@ class Integration:
 
     # --- Settings ---------------------------------------------------------------------------
 
+    def configure(
+        self,
+        template_folder: Any,
+        *,
+        auto_reload: Optional[bool],
+        restricted_namespace: Optional[bool],
+        builtins: Optional[Mapping[str, Any]],
+        app: Any,
+        check_order: bool,
+    ) -> None:
+        """The framework modules' ``configure()``: this integration's slot and the partials'.
+        With only ``app`` given, the settings are left as they are."""
+        if app is not None:
+            self.check_app(app)
+        given = (template_folder, auto_reload, restricted_namespace, builtins)
+        if app is None or any(setting is not None for setting in given):
+            _settings.configure_view(
+                self.name,
+                template_folder,
+                auto_reload=auto_reload,
+                restricted_namespace=restricted_namespace,
+                builtins=builtins,
+                error=self.error,
+            )
+        if app is not None and check_order:
+            self.watch_app(app)
+
     def global_init(
-        self, template_folder: str, auto_reload: bool, cache_init: bool, restricted_namespace: bool
+        self,
+        template_folder: str,
+        auto_reload: bool,
+        cache_init: bool,
+        restricted_namespace: bool,
+        *,
+        app: Any,
+        check_order: bool,
     ) -> None:
         """The original libraries' setup call: this integration's slot only, a second call
-        ignored with ``cache_init``."""
+        ignored with ``cache_init`` (but for ``app``, which is watched all the same)."""
+        if app is not None:
+            self.check_app(app)
         with _settings.lock:
-            if _settings.views[self.name] is not None and cache_init:
-                return
-            _settings.check_folder(template_folder, self.error)
-            # This call has no way to ask for the opt-in checks or `builtins`, so those a
-            # `configure()` set stay: dropping `strict_names` would silently open the folder
-            # again, and templates would fail without their `builtins`.
-            base = _settings.views[self.name] or _settings.first_configured()
-            settings = _settings.Settings(
-                str(template_folder),
-                bool(auto_reload),
-                bool(restricted_namespace),
-                base.strict_tags if base else None,
-                base.strict_names if base else None,
-                base.builtins if base else None,
-            )
-            _settings.install(views_settings={self.name: settings})
+            current = _settings.views[self.name]
+            if current is None or not cache_init:
+                base = current or _settings.first_configured()
+                settings = _settings.setup_call_settings(
+                    template_folder, auto_reload, restricted_namespace, base, self.error
+                )
+                _settings.install(views_settings={self.name: settings})
+        if app is not None and check_order:
+            self.watch_app(app)
 
     def clear(self) -> None:
         _settings.install(views_settings={self.name: None})
@@ -189,23 +219,15 @@ class Integration:
     # --- The decorator ----------------------------------------------------------------------
 
     def view_template(self, f: Callable[..., Any], template_file: Optional[str]) -> str:
-        """The template a view renders: ``template_file``, or for a bare ``@template``
-        ``{last module name}/{function name}.html``, or ``.pt`` when there is no ``.html`` file
-        in the template folder (checked once, when the view is decorated)."""
+        """The template a view renders: ``template_file``, or for a bare ``@template`` the one
+        named after the view (``bare_template``, looked for once, when the view is decorated)."""
         # The original libraries set their `template_path` global to the default here too.
         state = vars(sys.modules[self.module])
         if not state.get('template_path'):
             state['template_path'] = 'templates'
         if isinstance(template_file, str) and template_file:
             return template_file
-        module_name = f.__module__
-        if '.' in module_name:
-            module_name = module_name.split('.')[-1]
-        view = f.__name__  # ty: ignore[unresolved-attribute] - views are functions
-        name = f'{module_name}/{view}.html'
-        if not os.path.exists(os.path.join(state['template_path'], name)):
-            name = f'{module_name}/{view}.pt'
-        return name
+        return bare_template(f, state['template_path'])
 
     def decorate(
         self,
@@ -282,6 +304,32 @@ class Integration:
             passed = True
 
         self.watch(app, check)
+
+
+def bare_template(view: Callable[..., Any], folder: str) -> str:
+    """The template of a view under a bare ``@template``: ``{last module name}/{function
+    name}.html``, or ``.pt`` when ``folder`` has no such ``.html`` file."""
+    module_name = view.__module__
+    if '.' in module_name:
+        module_name = module_name.split('.')[-1]
+    view_name = view.__name__  # ty: ignore[unresolved-attribute] - views are functions
+    name = f'{module_name}/{view_name}.html'
+    if not os.path.exists(os.path.join(folder, name)):
+        name = f'{module_name}/{view_name}.pt'
+    return name
+
+
+def folder_loader(
+    search_path: str | list[str], auto_reload: Optional[bool], restricted_namespace: Optional[bool]
+) -> TemplateLoader:
+    """A loader of the folder (or folders) ``search_path``, with the options that were given
+    (``None``: the template classes' defaults)."""
+    options: dict[str, Any] = {}
+    if auto_reload is not None:
+        options['auto_reload'] = auto_reload
+    if restricted_namespace is not None:
+        options['restricted_namespace'] = restricted_namespace
+    return TemplateLoader(search_path, **options)
 
 
 def outside_folder(name: object) -> bool:
@@ -479,7 +527,7 @@ def _chain(f: Any) -> Iterator[Any]:
         f = getattr(f, '__wrapped__', None)
 
 
-def _key(f: Any) -> Any:
+def view_identity(f: Any) -> Any:
     """What identifies a view: a bound method by its function and instance, anything else by
     identity."""
     func = getattr(f, '__func__', None)
@@ -522,18 +570,18 @@ def misordered(routes: Iterable[tuple[Any, str]], ignore: Iterable[Any] = ()) ->
     routes = list(routes)
     covered: set[Any] = set()
     for view in ignore:
-        covered.update(_key(h) for h in _chain(view))
+        covered.update(view_identity(h) for h in _chain(view))
     for endpoint, _where in routes:
         for g in _chain(endpoint):
             if _is_wrapper(g):
-                covered.update(_key(h) for h in _chain(getattr(g, '__wrapped__', None)))
+                covered.update(view_identity(h) for h in _chain(getattr(g, '__wrapped__', None)))
                 break
     problems = []
     for endpoint, where in routes:
         for g in _chain(endpoint):
             if _is_wrapper(g):
                 break
-            if _is_original(g) and _key(g) not in covered:
+            if _is_original(g) and view_identity(g) not in covered:
                 problems.append((g, where))
                 break
     return problems

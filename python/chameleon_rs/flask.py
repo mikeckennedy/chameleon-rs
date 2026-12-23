@@ -262,11 +262,7 @@ def global_init(
     the views' folder is configured does nothing. ``app``: check that app's views before its
     first request, as ``configure(app=...)`` does (the settings stay process-wide;
     ``check_order=False`` turns the check off)."""
-    if app is not None:
-        _flask.check_app(app)
-    _flask.global_init(template_folder, auto_reload, cache_init, restricted_namespace)
-    if app is not None and check_order:
-        _flask.watch_app(app)
+    _flask.global_init(template_folder, auto_reload, cache_init, restricted_namespace, app=app, check_order=check_order)
 
 
 def clear() -> None:

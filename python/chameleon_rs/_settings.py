@@ -122,7 +122,7 @@ listeners: dict[str, Callable[[], None]] = {}
 # Where `render_partial` looks: `'registered'` is chameleon_partials' own lookup, the registered
 # folder only. `'caller'`, the default, looks there first, then on the calling template's search
 # path, in its folder and in each folder above it, never outside its template tree
-# (`partials._folders`), so it only ever turns chameleon_partials' "not found" error into a render.
+# (`_files._folders`), so it only ever turns chameleon_partials' "not found" error into a render.
 PARTIAL_SEARCH = ('caller', 'registered')
 DEFAULT_SEARCH = 'caller'
 search_mode = DEFAULT_SEARCH
@@ -298,6 +298,22 @@ def build(
     if builtins is None and base:
         builtins = base.builtins
     return Settings(str(folder), bool(auto_reload), bool(restricted_namespace), strict_tags, strict_names, builtins)
+
+
+def setup_call_settings(
+    template_folder: str,
+    auto_reload: bool,
+    restricted_namespace: bool,
+    base: Optional[Settings],
+    error: type[Exception],
+) -> Settings:
+    """The configuration an original library's setup call (``register_extensions``,
+    ``global_init``) makes. The call has no way to ask for the opt-in checks or ``builtins``, so
+    those of ``base``, which a ``configure()`` set, stay: dropping ``strict_names`` would silently
+    open the folder again, and templates would fail without their ``builtins``."""
+    # Before `build`, which takes a folder of `None` as the base's.
+    check_folder(template_folder, error)
+    return build(template_folder, bool(auto_reload), bool(restricted_namespace), base=base, error=error)
 
 
 def changed(
