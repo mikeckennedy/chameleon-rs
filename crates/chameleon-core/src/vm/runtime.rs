@@ -222,6 +222,8 @@ pub trait Eval: Values {
     fn emit(&mut self, value: Self::Value, esc: Escape, stage: Stage, out: &mut Output)
     -> Result<Emitted, Self::Error>;
     fn is_default(&mut self, value: &Self::Value) -> bool;
+    /// Whether the value is `None`.
+    fn is_none(&mut self, value: &Self::Value) -> bool;
     fn truthy(&mut self, value: &Self::Value) -> Result<bool, Self::Error>;
     /// Whether a value is the runtime's `False` object (identity, not truth).
     fn is_false(&mut self, value: &Self::Value) -> bool;

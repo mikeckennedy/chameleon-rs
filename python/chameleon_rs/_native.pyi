@@ -82,7 +82,7 @@ class Program:
         default_expression: Optional[str] = None,
         builtins: Optional[Iterable[str]] = None,
         fast_path: bool = True,
-        default_marker: Any = None,
+        default_marker: Any = ...,
         token_lengths: Optional[list[int]] = None,
         surrogate_base: Optional[int] = None,
         **options: Any,

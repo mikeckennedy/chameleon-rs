@@ -142,6 +142,10 @@ impl Eval for Toy {
         false
     }
 
+    fn is_none(&mut self, _value: &V) -> bool {
+        false
+    }
+
     fn truthy(&mut self, value: &V) -> Result<bool, String> {
         Ok(!matches!(value, V::None))
     }

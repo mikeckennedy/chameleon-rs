@@ -47,6 +47,21 @@ pub(crate) fn marker(py: Python<'_>) -> PyResult<Bound<'_, PyAny>> {
     Ok(MARKER.get_or_try_init(py, || Py::new(py, DefaultMarker))?.bind(py).clone().into_any())
 }
 
+/// `Program`'s argument `default_marker`: any object, `None` too (an `Option` would take that for
+/// a missing one).
+enum Marker<'py> {
+    Usual,
+    Given(Bound<'py, PyAny>),
+}
+
+impl<'py> FromPyObject<'_, 'py> for Marker<'py> {
+    type Error = std::convert::Infallible;
+
+    fn extract(object: Borrowed<'_, 'py, PyAny>) -> Result<Self, Self::Error> {
+        Ok(Self::Given(object.to_owned()))
+    }
+}
+
 /// An immutable compiled template. Frozen, so it is `Sync` and can be shared by threads
 /// (free-threaded Python) and by partial frames.
 #[pyclass(frozen, module = "chameleon_rs._native")]
@@ -117,7 +132,7 @@ impl Program {
     #[new]
     #[pyo3(signature = (
         source, filename = "<string>", *, expression_types = None, default_expression = None, builtins = None,
-        fast_path = true, default_marker = None, token_lengths = None, surrogate_base = None, **options
+        fast_path = true, default_marker = Marker::Usual, token_lengths = None, surrogate_base = None, **options
     ))]
     #[allow(clippy::too_many_arguments)] // Python keyword arguments
     fn new(
@@ -128,7 +143,7 @@ impl Program {
         default_expression: Option<String>,
         builtins: Option<Vec<String>>,
         fast_path: bool,
-        default_marker: Option<Bound<'_, PyAny>>,
+        default_marker: Marker<'_>,
         token_lengths: Option<Vec<usize>>,
         surrogate_base: Option<u32>,
         options: Option<&Bound<'_, PyDict>>,
@@ -150,8 +165,8 @@ impl Program {
         }
         config.fast_path = fast_path;
         let marker = match default_marker {
-            Some(m) => m,
-            None => marker(py)?,
+            Marker::Given(m) => m,
+            Marker::Usual => marker(py)?,
         };
         let tokens = token_lengths.map(|lengths| crate::elements::spans_from_lengths(source, &lengths)).transpose()?;
         catch_panics(py, || {

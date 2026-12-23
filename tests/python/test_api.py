@@ -156,16 +156,38 @@ def test_custom_default_marker(source: str) -> None:
     assert outcome(render(chameleon_rs)) == want
 
 
-@pytest.mark.parametrize('kind', ['builtin', 'constant'])
+@pytest.mark.parametrize('value', [len, 'zz', None])
 @pytest.mark.parametrize(
-    'source', ['<p tal:content="m">d</p>', '<p tal:replace="default">x</p>', '<p>${m} ${default}</p>']
+    'source',
+    [
+        '<p tal:content="m">d</p>',
+        '<p tal:content="structure m">d</p>',
+        '<p i18n:translate="" tal:content="m">d</p>',
+        '<p tal:replace="m">x</p>',
+        '<p tal:replace="default">x</p>',
+        '<p tal:content="default is m">x</p>',
+        '<p tal:define="v m" tal:content="v">d</p>',
+        '<p title="t" tal:attributes="title m">x</p>',
+        '<p title="t" tal:attributes="title default">x</p>',
+        '<p title="t" i18n:attributes="title" tal:attributes="title m">x</p>',
+        '<p title="a${m}">x</p>',
+        '<input checked="checked" tal:attributes="checked m"/>',
+        '<p tal:switch="1"><b tal:case="default">x</b></p>',
+        '<p>${m}</p>',
+        '<p>${default}</p>',
+    ],
 )
-def test_default_marker_nodes_that_name_a_value(kind: str, source: str) -> None:
+def test_default_marker_nodes_that_name_a_value(value: Any, source: str) -> None:
     def render(engine: Any) -> Any:
-        marker = engine.astutil.Builtin('len') if kind == 'builtin' else ast.Constant('zz')
-        return lambda: engine.PageTemplate(source, default_marker=marker)(m=len if kind == 'builtin' else 'zz')
+        marker = engine.astutil.Builtin('len') if value is len else ast.Constant(value)
+        return lambda: engine.PageTemplate(source, default_marker=marker)(m=value)
 
     assert outcome(render(chameleon_rs)) == outcome(render(chameleon))
+
+
+def test_no_default_marker_is_the_usual_one() -> None:
+    template = chameleon_rs.PageTemplate('<p tal:content="m">d</p><p tal:content="default">d</p>', default_marker=None)
+    assert template(m=None) == '<p></p><p>d</p>'
 
 
 def test_default_marker_attribute() -> None:

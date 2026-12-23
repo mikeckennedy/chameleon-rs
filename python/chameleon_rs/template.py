@@ -592,7 +592,7 @@ def _marker_value(node: Any) -> Any:
         return getattr(_builtins_module, node.id)
     if kind == 'Constant':
         return node.value
-    return node
+    return DEFAULT_MARKER if node is None else node
 
 
 def _importable(value: Any) -> Any:
@@ -740,7 +740,7 @@ class PageTemplate(BaseTemplate):
                 default_expression=self.default_expression,
                 builtins=sorted(builtins),
                 fast_path=self.__dict__.get('_fast_path', True),
-                default_marker=None if marker is DEFAULT_MARKER else marker,
+                default_marker=marker,
                 token_lengths=token_lengths,
                 mode=self.mode,
                 boolean_attributes=boolean_attributes or (),

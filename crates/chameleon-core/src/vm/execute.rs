@@ -245,11 +245,15 @@ pub(crate) fn execute<R: Runtime>(
                     }
                 };
                 let mark = st.out.mark();
-                let as_written = if rt.is_default(&value) { a.as_written } else { None };
+                // As `__quote`, which drops the attribute for `None` first, also where `None` is
+                // the default marker.
+                let is_default =
+                    rt.is_default(&value) && (matches!(kind, AttrKind::Boolean { .. }) || !rt.is_none(&value));
+                let as_written = if is_default { a.as_written } else { None };
                 st.out.push(text(program, as_written.unwrap_or(a.prefix))?);
                 let written = if as_written.is_some() {
                     true
-                } else if rt.is_default(&value) {
+                } else if is_default {
                     match a.default {
                         Some(d) => {
                             st.out.push(text(program, d)?);
@@ -329,7 +333,7 @@ pub(crate) fn execute<R: Runtime>(
                 let base = st.frame_base();
                 let switch = st.unwind[base..].iter().rposition(|e| matches!(e, Unwind::Switch(_)));
                 let Some(at) = switch.map(|i| base + i) else {
-                    return Err(VmError::Runtime(rt.missing_switch(expr)));
+                    return Err(missing_switch(st, rt, base, expr));
                 };
                 if matches!(st.unwind.get(at), Some(Unwind::Switch(None))) {
                     *pc = no_match as usize;
@@ -436,9 +440,20 @@ fn value_of<R: Runtime>(
     if let Some(v) = st.resume.take() {
         return Ok(Step::Ready(v));
     }
-    // The error token's bookkeeping: one store (see [`ErrorSite`]).
-    st.recent = (st.recent << 32) | u64::from(expr.0.wrapping_add(1));
+    st.note_evaluated(expr);
     rt.eval(expr, emitted).map_err(VmError::Runtime)
+}
+
+/// The error for a `tal:case` in a frame without a `tal:switch`. The case's own expression isn't
+/// evaluated, so the report would name the one before it: it names the case instead, unless a
+/// `tal:on-error` of this frame can catch the error, whose `error.lineno` is Chameleon's.
+#[cold]
+#[inline(never)]
+fn missing_switch<R: Runtime>(st: &mut VmState<Val<R>>, rt: &mut R, base: usize, case: ExprId) -> VmError<Err<R>> {
+    if !st.unwind[base..].iter().any(|e| matches!(e, Unwind::Try { .. })) {
+        st.note_evaluated(case);
+    }
+    VmError::Runtime(rt.missing_switch(case))
 }
 
 fn text<E>(program: &Program, r: TextRef) -> Result<&[u8], VmError<E>> {

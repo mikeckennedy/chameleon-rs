@@ -103,6 +103,14 @@ def test_a_case_whose_switch_is_outside_its_slot_fill(fill: str) -> None:
     same(CASE_IN_A_FILL.format(fill), x=1)
 
 
+@pytest.mark.own_slot_error_sites
+def test_a_case_without_its_switch_is_named_in_the_report() -> None:
+    with pytest.raises(UnboundLocalError) as info:
+        chameleon_rs.PageTemplate(CASE_IN_A_FILL.format('${x + 1}<i tal:case="2 * x">hit</i>'))(x=1)
+    assert ' - Expression: "2 * x"' in str(info.value)
+    assert 'x + 1' not in str(info.value)
+
+
 def test_on_error_catches_exceptions_only() -> None:
     class Stop(BaseException):
         pass

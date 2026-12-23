@@ -9,6 +9,7 @@ use std::sync::Arc;
 use super::ops::{NameId, TextRef};
 use super::program::{MAIN_ENTRY, Program};
 use super::runtime::{Countdown, I18n, NameValue, Runtime, copy_i18n};
+use crate::expr::ExprId;
 use crate::output::{Mark, Output};
 use crate::surrogates::Wtf8Buf;
 
@@ -19,27 +20,27 @@ const SPARE_EXTRAS: usize = 16;
 /// suspended render can be stored and resumed.
 #[derive(Debug)]
 pub struct VmState<V> {
-    pub(crate) frames: Vec<Frame<V>>,
-    pub(crate) unwind: Vec<Unwind<V>>,
-    pub(crate) resume: Option<V>,
+    pub(super) frames: Vec<Frame<V>>,
+    pub(super) unwind: Vec<Unwind<V>>,
+    pub(super) resume: Option<V>,
     /// The active frame's last two evaluated expressions (see [`super::ErrorSite::unpack`]).
-    pub(crate) recent: u64,
-    pub(crate) suspended: bool,
+    pub(super) recent: u64,
+    pub(super) suspended: bool,
     /// The last frame serial handed out.
-    pub(crate) serials: u64,
+    pub(super) serials: u64,
     /// The runtime's nesting budget, once asked for.
-    pub(crate) budget: Option<usize>,
+    pub(super) budget: Option<usize>,
     /// The runtime was last given a slot body's helpers' settings (see `activate` in
     /// `run.rs`).
-    pub(crate) helpers_on: bool,
+    pub(super) helpers_on: bool,
     /// A frame of the render has had helpers' settings of its own (see [`Extra::helpers`]):
     /// until then, activating a frame does not look for them.
-    pub(crate) helpers_any: bool,
+    pub(super) helpers_any: bool,
     /// No i18n settings (what a frame without `extra` has).
-    pub(crate) no_i18n: I18n<V>,
+    pub(super) no_i18n: I18n<V>,
     /// Boxes of popped frames' `extra`, for reuse (an allocation and a free per macro call
     /// cost more than the rest of the call on macOS's allocator).
-    pub(crate) spare: Vec<Box<Extra<V>>>,
+    pub(super) spare: Vec<Box<Extra<V>>>,
     pub out: Output,
 }
 
@@ -178,6 +179,14 @@ impl<V> VmState<V> {
                     | Unwind::Attr { .. }
             )
         })
+    }
+
+    /// Makes `expr` the active frame's last evaluated expression, where an error happened (see
+    /// [`super::ErrorSite`]): one store.
+    #[inline(always)]
+    #[allow(clippy::inline_always)] // once per expression evaluated
+    pub(super) fn note_evaluated(&mut self, expr: ExprId) {
+        self.recent = (self.recent << 32) | u64::from(expr.0.wrapping_add(1));
     }
 
     /// Entries on the unwind stack (for tests and debugging).

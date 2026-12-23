@@ -241,6 +241,10 @@ impl Eval for World {
         *value == V::Default
     }
 
+    fn is_none(&mut self, value: &V) -> bool {
+        *value == V::None
+    }
+
     fn wants_defer(&mut self) -> bool {
         self.deferring
     }

@@ -210,6 +210,10 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         value.bind(self.py).is(self.cx().marker())
     }
 
+    fn is_none(&mut self, value: &Py<PyAny>) -> bool {
+        value.is_none(self.py)
+    }
+
     fn truthy(&mut self, value: &Py<PyAny>) -> PyResult<bool> {
         value.bind(self.py).is_truthy()
     }
