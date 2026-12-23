@@ -110,9 +110,17 @@ def append_llms_sections(dest: Path, base: str) -> None:
     print('  llms.txt: appended User Guide, Language Reference, Recipes and skill links')
 
 
+def strip_link_markers(dest: Path) -> None:
+    """Take ``{.gd-no-link}`` out of ``llms-full.txt``: Great Docs (0.18.0) copies the guide there as written."""
+    full = dest / 'llms-full.txt'
+    if full.is_file():
+        full.write_text(full.read_text(encoding='utf-8').replace('{.gd-no-link}', ''), encoding='utf-8')
+
+
 def postprocess(dest: Path) -> None:
-    """Finish the mirrored site: the rest of ``llms.txt``, and redirects from old addresses."""
+    """Finish the mirrored site: ``llms.txt`` and ``llms-full.txt``, and redirects from old addresses."""
     append_llms_sections(dest, site_url())
+    strip_link_markers(dest)
 
     # Published links use the names Great Docs gave a class's member pages up to 0.13,
     # `PageTemplate.render.html`; they are now `chameleon_rs.PageTemplate.render.html`.
@@ -148,6 +156,18 @@ def main() -> int:
     # A guide page too: a later Great Docs that ignored docs-source/ would still build the API reference.
     if not (SITE / 'user-guide' / 'getting-started.html').is_file():
         print(f'build output missing, or without the pages of docs-source/: {SITE}', file=sys.stderr)
+        return 1
+
+    # Great Docs (0.18.0) still reports success without these. It happened when the extension was built only for
+    # another Python than the one Great Docs runs on; some API descriptions were missing from the pages too.
+    missing = [name for name in ('llms.txt', 'llms-full.txt') if not (SITE / name).is_file()]
+    if missing:
+        print(
+            f'build output without {" and ".join(missing)}: {SITE}\n'
+            f'Is chameleon_rs built for the Python that Great Docs runs on? This one is {sys.version.split()[0]}; '
+            '`uvx --from great-docs@latest python -V` prints the other.',
+            file=sys.stderr,
+        )
         return 1
 
     if check_only:

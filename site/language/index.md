@@ -9,7 +9,7 @@ chameleon-rs uses Chameleon's template language unchanged. This reference can be
 | Page | What it covers |
 |----|----|
 | [Basics (TAL)](tal.md) | The statements that define variables, test conditions, repeat, replace and omit elements, and set attributes. |
-| [Expressions (TALES)](expressions.md) | The expression types (`python`, `string`, `exists`, `not`, `import`, [load](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader.load), `structure`) and the built-in names. |
+| [Expressions (TALES)](expressions.md) | The expression types (`python`, `string`, `exists`, `not`, `import`, `load`, `structure`) and the built-in names. |
 | [Macros (METAL)](macros.md) | Defining, using and extending macros, and filling their slots. |
 | [Translation (I18N)](i18n.md) | The `i18n` namespace, translation functions and message extraction. |
 | [Inline syntax](syntax.md) | The `${...}` operator, `<?python ?>` code blocks and markup comments. |

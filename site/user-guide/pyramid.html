@@ -451,7 +451,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>        config.add_route(<span class="st">'home'</span>, <span class="st">'/'</span>)</span>
 <span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>        config.scan(<span class="st">'.views'</span>)</span>
 <span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> config.make_wsgi_app()</span></code></pre></div>
-<p><code>config.include('pyramid_chameleon')</code> imports pyramid_chameleon, which imports <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>, and gets chameleon-rs. Every <code>.pt</code> (and <code>.txt</code>) renderer in the app now renders on chameleon-rs.</p>
+<p><code>config.include('pyramid_chameleon')</code> imports pyramid_chameleon, which imports <code class="gd-no-link">chameleon</code>, and gets chameleon-rs. Every <code>.pt</code> (and <code>.txt</code>) renderer in the app now renders on chameleon-rs.</p>
 <p>Other entry points need the same two lines first: a <code>conftest.py</code> for your tests, and any script that loads the app without <code>pserve</code> (<code>pshell</code> and <code>prequest</code> go through <code>main()</code>, so they’re covered).</p>
 </section>
 <section id="views-and-templates" class="level1">
@@ -502,7 +502,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="precompiling-isnt-needed" class="level1">
 <h1>Precompiling isn’t needed</h1>
-<p>pyramid_chameleon’s <code>pyramid-chameleon-precompile</code> script fills <code>CHAMELEON_CACHE</code> with compiled Python modules, to save compile time at startup. chameleon-rs doesn’t write a cache (see <a href="../user-guide/compatibility.html#known-differences">Compatibility</a>), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a> without running your app’s <code>main()</code>.</p>
+<p>pyramid_chameleon’s <code>pyramid-chameleon-precompile</code> script fills <code>CHAMELEON_CACHE</code> with compiled Python modules, to save compile time at startup. chameleon-rs doesn’t write a cache (see <a href="../user-guide/compatibility.html#known-differences">Compatibility</a>), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import <code class="gd-no-link">chameleon</code> without running your app’s <code>main()</code>.</p>
 </section>
 <section id="compatibility" class="level1">
 <h1>Compatibility</h1>

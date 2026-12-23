@@ -192,7 +192,7 @@ It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
   **data)` and `generic_error(template_file, status_code, template_data)` end a decorated
   endpoint with an error page. The error page also gets `request` and `url_for` (the data you
   pass wins), so a layout that links with `url_for` works there too.
-- `render()`, `render_async()`, `response()`, `response_async()`, `clear()`,
+- `render()`, `render_async()`, `response()`, `response_async()`, `clear()`{.gd-no-link},
   `check_views(app)`. In `response()`, every keyword but `content_type` and `status_code` is a
   template variable, `mimetype` too.
 

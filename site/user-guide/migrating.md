@@ -88,7 +88,7 @@ becomes
 import chameleon_rs.fastapi as chameleon
 ```
 
-Import it `as fastapi_chameleon` to leave existing call sites as they are, or keep `import fastapi_chameleon` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, [clear](../reference/clear.md#chameleon_rs.clear), the exception classes), and its test suite passes unmodified on the built-in. Differences:
+Import it `as fastapi_chameleon` to leave existing call sites as they are, or keep `import fastapi_chameleon` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `generic_error`, `clear`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
 
 - Async views render with `render_async`: an awaitable model value is awaited where the template uses it.
 - `configure(..., app=app)` (or `global_init(..., app=app)`) checks at startup that every `@template` sits below its route decorator.
@@ -108,7 +108,7 @@ becomes
 import chameleon_rs.robyn as chameleon
 ```
 
-Import it `as chameleon_robyn` to leave existing call sites as they are, or keep `import chameleon_robyn` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, [clear](../reference/clear.md#chameleon_rs.clear), `ChameleonTemplate`, `__response_callback__`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
+Import it `as chameleon_robyn` to leave existing call sites as they are, or keep `import chameleon_robyn` unchanged with [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install). Every name keeps working (`global_init`, `@template`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate`, `__response_callback__`, the exception classes), and its test suite passes unmodified on the built-in. Differences:
 
 - Async handlers render with `render_async`: an awaitable model value is awaited where the template uses it.
 - `configure(..., app=app)` (or `global_init(..., app=app)`) checks in `app.start()` (and when Robyn's test client is built) that every `@template` sits below its route decorator.
@@ -164,5 +164,5 @@ The same applies to a subclass that overrides `render()`: its `render_async()` r
 
 - **Install the alias first.** [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install) must run before the first `import chameleon`, including imports inside your framework integration. Put it in the entry point itself, above every other import.
 - **A patched [PageTemplate.render](../reference/chameleon_rs.PageTemplate.render.md) makes async renders synchronous.** See [Timing renders](#timing-renders).
-- **Don't mix shadow mode with the alias.** Shadow mode needs stock Chameleon as [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon).
+- **Don't mix shadow mode with the alias.** Shadow mode needs stock Chameleon as `chameleon`.
 - **`template.source` isn't Python.** Code that read the generated module (rare, mostly debugging tools) gets a program dump instead. See [Compatibility](compatibility.md#known-differences).

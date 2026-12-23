@@ -15,7 +15,7 @@ to the main language features:
 | Page | What it covers |
 |---|---|
 | [Basics (TAL)](tal.qmd) | The statements that define variables, test conditions, repeat, replace and omit elements, and set attributes. |
-| [Expressions (TALES)](expressions.qmd) | The expression types (`python`, `string`, `exists`, `not`, `import`, `load`, `structure`) and the built-in names. |
+| [Expressions (TALES)](expressions.qmd) | The expression types (`python`, `string`, `exists`, `not`, `import`, `load`{.gd-no-link}, `structure`) and the built-in names. |
 | [Macros (METAL)](macros.qmd) | Defining, using and extending macros, and filling their slots. |
 | [Translation (I18N)](i18n.qmd) | The `i18n` namespace, translation functions and message extraction. |
 | [Inline syntax](syntax.qmd) | The `${...}` operator, `<?python ?>` code blocks and markup comments. |

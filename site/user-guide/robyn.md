@@ -146,7 +146,7 @@ async def about():
 | chameleon-robyn | chameleon-rs |
 |----|----|
 | `global_init(folder, auto_reload=False, cache_init=True, restricted_namespace=True)` | Still works, and takes `app=`. It configures the handlers only, as before, and ignores a second call. [configure()](../reference/configure.md#chameleon_rs.configure) sets handlers and partials together, and every call applies. |
-| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, [clear](../reference/clear.md#chameleon_rs.clear), `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
+| `@template(file, content_type, status_code)`, `render`, `response`, `not_found`, `clear`, `ChameleonTemplate` | Same. `@template` also takes `mimetype=`, `concurrent=` and `offload=`; `not_found` also takes `template_file=` and template data. |
 | -- | `error()`, `generic_error()`, `render_async()`, `response_async()`, [ChameleonTemplate.render_template_async()](../reference/robyn.ChameleonTemplate.md#chameleon_rs.robyn.ChameleonTemplate.render_template_async), `check_views()`. |
 | [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException), [ChameleonRobynNotFoundException](../reference/robyn.ChameleonRobynNotFoundException.md#chameleon_rs.robyn.ChameleonRobynNotFoundException) | Same names, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). |
 | Handlers return a `dict` | Also mappings, dataclasses and Pydantic models. |

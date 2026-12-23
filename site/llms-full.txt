@@ -294,7 +294,7 @@ Decorates a Flask or Quart view (sync or async) to render a template with what i
 ::: {.doc-text}
 
 ``concurrent=True`` (async views): native partials called with an awaitable argument
-render concurrently (``PageTemplate``'s ``concurrent`` setting, for this view; ``False``
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this view; ``False``
 turns a template's setting off, ``None``, the default, keeps it).
 ``offload=True`` (async views, experimental): the page renders in a worker thread
 (``render_async(offload=True)``). Both apply to ``async def`` views only: a sync view
@@ -408,7 +408,7 @@ Decorates a FastAPI view (sync or async) to render a template with what it retur
 ::: {.doc-text}
 
 ``concurrent=True`` (async views): native partials called with an awaitable argument
-render concurrently (``PageTemplate``'s ``concurrent`` setting, for this view; ``False``
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this view; ``False``
 turns a template's setting off, ``None``, the default, keeps it).
 ``offload=True`` (async views, experimental): the page renders in a worker thread
 (``render_async(offload=True)``). Both apply to ``async def`` views only: a sync view
@@ -668,7 +668,7 @@ Decorates a Robyn route handler (sync or async) to render a template with what i
 ::: {.doc-text}
 
 ``concurrent=True`` (async handlers): native partials called with an awaitable argument
-render concurrently (``PageTemplate``'s ``concurrent`` setting, for this handler; ``False``
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this handler; ``False``
 turns a template's setting off, ``None``, the default, keeps it).
 ``offload=True`` (async handlers, experimental): the page renders in a worker thread
 (``render_async(offload=True)``). Both apply to ``async def`` handlers only: a sync handler
@@ -1008,7 +1008,7 @@ Make `import chameleon` resolve to chameleon-rs, or check both engines side by s
 
 install(*, integrations: bool = True) -> ModuleType
 
-Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module now known as ``chameleon``.
+Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module that ``import chameleon`` now gives.
 
 installed() -> bool
 
@@ -3673,9 +3673,10 @@ uses the Litestar your app already has (2.x; tested with 2.25).
 
 ```{python}
 #| echo: false
-import pathlib, tempfile, warnings
+import logging, pathlib, tempfile, warnings
 
 warnings.simplefilter('ignore')  # Litestar 2.25 deprecates parameters without FromPath/FromQuery
+logging.getLogger('httpx').setLevel(logging.WARNING)  # the test client logs each request
 folder = pathlib.Path(tempfile.mkdtemp()) / 'templates'
 for sub in ('home', 'errors', 'shared'):
     (folder / sub).mkdir(parents=True)
