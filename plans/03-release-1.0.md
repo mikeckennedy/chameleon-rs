@@ -292,3 +292,11 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   guide corrections, and `main` merged in. `copy.deepcopy()` of a file template fails, as in 0.4.61: for 1.x.
   The first try of the final soak had stopped on a CPython bug, not ours (reported on python/cpython#130272);
   the next was stopped after 1.6 clean hours for this fix. Phase 6 runs once more, on `1d8cbb1`.
+- 2026-12-22: phase 6 on `1d8cbb1` and GitHub's wheels of it, all but the final soak and the timed lanes. 12 of 12
+  cells. Our suite on the macOS wheels of all six Pythons. Races on 3.14t and 3.15t: 16 million checked
+  operations, none wrong. ThreadSanitizer and AddressSanitizer: no reports. Emulated x86_64 Linux: green but for
+  one test, which asks for a string of 10**17 characters: Python raises `MemoryError` on a real machine, and the
+  emulator kills the process, with plain Python and with stock Chameleon too.
+  The soaks of `705e6cf` ran their 8 hours: 1.8 billion operations, no errors, memory flat at 29 and 60 MiB. The
+  script failed them for slowing to 60%, but the rate was flat for five hours and dropped in the minute this
+  gate's other runs started beside them.
