@@ -17,6 +17,10 @@ package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Ch
 - `crates/chameleon-py`: the PyO3 extension `chameleon_rs._native`; the only crate that
   touches Python.
 - `python/chameleon_rs`: public API classes, compat modules, exception formatting.
+- `docs-source/`: what the docs site is built from (`index.qmd`, `user_guide/`, `language/`, `recipes/`, `assets/`,
+  `skill_extra_body.md`). `great-docs.yml` stays at the root, and `scripts/great_docs_build.py` points Great Docs at
+  the folder. `site/` is the built site, committed because the server deploys it: never move it. `docs/` holds
+  design notes.
 - `bench/`: Chameleon baseline benchmarks; re-run against both engines when rendering changes.
 
 ## Commands
@@ -48,7 +52,7 @@ package `chameleon-rs` (import `chameleon_rs`). Goal: drop-in compatible with Ch
 - Files that port Chameleon logic start with a comment naming the source file and noting it
   was modified (license requirement).
 - Positions shown to Python users are code-point offsets, not byte offsets.
-- The public API is frozen for 1.x (`user_guide/stability.qmd`, `tests/python/test_public_api.py`):
+- The public API is frozen for 1.x (`docs-source/user_guide/stability.qmd`, `tests/python/test_public_api.py`):
   add names and optional arguments, never remove or change one.
 - Default behavior must match Chameleon exactly; new capabilities (async, concurrency) are
   opt-in.

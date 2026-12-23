@@ -2,15 +2,12 @@
 
 [exclude]
 directories = [
-    "assets",
     "bench",
     "docs",
-    "language",
-    "recipes",
+    "docs-source",
     "scripts",
     "site",
     "tests",
-    "user_guide",
 ]
 
 [rust]

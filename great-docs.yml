@@ -3,6 +3,10 @@
 #
 # Build with `make docs`, preview with `make docs-serve`. The site is mirrored into site/
 # (committed), not docs/, which holds the design documents.
+#
+# The sources (index.qmd, user_guide/, language/, recipes/, assets/, skill_extra_body.md) are in docs-source/.
+# Great Docs looks for them beside this file, so scripts/great_docs_build.py points it there: the paths below are
+# relative to docs-source/, and `dir: recipes` is docs-source/recipes, published at recipes/.
 
 display_name: chameleon-rs
 

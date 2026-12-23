@@ -21,7 +21,7 @@ one() {
     rm -rf "$dir"
     mkdir -p "$dir/tree"
     # Without python/: the tests must import the installed package.
-    for part in tests bench scripts docs user_guide temp pyproject.toml README.md CHANGELOG.md; do ln -s "$repo/$part" "$dir/tree/$part"; done
+    for part in tests bench scripts docs docs-source temp pyproject.toml README.md CHANGELOG.md; do ln -s "$repo/$part" "$dir/tree/$part"; done
     uv venv -q "$dir/venv" --python "$1"
     uv pip install -q --python "$dir/venv/bin/python" pytest hypothesis pydantic setuptools 'flask[async]>=3' 'quart>=0.20' \
         'fastapi>=0.115' httpx 'mistune>=3' 'litestar>=2.25,<3' setproctitle -e "$repo/temp/chameleon" -e "$repo/temp/chameleon_partials"

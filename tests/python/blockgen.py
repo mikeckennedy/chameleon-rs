@@ -5,7 +5,7 @@ The shapes are the ones the name rewriting (`chameleon_rs._rewrite`) treats spec
 Chameleon renders: assignments, `def` (nested, with parameters and type parameters), lambdas,
 comprehensions, imports, loops, `try`, attribute stores, the walrus, and reads of scope names,
 builtins and template builtins at every depth. Left out, as chameleon-rs differs there on
-purpose (user_guide/compatibility.qmd): `class`, `match`, `except ... as`, and binding a
+purpose (docs-source/user_guide/compatibility.qmd): `class`, `match`, `except ... as`, and binding a
 builtin's or a template builtin's name in a block.
 """
 

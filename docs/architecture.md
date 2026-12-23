@@ -1763,7 +1763,7 @@ of a template that renders today are listed in D11.
 
 ## The 1.0 public API (2026-12-22)
 
-- **What is public** is what `user_guide/stability.qmd` says: each module's `__all__`, and Chameleon's own
+- **What is public** is what `docs-source/user_guide/stability.qmd` says: each module's `__all__`, and Chameleon's own
   names in the modules we share with it, but for its parser and code generator.
   `tests/python/public_api.json` records those names: parameters and defaults, which functions are
   coroutines, and for classes the methods, operators, attributes (with plain values) and, for exceptions,

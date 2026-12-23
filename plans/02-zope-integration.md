@@ -286,9 +286,9 @@ separate decision after Phase 3's numbers.
 
 ### Docs and release (with Phase 1 to 3)
 
-- **New page:** `user_guide/zope.qmd`, covering activation, what it changes, what stays on stock
+- **New page:** `docs-source/user_guide/zope.qmd`, covering activation, what it changes, what stays on stock
   Chameleon, security notes and known differences.
-- A row for Zope/Plone in the frameworks tables (`user_guide/frameworks.qmd`, README), added
+- A row for Zope/Plone in the frameworks tables (`docs-source/user_guide/frameworks.qmd`, README), added
   only after Phase 3 confirms a real site.
 - Compatibility guide: Zope's test suites in the integration-suite row.
 - **CHANGELOG** and architecture doc: a new decision entry for the Zope engine and the security

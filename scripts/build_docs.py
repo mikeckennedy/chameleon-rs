@@ -3,8 +3,8 @@
 # scripts/build_docs.py), modified: the site is mirrored into site/, not docs/.
 """Build the docs and mirror the static site into the committed site/ folder, which nginx serves.
 
-Great Docs renders the site to ``great-docs/_site/``, which is git-ignored and regenerated on
-every build.
+The sources are in ``docs-source/``, with ``great-docs.yml`` at the repo root. Great Docs renders the
+site to ``great-docs/_site/``, which is git-ignored and regenerated on every build.
 
 Run it with the project's virtualenv interpreter, after ``make build`` (the examples in the
 pages import chameleon_rs), e.g.::
@@ -139,11 +139,15 @@ def main() -> int:
     # Great Docs runs in its own environment: it reads the package's source without importing it
     # (`dynamic: false`). The pages' examples run on this interpreter.
     env = {**os.environ, 'QUARTO_PYTHON': sys.executable}
-    if subprocess.run(['uvx', 'great-docs@latest', 'build'], cwd=PKG_DIR, env=env, check=False).returncode != 0:
+    build = ['uvx', '--from', 'great-docs@latest', 'python', str(SCRIPTS / 'great_docs_build.py')]
+    # Great Docs (0.18.0) refuses to overwrite a site it finds no ownership marker in, such as its own last one here.
+    shutil.rmtree(SITE, ignore_errors=True)
+    if subprocess.run(build, cwd=PKG_DIR, env=env, check=False).returncode != 0:
         return 1
 
-    if not SITE.is_dir():
-        print(f'build output missing: {SITE}', file=sys.stderr)
+    # A guide page too: a later Great Docs that ignored docs-source/ would still build the API reference.
+    if not (SITE / 'user-guide' / 'getting-started.html').is_file():
+        print(f'build output missing, or without the pages of docs-source/: {SITE}', file=sys.stderr)
         return 1
 
     if check_only:
