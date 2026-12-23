@@ -379,6 +379,10 @@ pub trait Attrs: Values {
     ) -> Result<(), Self::Error>;
     /// `value == switch` (or `value == default marker` when `switch` is `None`), as a value.
     fn case_compare(&mut self, value: &Self::Value, switch: Option<&Self::Value>) -> Result<Self::Value, Self::Error>;
+    /// The error of a `tal:case` in a slot fill whose `tal:switch` is outside the macro call: in
+    /// Chameleon the fill is a function of its own, where the variable holding the switch's
+    /// value is a local that is never set.
+    fn missing_switch(&mut self, case: ExprId) -> Self::Error;
 }
 
 /// Macros and slots (`metal:*`).

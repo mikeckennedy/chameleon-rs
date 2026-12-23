@@ -435,6 +435,10 @@ impl Attrs for World {
             None => *value == V::Default,
         }))
     }
+
+    fn missing_switch(&mut self, case: ExprId) -> String {
+        format!("UnboundLocalError: __cache_{}", case.0)
+    }
 }
 
 impl Macros for World {

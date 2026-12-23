@@ -229,6 +229,10 @@ impl Attrs for Toy {
     fn case_compare(&mut self, _value: &V, _switch: Option<&V>) -> Result<V, String> {
         Ok(V::Unit)
     }
+
+    fn missing_switch(&mut self, _case: ExprId) -> String {
+        "no switch".to_owned()
+    }
 }
 
 /// The listing has no macros or translations.

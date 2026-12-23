@@ -82,6 +82,27 @@ def test_on_error(source: str) -> None:
     same(source)
 
 
+# A fill is a function of its own, which doesn't have the switch around the macro call.
+CASE_IN_A_FILL = """<p tal:switch="x"><y metal:use-macro="template.macros['m']"><b metal:fill-slot="s">{}</b></y></p>
+<x metal:define-macro="m">[<i metal:define-slot="s"/>]</x>"""
+
+
+@pytest.mark.parametrize(
+    'fill',
+    [
+        '<i tal:case="1">hit</i>',
+        '<i tal:case="default">hit</i>',
+        # Before the case's own value is evaluated.
+        '<i tal:case="1/0">hit</i>',
+        '${x}<i tal:case="1">hit</i>',
+        '${x}<u tal:on-error="string:caught"><i tal:case="1">hit</i></u>',
+        '<u tal:switch="x + 1"><i tal:case="2">hit</i></u><i tal:case="1">hit</i>',
+    ],
+)
+def test_a_case_whose_switch_is_outside_its_slot_fill(fill: str) -> None:
+    same(CASE_IN_A_FILL.format(fill), x=1)
+
+
 def test_on_error_catches_exceptions_only() -> None:
     class Stop(BaseException):
         pass

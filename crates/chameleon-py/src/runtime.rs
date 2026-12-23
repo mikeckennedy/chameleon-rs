@@ -8,7 +8,9 @@
 
 use std::sync::Arc;
 
-use pyo3::exceptions::{PyException, PyKeyError, PyNameError, PyRecursionError, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{
+    PyException, PyKeyError, PyNameError, PyRecursionError, PyRuntimeError, PyUnboundLocalError, PyValueError,
+};
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::pyclass::CompareOp;
@@ -686,6 +688,14 @@ impl<const ASYNC: bool> Attrs for PyRuntime<'_, '_, ASYNC> {
             None => self.cx().marker().clone(),
         };
         Ok(value.bind(py).rich_compare(other, CompareOp::Eq)?.unbind())
+    }
+
+    /// Chameleon's variable is named after `id(switch)`; ours after the case.
+    fn missing_switch(&mut self, case: ExprId) -> PyErr {
+        PyUnboundLocalError::new_err(format!(
+            "cannot access local variable '__cache_{}' where it is not associated with a value",
+            case.0
+        ))
     }
 }
 

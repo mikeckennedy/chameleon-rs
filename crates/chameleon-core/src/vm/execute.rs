@@ -327,11 +327,10 @@ pub(crate) fn execute<R: Runtime>(
             }
             Op::CaseTest { expr, no_match, matched } => {
                 let base = st.frame_base();
-                let at = st.unwind[base..]
-                    .iter()
-                    .rposition(|e| matches!(e, Unwind::Switch(_)))
-                    .map(|i| base + i)
-                    .ok_or(VmError::Internal("case without its switch"))?;
+                let switch = st.unwind[base..].iter().rposition(|e| matches!(e, Unwind::Switch(_)));
+                let Some(at) = switch.map(|i| base + i) else {
+                    return Err(VmError::Runtime(rt.missing_switch(expr)));
+                };
                 if matches!(st.unwind.get(at), Some(Unwind::Switch(None))) {
                     *pc = no_match as usize;
                     continue;
