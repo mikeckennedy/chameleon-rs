@@ -569,6 +569,18 @@ async def asgi_get(app: Any, path: str) -> tuple[int, str]:
     return sent[0]['status'], b''.join(m.get('body', b'') for m in sent[1:]).decode()
 
 
+def lost_warning(unraisable: Any) -> bool:
+    """Whether this is a "never awaited" warning, ignored in `main`, that CPython couldn't give. It imports
+    `warnings` with the running frame's builtins, and `namedtuple` makes its `__new__` with none: a garbage
+    collection in there that drops such a coroutine reports `KeyError: '__import__'` instead."""
+    error, trace = unraisable.exc_value, unraisable.exc_traceback
+    if not isinstance(error, KeyError) or error.args != ('__import__',) or trace is None:
+        return False
+    while trace.tb_next:
+        trace = trace.tb_next
+    return str(trace.tb_frame.f_globals.get('__name__')).startswith('namedtuple_')
+
+
 class Usage(ctypes.Structure):
     """macOS's `rusage_info_v0`."""
 
@@ -665,7 +677,9 @@ def main() -> int:
     print(f'{about}\n{args.threads} mixed threads, {args.minutes:g} minutes, pid {os.getpid()}', flush=True)
 
     soak = Soak(base)
-    sys.unraisablehook = lambda u: soak.fail('unraisable', u.exc_value, f'{u.err_msg} {u.object!r} ')
+    sys.unraisablehook = lambda u: (
+        None if lost_warning(u) else soak.fail('unraisable', u.exc_value, f'{u.err_msg} {u.object!r} ')
+    )
     threading.excepthook = lambda a: soak.fail('thread', a.exc_value)
     works = {f'mixed {i}': soak.mixed(i) for i in range(args.threads)}
     works |= {CHANGES: soak.changes(), 'event loop 0': soak.event_loop(0), 'event loop 1': soak.event_loop(1)}
