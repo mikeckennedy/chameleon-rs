@@ -279,3 +279,16 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   internal error, a `default_marker` of `None` was ignored, and an unpacking message lacked its count.
   Speed against `164932e`, before any code moved, one release build each: the same or up to 1.6% faster.
   Because the shipping code changed, phase 6 runs again on it, soak included.
+- 2026-12-22: phase 7's review, done early, since a fix costs a new soak. Two reviews of everything since
+  0.4.61. The Rust architect found the rest sound, and one gap: a no-break space after an unquoted attribute's
+  `=` got around the new quotes. The other upgraded from 0.4.61 and tried every changelog entry on both, and
+  found the serious one: those quotes broke tags inside a script's strings (`"<a href=${x}>"`) and let a value
+  run as code there, which 0.4.61 didn't. Inside `<script>` and `<style>` the value is unquoted again, with
+  both quotes escaped. A review of that fix caught that it also exempted `<metal:style>` and `<x:script>`,
+  whose content is markup. Known and documented: a slot or macro written outside a script still gets quotes
+  when its output lands in one. Left alone: a no-break space between attributes, which a browser misreads
+  for quoted attributes too. None of 287 real templates (two sites and Zope) has the construct.
+  Also from these reviews: the licences of the crates in the wheel (`make notices`), a few changelog and release
+  guide corrections, and `main` merged in. `copy.deepcopy()` of a file template fails, as in 0.4.61: for 1.x.
+  The first try of the final soak had stopped on a CPython bug, not ours (reported on python/cpython#130272);
+  the next was stopped after 1.6 clean hours for this fix. Phase 6 runs once more, on `1d8cbb1`.
