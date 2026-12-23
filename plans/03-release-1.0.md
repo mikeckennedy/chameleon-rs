@@ -300,3 +300,9 @@ If 1.0 slips, ship the security fix by itself as 0.5.62 rather than hold it.
   The soaks of `705e6cf` ran their 8 hours: 1.8 billion operations, no errors, memory flat at 29 and 60 MiB. The
   script failed them for slowing to 60%, but the rate was flat for five hours and dropped in the minute this
   gate's other runs started beside them.
+- 2026-12-23: phase 6 done, on `1d8cbb1`. The final soak ran its 8 hours on 3.14 and 3.14t side by side, with web
+  pages served from Flask, Litestar and Starlette: 213 million and 1.99 billion operations, no failures, memory
+  flat (62 and 117 MiB at the end) and the rate level from the first hour, when the other lanes stopped, to the
+  last. Speed against 0.4.61: no row more than 5% slower. The worst are attributes (+4.1% on 3.14, +0.9% on 3.14t)
+  and Markdown (+3.6% and +3.9%); long text is 5% to 9% faster. Load on Granian: requests within 0.8%, p99 at
+  most +0.4%, no errors, the same peak memory. So the free-threading classifier moves from Beta to Stable.

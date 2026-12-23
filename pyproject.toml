@@ -34,8 +34,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
-    # Tested on 3.14t and 3.15t (the suite, a thread stress suite), not yet run in production.
-    "Programming Language :: Python :: Free Threading :: 2 - Beta",
+    # The suite and a thread stress suite pass on 3.14t and 3.15t, and 3.14t ran a clean 8-hour soak.
+    "Programming Language :: Python :: Free Threading :: 3 - Stable",
     "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Rust",
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
