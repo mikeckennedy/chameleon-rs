@@ -31,11 +31,15 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
   attribute dictionaries from fixed names only.
 - **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a
   space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the
-  value in double quotes, so it stays one attribute. Quote attribute values anyway: a template
-  that does is safe with either engine.
+  value in double quotes, so it stays one attribute, except in a tag inside a `<script>` or
+  `<style>` (see below). Quote attribute values anyway: a template that does is safe with either
+  engine.
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 - **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a
-  `</script>` but not a quote: `var name = "${x}";` can be broken out of. Put the data in an
+  `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a
+  string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the
+  string in the page. If the tag comes from a slot or macro that is itself outside the `<script>`,
+  chameleon-rs adds double quotes, which can end the string. Put the data in an
   attribute instead and read it from JavaScript:
 
   ```html

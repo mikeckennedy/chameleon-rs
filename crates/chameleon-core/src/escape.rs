@@ -6,14 +6,17 @@
 
 use crate::output::Output;
 
-/// The quote character around an attribute value in the output. There is none for "no quote":
-/// a computed value whose attribute is unquoted in the source is written in double quotes.
+/// The quote character around an attribute value in the output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Quote {
     /// `"`, replaced by `&quot;`.
     Double,
     /// `'`, replaced by `&#39;` (Python's HTML 4 entity table has no `apos`).
     Single,
+    /// None: an unquoted attribute of a tag in a `<script>` or `<style>`. Both quotes are
+    /// replaced, since the tag is usually in a string of the script. (Elsewhere a computed
+    /// value is always written in quotes.)
+    Unquoted,
 }
 
 impl Quote {
@@ -22,6 +25,7 @@ impl Quote {
         match self {
             Self::Double => "\"",
             Self::Single => "'",
+            Self::Unquoted => "",
         }
     }
 }
@@ -146,6 +150,10 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
         Escape::Content => (&PLAIN_TABLE, None),
         Escape::Attr(Quote::Double) => (&DOUBLE_TABLE, Some(b'"')),
         Escape::Attr(Quote::Single) => (&SINGLE_TABLE, Some(b'\'')),
+        Escape::Attr(Quote::Unquoted) => {
+            escape_both_quotes(s, out);
+            return;
+        }
     };
     let Some(first) = find_gate(s) else {
         out.push(s);
@@ -156,6 +164,22 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
     let from = if extra == Some(b'\0') { 0 } else { first };
     out.push(&s[..from]);
     replace(s, from, table, extra, out);
+}
+
+/// Every gate character replaced.
+fn escape_both_quotes(mut s: &[u8], out: &mut Output) {
+    while let Some(i) = find_gate(s) {
+        out.push(&s[..i]);
+        out.push(match s[i] {
+            b'&' => b"&amp;",
+            b'<' => b"&lt;",
+            b'>' => b"&gt;",
+            b'"' => b"&quot;",
+            _ => b"&#39;".as_slice(),
+        });
+        s = &s[i + 1..];
+    }
+    out.push(s);
 }
 
 /// Bytes of `word` that `table` replaces: `&<>` and the context's `extra` character.
@@ -234,7 +258,12 @@ mod tests {
         };
         let mut out = Vec::new();
         for &b in s {
-            match table[b as usize] {
+            let class = match b {
+                b'"' if e == Escape::Attr(Quote::Unquoted) => 4,
+                b'\'' if e == Escape::Attr(Quote::Unquoted) => 5,
+                _ => table[b as usize],
+            };
+            match class {
                 0 => out.push(b),
                 1 => out.extend_from_slice(b"&amp;"),
                 2 => out.extend_from_slice(b"&lt;"),
@@ -264,6 +293,7 @@ mod tests {
                 Escape::Content,
                 Escape::Attr(Quote::Double),
                 Escape::Attr(Quote::Single),
+                Escape::Attr(Quote::Unquoted),
                 Escape::Structure,
             ] {
                 let mut out = Output::default();
@@ -279,5 +309,7 @@ mod tests {
     fn attribute_quotes() {
         assert_eq!(esc("a&'\"b\0", Escape::Attr(Quote::Double)), "a&amp;'&quot;b\0");
         assert_eq!(esc("a&'\"b", Escape::Attr(Quote::Single)), "a&amp;&#39;\"b");
+        assert_eq!(esc("<a&'\"b\0>", Escape::Attr(Quote::Unquoted)), "&lt;a&amp;&#39;&quot;b\0&gt;");
+        assert_eq!(esc("a b", Escape::Attr(Quote::Unquoted)), "a b");
     }
 }

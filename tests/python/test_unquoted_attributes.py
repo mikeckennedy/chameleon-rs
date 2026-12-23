@@ -3,6 +3,9 @@ quotes, so it stays one attribute whatever it contains.
 
 This differs from Chameleon on purpose. Chameleon writes the value unquoted: a space in it
 starts a new attribute, and any of `&<>"'` puts `&#0;` around every character.
+
+Inside a `<script>` or `<style>` the value stays unquoted, since the tag is usually in a string that
+quotes would end.
 """
 
 from __future__ import annotations
@@ -55,6 +58,9 @@ TEMPLATES = {
     'path-after': ('<a href=${v}/about>x</a>', '{}/about'),
     'path-after-self-closing': ('<a href=${v}/about/>', '{}/about'),
     'quote-after': ('<a href=${v}"y>x</a>', '{}"y'),
+    # Not a script to a browser: these tags aren't written.
+    'in-a-metal-style': ('<metal:style define-slot="style"><a href=${v}>x</a></metal:style>', '{}'),
+    'in-a-tal-script': ('<tal:script condition="True"><a href=${v}>x</a></tal:script>', '{}'),
     'path-after-tal-attributes': ('<a tal:attributes="href v" href=old/about>x</a>', '{}/about'),
 }
 
@@ -89,6 +95,21 @@ def test_value_stays_one_attribute(source: str, expected: str, value: str) -> No
     got = template(v=value)
     assert attributes_of(got) == [[('href', expected.format(value))]], got
     assert finish(template.render_async(v=value)) == got
+
+
+@pytest.mark.parametrize(
+    ('after', 'expected'),
+    [
+        (' \t\n\x0c', 'href= \t\n\x0c"a b"'),
+        ('\xa0', 'href="\xa0a b"'),
+        (' \u2003 ', 'href= "\u2003 a b"'),
+        ('\x0b', 'href="\x0ba b"'),
+        ('\x1f', 'href="\x1fa b"'),
+    ],
+)
+def test_quote_opens_where_a_browser_starts_the_value(after: str, expected: str) -> None:
+    """The parser's whitespace is Python's. To a browser, a no-break space after the `=` is the value."""
+    assert chameleon_rs.PageTemplate(f'<a href={after}${{v}}>x</a>')(v='a b') == f'<a {expected}>x</a>'
 
 
 @pytest.mark.parametrize('value', VALUES.values(), ids=VALUES)
@@ -183,3 +204,57 @@ def test_translated_value_is_quoted(source: str, options: dict[str, Any], expect
 
     got = chameleon_rs.PageTemplate(source, translate=translate, **options)(v='a b')
     assert attributes_of(got) == [[('title', expected)]], got
+
+
+SCRIPT_TEMPLATES = {
+    'double-quoted': '<script>var s = "<a href=${v}>x</a>";</script>',
+    'single-quoted': "<script>var s = '<a href=${v}>x</a>';</script>",
+    'attribute-after': '<script>add("<li id=${v} class=row>");</script>',
+    'self-closing': '<script>add("<img src=${v}/>");</script>',
+    'path-after': '<script>add("<a href=${v}/about>x</a>");</script>',
+    'nested': '<script>add("<ul><li id=${v}>x</li></ul>");</script>',
+    'tal-attributes': """<script>add('<a href=old tal:attributes="href v">x</a>');</script>""",
+    'uppercase': '<SCRIPT>add("<a href=${v}>x</a>");</SCRIPT>',
+    'style': '<style>/* "<a href=${v}>" */</style>',
+}
+
+
+@pytest.mark.parametrize('value', ['ab', '/x', '', '+(P=1)+', 'a b', 5, None])
+@pytest.mark.parametrize('source', SCRIPT_TEMPLATES.values(), ids=SCRIPT_TEMPLATES)
+def test_in_a_script_as_chameleon(source: str, value: Any) -> None:
+    template = chameleon_rs.PageTemplate(source)
+    assert template(v=value) == chameleon.PageTemplate(source)(v=value)
+    assert finish(template.render_async(v=value)) == template(v=value)
+
+
+@pytest.mark.parametrize('value', VALUES.values(), ids=VALUES)
+@pytest.mark.parametrize('source', SCRIPT_TEMPLATES.values(), ids=SCRIPT_TEMPLATES)
+def test_value_adds_no_quote_to_a_script(source: str, value: str) -> None:
+    """A quote would end the script's string. Chameleon writes those of the value."""
+    template = chameleon_rs.PageTemplate(source)
+    got, harmless = template(v=value), template(v='ab')
+    assert [got.count(quote) for quote in '"\''] == [harmless.count(quote) for quote in '"\''], got
+
+
+def test_script_escaping() -> None:
+    template = chameleon_rs.PageTemplate('<script>"<a href=${v}>"</script>')
+    assert template(v='<a&\'"b>') == '<script>"<a href=&lt;a&amp;&#39;&quot;b&gt;>"</script>'
+    assert template(v='\ud800"\'') == '<script>"<a href=\ud800&quot;&#39;>"</script>'
+
+
+def test_only_inside_the_script() -> None:
+    source = '<p><script src=${v}>"<a href=${v}>"</script><a href=${v}>x</a><style></style><b id=${v}/></p>'
+    expected = '<p><script src="ab">"<a href=ab>"</script><a href="ab">x</a><style></style><b id="ab"/></p>'
+    assert chameleon_rs.PageTemplate(source)(v='ab') == expected
+
+
+def test_prefixed_script_is_markup() -> None:
+    source = '<svg xmlns:s="http://www.w3.org/2000/svg"><s:script><a href=${v}>x</a></s:script></svg>'
+    assert '<a href="a b">' in chameleon_rs.PageTemplate(source)(v='a b')
+
+
+def test_script_is_where_the_tag_is_written() -> None:
+    """Not where a slot or a macro puts it (user_guide/security.qmd)."""
+    layout = chameleon_rs.PageTemplate('<script metal:define-macro="m"><metal:s define-slot="js"/></script>')
+    page = '<b metal:use-macro="layout.macros[\'m\']"><metal:s fill-slot="js">"<a href=${v}>"</metal:s></b>'
+    assert chameleon_rs.PageTemplate(page)(layout=layout, v='ab') == '<script>"<a href="ab">"</script>'

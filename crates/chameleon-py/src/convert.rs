@@ -514,15 +514,17 @@ fn escape_py<'py>(s: &Bound<'py, PyString>, esc: Escape) -> PyResult<Bound<'py, 
     if !any || !esc.escapes() {
         return Ok(s.clone().into_any());
     }
-    let quote = match esc {
-        Escape::Text => Some(("\0", "&#0;")),
-        Escape::Attr(chameleon_core::Quote::Double) => Some(("\"", "&quot;")),
-        Escape::Attr(chameleon_core::Quote::Single) => Some(("'", "&#39;")),
-        Escape::Content | Escape::Structure => None,
+    let (double, single) = (("\"", "&quot;"), ("'", "&#39;"));
+    let quotes: &[(&str, &str)] = match esc {
+        Escape::Text => &[("\0", "&#0;")],
+        Escape::Attr(chameleon_core::Quote::Double) => &[double],
+        Escape::Attr(chameleon_core::Quote::Single) => &[single],
+        Escape::Attr(chameleon_core::Quote::Unquoted) => &[double, single],
+        Escape::Content | Escape::Structure => &[],
     };
     let replace = intern!(py, "replace");
     let mut target = s.clone().into_any();
-    for (from, to) in [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")].into_iter().chain(quote) {
+    for (from, to) in [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")].iter().chain(quotes) {
         target = target.call_method1(replace, (from, to))?;
     }
     Ok(target)

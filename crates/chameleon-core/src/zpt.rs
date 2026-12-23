@@ -63,6 +63,7 @@ pub(crate) fn build(src: &str, items: &[Item], options: &Options) -> Result<Tree
         switches: Vec::new(),
         use_macro: Vec::new(),
         interpolation: vec![true],
+        raw_text: false,
         macros: Vec::new(),
         registrations: 0,
         tree: Tree::default(),
@@ -93,6 +94,9 @@ struct Builder<'a> {
     use_macro: Vec<SlotsId>,
     /// `_interpolation`: whether `${...}` is interpolated in text (`meta:interpolation`).
     interpolation: Vec<bool>,
+    /// Inside a `<script>` or `<style>`, where a tag is text to a browser: its unquoted
+    /// attributes stay unquoted (see [`delimiters`]).
+    raw_text: bool,
     /// `_macros`, in dictionary order: the first name token, the body, and which
     /// registration the body belongs to. Chameleon assigns `_macros[name] = slot` before
     /// visiting the element's children, so the *last registration* wins even when it is
@@ -392,6 +396,8 @@ impl Builder<'_> {
         let on_error = self.on_error(&ns, start, &shape, translate);
         let interpolation = self.interpolation_setting(&ns)?;
         self.interpolation.push(interpolation);
+        let outer_raw_text = self.raw_text;
+        self.raw_text |= is_raw_text(start.name.text(self.src));
 
         let mut body = Vec::with_capacity(children.len());
         for child in children {
@@ -402,6 +408,7 @@ impl Builder<'_> {
 
         self.switches.pop();
         self.interpolation.pop();
+        self.raw_text = outer_raw_text;
         if matches!(&shape, Shape::Macro(m) if !m.extend) {
             // Chameleon pops only for `use-macro`: an `extend-macro` element's slot list
             // stays on the stack.
@@ -662,8 +669,12 @@ impl Builder<'_> {
                 .and_then(|n| i18n.iter().find(|(a, _)| a.text == n))
                 .map(|(_, m)| m.as_ref().map(|m| m.text.clone()));
             let computed = p.expr.is_some() || msgid.is_some() || implicit;
-            let Delimiters { eq, quote: quote_text, valueless, unquoted } = delimiters(p, computed);
-            let quote = if quote_text == "'" { Quote::Single } else { Quote::Double };
+            let Delimiters { eq, quote: quote_text, valueless, unquoted } = delimiters(p, computed, self.raw_text);
+            let quote = match quote_text {
+                "'" => Quote::Single,
+                "" => Quote::Unquoted,
+                _ => Quote::Double,
+            };
             let boolean = name.as_deref().is_some_and(|n| self.options.is_boolean(n));
             let (value, default) = match (&p.expr, &p.text) {
                 (None, Some(text)) if text.text.contains("${") => {
@@ -723,7 +734,9 @@ impl Builder<'_> {
             } else {
                 quote_text.to_owned()
             };
-            let prefix = format!("{space}{name}{eq}{quote_text}");
+            // Other whitespace after the `=` (a no-break space, say) starts the value in a browser.
+            let (eq, value_start) = if unquoted { eq.split_at(eq.len() - odd_space(eq)) } else { (eq, "") };
+            let prefix = format!("{space}{name}{eq}{quote_text}{value_start}");
             let filters = filters_after(i);
             out.push(match value {
                 AttrValue::Static(text) => Attr::Static { text: format!("{prefix}{text}{quote_text}"), name, filters },
@@ -838,8 +851,21 @@ struct Delimiters<'p> {
     unquoted: bool,
 }
 
-/// `computed`: its value comes from `tal:attributes` or a translation.
-fn delimiters(p: &Prepared, computed: bool) -> Delimiters<'_> {
+/// How many bytes follow the `=` and HTML's own whitespace (the parser's is Python's).
+fn odd_space(eq: &str) -> usize {
+    let after = eq.split_once('=').map_or("", |(_, after)| after);
+    after.trim_start_matches([' ', '\t', '\n', '\x0c', '\r']).len()
+}
+
+/// Whether the text of an element with this tag name is not markup to a browser. It is in a
+/// `<metal:style>` (which isn't written) or an `<x:script>` (an unknown element).
+fn is_raw_text(tag: &str) -> bool {
+    tag.eq_ignore_ascii_case("script") || tag.eq_ignore_ascii_case("style")
+}
+
+/// `computed`: its value comes from `tal:attributes` or a translation. `raw_text`: the tag is
+/// inside a `<script>` or `<style>`.
+fn delimiters(p: &Prepared, computed: bool, raw_text: bool) -> Delimiters<'_> {
     // A valueless attribute (`<input disabled>`) given a value by `tal:attributes` or a
     // translation is written as an added one is, `="..."`; Chameleon keeps its empty
     // `=` and quote and writes `disableddisabled` (malthe/chameleon#429).
@@ -847,8 +873,12 @@ fn delimiters(p: &Prepared, computed: bool) -> Delimiters<'_> {
     // An unquoted value (`<a href=${x}>`) that is computed or translated is written
     // in double quotes. Chameleon writes it unquoted, so a space in it starts a new
     // attribute, and `s.replace('', '&#0;')` puts `&#0;` around each of its characters.
-    let unquoted =
-        !p.eq.is_empty() && p.quote.is_empty() && (computed || p.text.as_ref().is_some_and(|t| t.text.contains("${")));
+    // In a script the tag is usually in a string, `"<a href=${x}>"`, which quotes would end:
+    // the script breaks, and the value runs as code. There it stays unquoted.
+    let unquoted = !raw_text
+        && !p.eq.is_empty()
+        && p.quote.is_empty()
+        && (computed || p.text.as_ref().is_some_and(|t| t.text.contains("${")));
     let eq = if valueless { "=" } else { &p.eq };
     let quote = if valueless || unquoted { "\"" } else { &p.quote };
     Delimiters { eq, quote, valueless, unquoted }
