@@ -1,4 +1,4 @@
-"""The promise of `user_guide/stability.qmd`: no public name, argument or default goes away or
+"""The promise of `docs-source/user_guide/stability.qmd`: no public name, argument or default goes away or
 changes in a 1.x release. `public_api.json` records what that covers: every name in a public
 module's `__all__`, and Chameleon's own names in the modules of `SHARED`. A new name or optional
 argument is fine, and is recorded (the test asks for it) with:

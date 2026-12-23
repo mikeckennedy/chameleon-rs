@@ -254,7 +254,7 @@ def test_prefixed_script_is_markup() -> None:
 
 
 def test_script_is_where_the_tag_is_written() -> None:
-    """Not where a slot or a macro puts it (user_guide/security.qmd)."""
+    """Not where a slot or a macro puts it (docs-source/user_guide/security.qmd)."""
     layout = chameleon_rs.PageTemplate('<script metal:define-macro="m"><metal:s define-slot="js"/></script>')
     page = '<b metal:use-macro="layout.macros[\'m\']"><metal:s fill-slot="js">"<a href=${v}>"</metal:s></b>'
     assert chameleon_rs.PageTemplate(page)(layout=layout, v='ab') == '<script>"<a href="ab">"</script>'

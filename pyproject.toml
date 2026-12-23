@@ -123,8 +123,8 @@ exclude = [
 
 [tool.ty.analysis]
 # Optional at runtime and never installed in venv: zope.i18n (i18n.py adapts it when present)
-# and freezegun (realsite.py, run from the real application's venv).
-allowed-unresolved-imports = ["zope.**", "freezegun"]
+# and freezegun (realsite.py, run from the real application's venv). great_docs runs from its own environment.
+allowed-unresolved-imports = ["zope.**", "freezegun", "great_docs.**"]
 
 [tool.ruff]
 line-length = 120
