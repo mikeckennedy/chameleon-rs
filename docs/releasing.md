@@ -12,7 +12,8 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
    `Cargo.lock`), and `## [X.Y.N] - YYYY-MM-DD` in `CHANGELOG.md`. The last number goes up by one with every
    release and never resets.
 2. **`make release-check`**: lint, all tests, the integration suites, the oldest supported Rust, the docs,
-   and both suites on a profile-guided build.
+   and both suites on a profile-guided build. It also rewrites `THIRD-PARTY-NOTICES.txt` (with
+   `cargo install cargo-about`) and stops if that changed: commit the new one.
 3. **`make test-matrix`** on the Mac mini: both suites on six Pythons, on macOS and Linux arm64, and the
    integration suites on 3.14. Then `PLATFORMS=linux-x86_64 PYTHONS=3.14 make test-matrix`: the release build
    runs only Chameleon's suite on x86_64, not ours. (Emulated there, so slow; a timing test may fail.)
@@ -51,11 +52,12 @@ No workflow runs the tests on a push to `main` or on a pull request: steps 2 and
    uvx --refresh --from chameleon-rs==X.Y.N python -c "import chameleon_rs; print(chameleon_rs.__version__)"
    run=$(scripts/release_find_build.sh "$(git rev-parse 'vX.Y.N^{commit}')")
    gh run download "$run" -n release-sums -D /tmp/sums
-   python3 scripts/release_files.py index /tmp/sums/SHA256SUMS X.Y.N   # "already has all 25 files": the build's own
+   python3 scripts/release_files.py index /tmp/sums/SHA256SUMS X.Y.N   # good: "already has all 25 files" (and exit code 1: nothing to upload)
    gh release create vX.Y.N --title vX.Y.N --notes-file notes.md
    ```
 
 8. **`make docs`**, and commit `site/`. This comes last because the site takes its version from the GitHub release.
+   Until then, links on PyPI to pages new in this release don't work, so do it right away.
 
 ## When something fails
 

@@ -53,7 +53,7 @@ ROBYN_VENV := $(CURDIR)/temp/venv-robyn
 DEV_GROUPS ?= --group dev --group docs
 
 .PHONY: dev reference originals build build-release build-profiling build-pgo wheels wheels-windows sdist release-local check-wheels test test-rust test-python \
-	test-upstream test-upstream-rust test-robyn integration test-integration test-matrix msrv release-check lint fmt bench docs docs-check docs-serve
+	test-upstream test-upstream-rust test-robyn integration test-integration test-matrix msrv notices release-check lint fmt bench docs docs-check docs-serve
 
 dev: reference temp/litestar-chameleon
 	uv pip install --python $(PY) $(DEV_GROUPS) -e temp/chameleon -e temp/chameleon_partials
@@ -263,7 +263,12 @@ msrv:
 
 # Everything to run before a release (docs/releasing.md): GitHub tests only the release's wheels.
 # `make test-matrix` covers the other Pythons and Linux. Leaves the profile-guided build in venv.
-release-check: lint test test-integration msrv docs-check
+# The licences of the crates in the wheel. Needs `cargo install cargo-about`.
+notices:
+	cargo about generate -m crates/chameleon-py/Cargo.toml about.hbs -o THIRD-PARTY-NOTICES.txt
+
+release-check: lint test test-integration msrv docs-check notices
+	git diff --exit-code THIRD-PARTY-NOTICES.txt
 	$(MAKE) build-pgo
 	$(PYTEST)
 	CHAMELEON_ENGINE=rust $(PYTEST) tests/upstream

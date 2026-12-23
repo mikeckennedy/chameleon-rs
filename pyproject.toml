@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 # covers it, hence a LicenseRef. No `License ::` classifier: PEP 639 forbids them next to a
 # license expression.
 license = "LicenseRef-Chameleon"
-license-files = ["LICENSE.txt", "COPYRIGHT.txt"]
+license-files = ["LICENSE.txt", "COPYRIGHT.txt", "THIRD-PARTY-NOTICES.txt"]
 authors = [{ name = "Michael Kennedy", email = "michael@talkpython.fm" }]
 keywords = [
     "chameleon", "template", "templates", "page templates", "zpt", "tal", "metal", "html",
