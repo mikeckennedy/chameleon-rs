@@ -175,8 +175,8 @@ pub struct Element {
 }
 
 /// Iterative: the parser builds trees of any depth without recursing, and the default drop
-/// would recurse once per level (100,000 nested elements overflowed the native stack, which
-/// kills the process). Each element's children move to a heap stack before it drops.
+/// would recurse once per level and overflow the native stack, which kills the process. Each
+/// element's children move to a heap stack before it drops.
 impl Drop for Element {
     fn drop(&mut self) {
         let mut pending = std::mem::take(&mut self.children);
@@ -191,34 +191,34 @@ impl Drop for Element {
 /// Prefix (`None` for `xmlns="..."`) to namespace URI, in insertion order like the dict
 /// Chameleon copies for every start tag. Stored as what a tag adds to its parent's map: a tag
 /// that declares nothing shares its parent's ([`Namespaces::into_shared`]), and one that does
-/// keeps only its own declarations. A copy per tag made `n` nested declarations take `n²/2`
-/// entries before the compile could reject the depth (2,000 levels, 45 KB, took 330 MB).
+/// keeps only its own declarations. With a copy per tag, `n` nested declarations would take
+/// `n²/2` entries before the compile can reject the depth: hundreds of MB for a 45 KB template.
 #[derive(Debug, Clone, Default)]
 pub struct Namespaces {
     /// The map this one extends: the enclosing tag's.
     parent: Option<Arc<Namespaces>>,
     /// What is set here: new prefixes in order, and prefixes of `parent` given a new value
     /// (with the span of their first declaration, the key object a dict keeps).
-    own: Vec<NsEntry>,
+    own: Vec<PrefixEntry>,
 }
 
 /// A prefix (its key object), where it was first declared, and its value.
-type NsEntry = (Option<Arc<str>>, Option<Span>, NsValue);
+type PrefixEntry = (Option<Arc<str>>, Option<Span>, NsValue);
 
 /// The prefixes in effect while [`parse`] runs, by prefix, so a lookup takes the same time at
-/// any depth: a walk up the maps' chain takes a step per enclosing declaration, and `n` nested
-/// declarations made parsing quadratic. Kept level for level with the parser's namespace stack.
+/// any depth. Walking up the maps' chain takes a step per enclosing declaration, which would
+/// make parsing quadratic. Kept level for level with the parser's namespace stack.
 #[derive(Default)]
 struct Scope {
     /// Each prefix's entries, innermost last (`xmlns="..."`'s in `default`).
-    default: Vec<NsEntry>,
-    named: HashMap<Arc<str>, Vec<NsEntry>>,
+    default: Vec<PrefixEntry>,
+    named: HashMap<Arc<str>, Vec<PrefixEntry>>,
     /// Per level of the stack, the prefixes it set.
     levels: Vec<Vec<Option<Arc<str>>>>,
 }
 
 impl Scope {
-    fn get(&self, prefix: Option<&str>) -> Option<&NsEntry> {
+    fn get(&self, prefix: Option<&str>) -> Option<&PrefixEntry> {
         match prefix {
             None => self.default.last(),
             Some(p) => self.named.get(p).and_then(|entries| entries.last()),
@@ -226,7 +226,7 @@ impl Scope {
     }
 
     /// A level for a map whose entries in `own` are set over the current ones.
-    fn push(&mut self, own: &[NsEntry]) {
+    fn push(&mut self, own: &[PrefixEntry]) {
         let mut level = Vec::with_capacity(own.len());
         for entry in own {
             match &entry.0 {
@@ -305,7 +305,7 @@ impl Namespaces {
         self.entry(prefix).map(|(_, _, ns)| ns)
     }
 
-    fn entry(&self, prefix: Option<&str>) -> Option<&NsEntry> {
+    fn entry(&self, prefix: Option<&str>) -> Option<&PrefixEntry> {
         let mut map = self;
         loop {
             if let Some(entry) = map.own.iter().find(|(p, _, _)| p.as_deref() == prefix) {
@@ -351,8 +351,8 @@ impl Namespaces {
             map = m.parent.as_deref();
         }
         let mut out: Vec<(Option<&str>, Option<Span>, &NsValue)> = Vec::new();
-        // Each prefix's place in `out`: a search of `out` per entry made materializing a map of
-        // `n` nested declarations quadratic, and every tag's map (`ElementParser`) cubic.
+        // Each prefix's place in `out`. Searching `out` for each entry would take quadratic time
+        // for one map, and cubic for a caller that materializes every tag's.
         let mut index: HashMap<Option<&str>, usize> = HashMap::new();
         for m in chain.into_iter().rev() {
             for (p, s, v) in &m.own {
@@ -487,7 +487,7 @@ pub fn parse(src: &str, tokens: &[Span], options: &ParseOptions) -> Result<Vec<I
     let mut index: Vec<(Span, usize)> = Vec::new();
     let mut namespaces: Vec<Arc<Namespaces>> = vec![Arc::new(options.namespaces.clone())];
     let mut scope = Scope::default();
-    let root: Vec<NsEntry> =
+    let root: Vec<PrefixEntry> =
         options.namespaces.iter_spans().map(|(p, s, v)| (p.map(Arc::from), s, v.clone())).collect();
     scope.push(&root);
     let restricted = options.restricted_namespace;
@@ -546,11 +546,16 @@ pub fn parse(src: &str, tokens: &[Span], options: &ParseOptions) -> Result<Vec<I
 fn processing_instruction(src: &str, span: Span) -> Item {
     let token = span.text(src);
     let Some(c) = PROCESSING_INSTRUCTION.captures(token) else { return Item::Default(span) };
-    let group = |name: &str| c.name(name).map(|m| span.sub(m.start(), m.end()));
-    match (group("name"), group("text")) {
+    let base = span.start as usize;
+    match (group(&c, "name", base), group(&c, "text", base)) {
         (Some(name), Some(text)) => Item::ProcessingInstruction { span, name, text },
         _ => Item::Default(span),
     }
+}
+
+/// The span of a named group, relative to `base`.
+fn group(c: &regex::Captures<'_>, name: &str, base: usize) -> Option<Span> {
+    c.name(name).map(|m| Span::new(base + m.start(), base + m.end()))
 }
 
 /// `parse_tag`: `match_tag`, then `update_namespace` and `unpack_attributes`. `namespaces` is
@@ -602,7 +607,6 @@ fn parse_tag(
         let NsValue { uri: ns, span: ns_span } = ns;
         let name_span = attr.name.sub(local_start, attr.name.len());
         // An OrderedDict keyed by (namespace, name): a repeat keeps its place, takes the value.
-        // A linear scan for ordinary tags, an index past `INDEX_FROM` attributes.
         let found = if ns_attrs.len() < INDEX_FROM {
             ns_attrs.iter().position(|a| a.ns == ns && a.name == local)
         } else {
@@ -634,13 +638,8 @@ fn parse_tag(
     Ok(tag)
 }
 
-/// Attribute count past which `parse_tag` indexes `ns_attrs` instead of scanning it.
+/// Attribute count from which `parse_tag` indexes `ns_attrs` instead of scanning it.
 const INDEX_FROM: usize = 16;
-
-/// The span of a named group, relative to `base`.
-fn group(c: &regex::Captures<'_>, name: &str, base: usize) -> Option<Span> {
-    c.name(name).map(|m| Span::new(base + m.start(), base + m.end()))
-}
 
 /// `match_tag`: the `match_tag_prefix_and_name` regex, then `match_single_attribute` with
 /// `finditer` over the rest of the token.
@@ -714,7 +713,7 @@ fn single_attributes(s: &str) -> Vec<AttrMatch> {
         } else {
             // A failed match from inside a run of whitespace fails from every later start in
             // that run too (it tries the same name positions, fewer of them), so the search
-            // goes on after the run: one step at a time made trailing whitespace quadratic.
+            // goes on after the run: one step at a time would be quadratic in its length.
             let step = crate::pychars::run_len(&s[pos..], is_space);
             pos += if step > 0 { step } else { s[pos..].chars().next().map_or(1, char::len_utf8) };
         }
@@ -929,8 +928,6 @@ mod tests {
 
     #[test]
     fn nested_declarations_take_linear_memory_and_time() {
-        // A security review's DoS: each start tag copied its whole map, so 2,000 nested tags
-        // declaring a prefix each (45 KB) took 330 MB before the compile rejected the depth.
         let n = 100_000;
         let mut src = String::new();
         for i in 0..n {
@@ -950,8 +947,7 @@ mod tests {
         assert_eq!(ns.get(Some("n0")).map(|v| &*v.uri), Some("u0"));
         assert_eq!(ns.get(Some(&format!("n{}", n - 1))).map(|v| &*v.uri), Some(&*format!("u{}", n - 1)));
         assert_eq!(ns.get(Some("tal")).map(|v| &*v.uri), Some(TAL_NS));
-        // Materialized in linear time (a search per entry made it quadratic, and the
-        // compatibility parser, which materializes every tag's map, cubic).
+        // Materializing the map is within the time limit too.
         assert_eq!(ns.iter_spans().count(), n + 6);
         // Dropped iteratively (the chain is as long as the nesting), within the test's stack.
         drop(element);
@@ -1080,13 +1076,10 @@ mod tests {
 
     #[test]
     fn trailing_attribute_whitespace_parses_in_linear_time() {
-        // A security review's DoS: 64K spaces after an attribute took 8 s, the search stepping
-        // one space at a time and rescanning the rest of the run from each.
         for n in [16_000, 64_000] {
             let src = format!("<p a=\"x\"{}/>", " ".repeat(n));
             let start = std::time::Instant::now();
             let tag = first_tag(&src);
-            eprintln!("{n}: {:?}", start.elapsed());
             assert_eq!(tag.attrs.len(), 1);
             assert!(start.elapsed() < std::time::Duration::from_secs(2), "{n}: {:?}", start.elapsed());
         }

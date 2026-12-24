@@ -2,18 +2,21 @@
 // `__quote` helper, and `ExpressionEngine._convert_text`), modified: escaping rewritten as a
 // table-driven pass over bytes.
 
-//! Output escaping contexts and Chameleon's exact escaping rule (D6).
+//! Output escaping contexts and Chameleon's exact escaping rule.
 
 use crate::output::Output;
 
-/// The quote character around an attribute value in the output. There is none for "no quote":
-/// a computed value whose attribute is unquoted in the source is written in double quotes.
+/// The quote character around an attribute value in the output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Quote {
     /// `"`, replaced by `&quot;`.
     Double,
     /// `'`, replaced by `&#39;` (Python's HTML 4 entity table has no `apos`).
     Single,
+    /// None: an unquoted attribute of a tag in a `<script>` or `<style>`. Both quotes are
+    /// replaced, since the tag is usually in a string of the script. (Elsewhere a computed
+    /// value is always written in quotes.)
+    Unquoted,
 }
 
 impl Quote {
@@ -22,6 +25,7 @@ impl Quote {
         match self {
             Self::Double => "\"",
             Self::Single => "'",
+            Self::Unquoted => "",
         }
     }
 }
@@ -104,19 +108,26 @@ const fn gate_bytes(word: u64) -> u64 {
     eq_bytes(word, b'&') | eq_bytes(word, b'<') | eq_bytes(word, b'>') | eq_bytes(word, b'"') | eq_bytes(word, b'\'')
 }
 
-/// The position of the first gate character, eight bytes at a time.
+/// The position of the first gate character.
 #[inline]
 fn find_gate(s: &[u8]) -> Option<usize> {
-    let (words, rest) = s.as_chunks::<8>();
-    let mut at = 0;
+    find_byte(s, 0, gate_bytes, |b| GATE[b as usize])
+}
+
+/// The first position at or after `from` of a byte `marks` finds in a word (marked as
+/// [`eq_bytes`] marks it), eight bytes at a time, or `matches` in the bytes left over.
+#[inline]
+fn find_byte(s: &[u8], from: usize, marks: impl Fn(u64) -> u64, matches: impl Fn(u8) -> bool) -> Option<usize> {
+    let (words, rest) = s.get(from..)?.as_chunks::<8>();
+    let mut at = from;
     for word in words {
-        let found = gate_bytes(u64::from_le_bytes(*word));
+        let found = marks(u64::from_le_bytes(*word));
         if found != 0 {
             return Some(at + (found.trailing_zeros() / 8) as usize);
         }
         at += 8;
     }
-    rest.iter().position(|&b| GATE[b as usize]).map(|i| at + i)
+    rest.iter().position(|&b| matches(b)).map(|i| at + i)
 }
 
 /// Whether Chameleon would escape this string at all.
@@ -139,6 +150,10 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
         Escape::Content => (&PLAIN_TABLE, None),
         Escape::Attr(Quote::Double) => (&DOUBLE_TABLE, Some(b'"')),
         Escape::Attr(Quote::Single) => (&SINGLE_TABLE, Some(b'\'')),
+        Escape::Attr(Quote::Unquoted) => {
+            escape_both_quotes(s, out);
+            return;
+        }
     };
     let Some(first) = find_gate(s) else {
         out.push(s);
@@ -149,6 +164,22 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
     let from = if extra == Some(b'\0') { 0 } else { first };
     out.push(&s[..from]);
     replace(s, from, table, extra, out);
+}
+
+/// Every gate character replaced.
+fn escape_both_quotes(mut s: &[u8], out: &mut Output) {
+    while let Some(i) = find_gate(s) {
+        out.push(&s[..i]);
+        out.push(match s[i] {
+            b'&' => b"&amp;",
+            b'<' => b"&lt;",
+            b'>' => b"&gt;",
+            b'"' => b"&quot;",
+            _ => b"&#39;".as_slice(),
+        });
+        s = &s[i + 1..];
+    }
+    out.push(s);
 }
 
 /// Bytes of `word` that `table` replaces: `&<>` and the context's `extra` character.
@@ -164,16 +195,7 @@ fn replaced_bytes(word: u64, extra: Option<u8>) -> u64 {
 /// The next position at or after `from` whose byte `table` replaces.
 #[inline]
 fn find_replaced(s: &[u8], from: usize, table: &[u8; 256], extra: Option<u8>) -> Option<usize> {
-    let (words, rest) = s.get(from..)?.as_chunks::<8>();
-    let mut at = from;
-    for word in words {
-        let found = replaced_bytes(u64::from_le_bytes(*word), extra);
-        if found != 0 {
-            return Some(at + (found.trailing_zeros() / 8) as usize);
-        }
-        at += 8;
-    }
-    rest.iter().position(|&b| table[b as usize] != 0).map(|i| at + i)
+    find_byte(s, from, |word| replaced_bytes(word, extra), |b| table[b as usize] != 0)
 }
 
 /// Copies `s` from `from` on, replacing the bytes `table` classifies (`extra` is the one
@@ -236,7 +258,12 @@ mod tests {
         };
         let mut out = Vec::new();
         for &b in s {
-            match table[b as usize] {
+            let class = match b {
+                b'"' if e == Escape::Attr(Quote::Unquoted) => 4,
+                b'\'' if e == Escape::Attr(Quote::Unquoted) => 5,
+                _ => table[b as usize],
+            };
+            match class {
                 0 => out.push(b),
                 1 => out.extend_from_slice(b"&amp;"),
                 2 => out.extend_from_slice(b"&lt;"),
@@ -266,6 +293,7 @@ mod tests {
                 Escape::Content,
                 Escape::Attr(Quote::Double),
                 Escape::Attr(Quote::Single),
+                Escape::Attr(Quote::Unquoted),
                 Escape::Structure,
             ] {
                 let mut out = Output::default();
@@ -281,5 +309,7 @@ mod tests {
     fn attribute_quotes() {
         assert_eq!(esc("a&'\"b\0", Escape::Attr(Quote::Double)), "a&amp;'&quot;b\0");
         assert_eq!(esc("a&'\"b", Escape::Attr(Quote::Single)), "a&amp;&#39;\"b");
+        assert_eq!(esc("<a&'\"b\0>", Escape::Attr(Quote::Unquoted)), "&lt;a&amp;&#39;&quot;b\0&gt;");
+        assert_eq!(esc("a b", Escape::Attr(Quote::Unquoted)), "a b");
     }
 }

@@ -1,5 +1,5 @@
-//! Compile-time errors (D8). Positions are byte offsets plus code points ([`TokPos`]); the
-//! Python layer converts them to code-point offsets and `(line, column)` on the error path.
+//! Compile-time errors. Positions are byte offsets plus code points ([`TokPos`]); the Python
+//! layer converts them to code-point offsets and `(line, column)` on the error path.
 
 use crate::parser::{ParseError, ParseErrorKind};
 use crate::source::Span;
@@ -32,7 +32,8 @@ pub enum ErrorKind {
     /// A bare `TypeError` (Chameleon applies a regex to `None` for a tag without a suffix
     /// under `trim_attribute_space`).
     Type,
-    /// Valid Chameleon that this build does not support yet.
+    /// Something chameleon-rs does not support (a program too large, some references to a lone
+    /// surrogate), or an internal error.
     Unsupported,
 }
 

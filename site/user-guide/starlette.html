@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/starlette.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="chameleon_rs.starlette renders templates from Starlette endpoints, two ways:">
 
-<title>Starlette – chameleon-rs | chameleon-rs</title>
+<title>Starlette | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/starlette.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/starlette.html">
+<link rel="alternate" type="text/markdown" href="starlette.md">
 
 
-  <meta name="description" content="A test compares it with Jinja2Templates request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon’s.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Starlette – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="A test compares it with Jinja2Templates request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon’s.">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/starlette.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Starlette – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="A test compares it with Jinja2Templates request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon’s.">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Starlette | chameleon-rs">
+<meta property="og:description" content="chameleon_rs.starlette renders templates from Starlette endpoints, two ways:">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Starlette | chameleon-rs">
+<meta name="twitter:description" content="chameleon_rs.starlette renders templates from Starlette endpoints, two ways:">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -149,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -336,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -374,7 +390,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul class="collapse">
   <li><a href="#differences-from-older-starlette" id="toc-differences-from-older-starlette" class="nav-link" data-scroll-target="#differences-from-older-starlette">Differences from older Starlette</a></li>
   </ul></li>
-  <li><a href="#rendering-without-blocking-the-event-loop" id="toc-rendering-without-blocking-the-event-loop" class="nav-link" data-scroll-target="#rendering-without-blocking-the-event-loop">Rendering without blocking the event loop</a></li>
+  <li><a href="#awaiting-data-while-a-page-renders" id="toc-awaiting-data-while-a-page-renders" class="nav-link" data-scroll-target="#awaiting-data-while-a-page-renders">Awaiting data while a page renders</a></li>
   <li><a href="#the-decorator-api" id="toc-the-decorator-api" class="nav-link" data-scroll-target="#the-decorator-api">The decorator API</a></li>
   <li><a href="#decorator-order" id="toc-decorator-order" class="nav-link" data-scroll-target="#decorator-order">Decorator order</a></li>
   </ul>
@@ -404,13 +420,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <p><code>chameleon_rs.starlette</code> renders templates from Starlette endpoints, two ways:</p>
 <ul>
-<li><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, a drop-in for Starlette’s <code>Jinja2Templates</code>, with an async <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> that never blocks the event loop.</li>
+<li><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, a drop-in for Starlette’s <code>Jinja2Templates</code>, with an async <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> that awaits data while the page renders.</li>
 <li>The decorator API of the <a href="../user-guide/flask.html">Flask</a> and <a href="../user-guide/fastapi.html">FastAPI</a> modules: an endpoint returns its model and <code>@template</code> renders it.</li>
 </ul>
 <p><code>import chameleon_rs</code> doesn’t import Starlette. Only <code>import chameleon_rs.starlette</code> does, and it uses the Starlette your app already has (1.x, and 0.46 or later).</p>
 <section id="templates-jinja2templates-for-chameleon-rs" class="level1">
 <h1>Templates: Jinja2Templates for chameleon-rs</h1>
-<div id="dbac6e69" class="cell" data-execution_count="2">
+<div id="beb3cd98" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.applications <span class="im">import</span> Starlette</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.routing <span class="im">import</span> Route</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.testclient <span class="im">import</span> TestClient</span>
@@ -454,7 +470,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <li><code>templates.globals</code> is Jinja’s <code>env.globals</code>: variables every template gets, below the context (<code>templates.globals['site_name'] = ...</code>). <code>url_for</code> is one of them, so it can be replaced there.</li>
 <li>The response is an <code>HTMLResponse</code>; <code>status_code</code>, <code>headers</code>, <code>media_type</code> and <code>background</code> are passed to it.</li>
 <li>It sends Starlette’s <code>http.response.debug</code> event, so with the test client <code>response.context</code> is the context and <code>response.template</code> the page template, with Jinja’s <code>name</code>: Starlette’s documented <code>assert response.template.name == 'index.html'</code> works. (Other attributes are the page template’s: <code>filename</code> is its full path.)</li>
-<li>A missing template raises <a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">chameleon_rs.web.TemplateNotFound</a> (also importable from <code>chameleon_rs.starlette</code>): catch it where you caught <code>jinja2.TemplateNotFound</code>. It is a <code>ValueError</code> and a <code>LookupError</code>. Only <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> raises it: <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a>, the decorator API and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> raise Chameleon’s plain <code>ValueError</code>.</li>
+<li>A missing template raises <a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">chameleon_rs.web.TemplateNotFound</a> (also importable from <code>chameleon_rs.starlette</code>): catch it where you caught <code>jinja2.TemplateNotFound</code>. It is a <code>ValueError</code> and a <code>LookupError</code>. <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a>, the decorator API and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> raise Chameleon’s plain <code>ValueError</code>.</li>
 <li>A name that could reach outside the template folder (absolute, a <code>..</code> segment, a backslash, a drive letter or a <code>package:</code> spec) is refused with <a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">TemplateNotFound</a>, as Jinja’s <code>FileSystemLoader</code> refuses it.</li>
 </ul>
 <p>A test compares it with <code>Jinja2Templates</code> request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon’s.</p>
@@ -467,10 +483,10 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <p>Starlette 1.x’s signature is the one implemented, request first. On Starlette 0.46 and later 0.x, <code>Jinja2Templates</code> also accepts the old <code>TemplateResponse(name, {'request': request})</code> form with a <code>DeprecationWarning</code>; <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> raises a <code>TypeError</code> saying the request comes first. And 0.x adds <code>request</code> to a <code>context={}</code> you pass in (1.x, and <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, give an empty context a new dict, leaving yours untouched).</p>
 </section>
 </section>
-<section id="rendering-without-blocking-the-event-loop" class="level1">
-<h1>Rendering without blocking the event loop</h1>
-<p>Jinja’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> renders on the event loop: while a big page renders, nothing else runs. <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> takes the same arguments and renders with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a>:</p>
-<div id="6a98374b" class="cell" data-execution_count="3">
+<section id="awaiting-data-while-a-page-renders" class="level1">
+<h1>Awaiting data while a page renders</h1>
+<p><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> is synchronous, as Jinja’s is, so everything it shows must be loaded first. <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> takes the same arguments and renders with <code>render_async</code>: a value that’s awaitable is awaited where the template uses it, and other requests run while it waits. (A page that is all CPU work still holds the event loop while it renders: see <a href="../user-guide/async.html#offloading-a-render-to-a-thread">Offloading</a>.)</p>
+<div id="1741c582" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -497,11 +513,11 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </div>
 <p>A model value that is awaitable (a coroutine, task or future) is awaited where the template uses it. <code>TemplateResponse_async(..., concurrent=True)</code> renders <code>render_partial(...)</code> calls with awaitable arguments concurrently; <code>offload=True</code> (experimental) renders in a worker thread. With no awaitable values the HTML is exactly <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a>’s.</p>
 <p><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> is a coroutine: call it with <code>await</code> from an <code>async def</code> endpoint. A sync endpoint uses <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> (Starlette runs sync endpoints in its thread pool).</p>
-<p>The name keeps Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> and adds the <code>_async</code> of <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a>, so moving an endpoint over is <code>await templates.TemplateResponse_async(...)</code> in place of <code>templates.TemplateResponse(...)</code>.</p>
+<p>The name keeps Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> and adds the <code>_async</code> of <code>render_async</code>, so moving an endpoint over is <code>await templates.TemplateResponse_async(...)</code> in place of <code>templates.TemplateResponse(...)</code>.</p>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="64a04d36" class="cell" data-execution_count="4">
+<div id="04465db8" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.starlette <span class="im">as</span> chameleon</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
@@ -530,11 +546,11 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </div>
 <p>It is the API of <code>chameleon_rs.flask</code> and <code>chameleon_rs.fastapi</code>:</p>
 <ul>
-<li><code>configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None, check_order=True)</code>, the same call as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a>; <code>global_init(folder, auto_reload, cache_init)</code> configures the views only.</li>
+<li><code>configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None, check_order=True)</code> sets the folder for the views, <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>; <code>global_init(folder, auto_reload, cache_init)</code> configures the views only. Strict checks, Markdown and <code>partial_search</code> are set with <a href="../user-guide/configuration.html"><code>chameleon_rs.configure()</code></a>.</li>
 <li><code>@template</code>, <code>@template()</code>, <code>@template('page.pt', content_type=..., status_code=...)</code> (<code>mimetype=</code> works too). Bare, it renders <code>{module}/{function}.html</code>, or <code>.pt</code>. The endpoint returns a dict, a mapping, a dataclass or a Pydantic model; a Starlette response passes through. The template also gets <code>request</code> and <code>url_for</code> (unless the model has them).</li>
-<li>Function endpoints and the methods of an <code>HTTPEndpoint</code> class, sync or async. An <code>async def</code> endpoint renders with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> on the event loop; a sync one renders with <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> in Starlette’s thread pool. <code>concurrent=</code> and <code>offload=</code> as above.</li>
+<li>Function endpoints and the methods of an <code>HTTPEndpoint</code> class, sync or async. An <code>async def</code> endpoint renders with <code>render_async</code> on the event loop; a sync one renders with <code>render()</code> in Starlette’s thread pool. <code>concurrent=</code> and <code>offload=</code> as above.</li>
 <li><code>not_found(template_file='errors/404.pt', **data)</code>, <code>error(template_file, status_code=500, **data)</code> and <code>generic_error(template_file, status_code, template_data)</code> end a decorated endpoint with an error page. The error page also gets <code>request</code> and <code>url_for</code> (the data you pass wins), so a layout that links with <code>url_for</code> works there too.</li>
-<li><a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a>, <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response()</a>, <a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="gdls-link gdls-code">response_async()</a>, <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">clear()</a>, <code>check_views(app)</code>.</li>
+<li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code>, <code class="gd-no-link">clear()</code>, <code>check_views(app)</code>. In <code>response()</code>, every keyword but <code>content_type</code> and <code>status_code</code> is a template variable, <code>mimetype</code> too.</li>
 </ul>
 <p>Errors are <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a> and <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">DecoratorOrderError</a>, also importable from <code>chameleon_rs.starlette</code> (a missing template here is Chameleon’s <code>ValueError</code>, as in the other integrations).</p>
 <div class="callout callout-style-default callout-warning callout-titled">
@@ -547,7 +563,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response()</a>, <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found()</a> / <a href="../reference/flask.error.html#chameleon_rs.flask.error" class="gdls-link gdls-code">error()</a> and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a>, the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> and <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> always refuse them.</p>
 </div>
 </div>
 </section>
@@ -988,28 +1004,36 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

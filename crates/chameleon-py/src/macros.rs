@@ -2,14 +2,15 @@
 // `PageTemplate.include`) and compiler.py (the `__fill_<name>` slot closures
 // `visit_UseExternalMacro` defines), modified: native objects the VM runs as frames.
 
-//! Macros and slot fills as Python objects (D3 item 4, D7).
+//! Macros and slot fills as Python objects.
 //!
 //! A [`Macro`] names a function of a compiled program (a `metal:define-macro`, or the main
 //! render function for a template used as a macro) together with its template's builtins.
 //! The VM runs one as a frame when a `metal:use-macro` expression evaluates to it. Like
 //! Chameleon's, it is not callable: from Python (or Chameleon's generated code) its
-//! `include` ([`MacroInclude`]) renders it, with Chameleon's `include` signature. A [`SlotFill`] is a `metal:fill-slot` body as registered in the scope's slot
-//! stacks (`econtext['__slot_<name>']`), with what Chameleon's closure captures.
+//! `include` ([`MacroInclude`]) renders it, with Chameleon's `include` signature. A
+//! [`SlotFill`] is a `metal:fill-slot` body as registered in the scope's slot stacks
+//! (`econtext['__slot_<name>']`), with what Chameleon's closure captures.
 
 use std::sync::Arc;
 
@@ -21,8 +22,8 @@ use pyo3::{PyTraverseError, PyVisit, intern};
 use chameleon_core::{Done, Fill, I18n, VmError, VmState, run};
 
 use crate::errors::{internal_error, vm_error};
-use crate::expr::RenderCtx;
 use crate::program::Program;
+use crate::render::{Namespace, RenderCtx};
 use crate::runtime::PyRuntime;
 use crate::scope::Scope;
 
@@ -57,6 +58,15 @@ impl Macro {
                 .ok_or_else(|| PyKeyError::new_err(format!("Macro does not exist: '{name}'.")))?,
         };
         Ok(Self { program: program.unbind(), entry, builtins: builtins.unbind() })
+    }
+
+    /// Immutable, so a copy is the object itself, as a function's is.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     /// Chameleon's `Macro.include`: the function that renders the macro. The macro itself is
@@ -126,6 +136,15 @@ impl MacroInclude {
         Ok(())
     }
 
+    /// Immutable, so a copy is the object itself, as a function's is.
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
+    }
+
     fn __repr__(&self, py: Python<'_>) -> String {
         format!("<include of {}>", self.target.bind(py).get().__repr__(py))
     }
@@ -139,59 +158,26 @@ impl MacroInclude {
 /// closure): its function, and what the closure captured where it was defined.
 #[pyclass(frozen, module = "chameleon_rs._native")]
 pub(crate) struct SlotFill {
-    program: Arc<chameleon_core::Program>,
-    code: Py<PyAny>,
-    entry: u32,
-    domain: Option<Arc<str>>,
-    context: Option<Arc<str>>,
-    target_language: Option<Py<PyAny>>,
-    slots: Vec<Option<Py<PyAny>>>,
-    /// The i18n settings of the render function around a fill defined in a slot body
-    /// (`Fill::helpers`).
-    helpers: Option<Box<I18n<Py<PyAny>>>>,
-    /// The code-block namespace of the function that defines it (`Fill::names`).
-    names: Option<Py<PyAny>>,
+    fill: Fill<Py<PyAny>>,
 }
 
 impl SlotFill {
     pub(crate) fn new(fill: Fill<Py<PyAny>>) -> Self {
-        Self {
-            program: fill.program,
-            code: fill.code,
-            entry: fill.entry,
-            domain: fill.i18n.domain,
-            context: fill.i18n.context,
-            target_language: fill.i18n.target_language,
-            slots: fill.slots,
-            helpers: fill.helpers,
-            names: fill.names,
-        }
+        Self { fill }
     }
 
     /// The fill, to run as a frame.
     pub(crate) fn fill(&self, py: Python<'_>) -> Fill<Py<PyAny>> {
+        let fill = &self.fill;
         Fill {
-            program: Arc::clone(&self.program),
-            code: self.code.clone_ref(py),
-            entry: self.entry,
-            i18n: self.i18n(py),
-            slots: self.slots.iter().map(|s| s.as_ref().map(|v| v.clone_ref(py))).collect(),
-            helpers: self.helpers.as_ref().map(|h| Box::new(copy_i18n(py, h))),
-            names: self.names.as_ref().map(|n| n.clone_ref(py)),
+            program: Arc::clone(&fill.program),
+            code: fill.code.clone_ref(py),
+            entry: fill.entry,
+            i18n: copy_i18n(py, &fill.i18n),
+            slots: fill.slots.iter().map(|slot| slot.as_ref().map(|s| s.clone_ref(py))).collect(),
+            helpers: fill.helpers.as_ref().map(|h| Box::new(copy_i18n(py, h))),
+            names: fill.names.as_ref().map(|n| n.clone_ref(py)),
         }
-    }
-
-    fn i18n(&self, py: Python<'_>) -> I18n<Py<PyAny>> {
-        I18n {
-            domain: self.domain.clone(),
-            context: self.context.clone(),
-            target_language: self.target_language.as_ref().map(|t| t.clone_ref(py)),
-        }
-    }
-
-    /// The i18n settings the body's conversion helpers use.
-    fn helpers(&self, py: Python<'_>) -> I18n<Py<PyAny>> {
-        self.helpers.as_ref().map_or_else(|| self.i18n(py), |h| copy_i18n(py, h))
     }
 }
 
@@ -214,31 +200,35 @@ impl SlotFill {
         econtext: &Bound<'_, PyAny>,
         rcontext: &Bound<'_, PyAny>,
     ) -> PyResult<()> {
-        let code = self.code.bind(py).clone();
+        let fill = self.fill(py);
+        let code = fill.code.into_bound(py);
         let (program, builtins) = match code.cast::<Macro>() {
             Ok(m) => (m.get().program.bind(py).clone(), m.get().builtins.bind(py).clone()),
             Err(_) => (code.cast::<Program>()?.clone(), PyDict::new(py)),
         };
-        let slots = self.slots.iter().map(|s| s.as_ref().map(|v| v.clone_ref(py))).collect();
-        let i18n = (self.i18n(py), Some(self.helpers(py)));
-        let names = self.names.as_ref().map(|n| n.bind(py).clone());
-        let text = render_function(&program, self.entry, code, builtins, econtext, rcontext, i18n, slots, names)?;
+        // The i18n settings the body's conversion helpers use: the body's own, unless the fill
+        // has others.
+        let helpers = fill.helpers.map_or_else(|| copy_i18n(py, &fill.i18n), |h| *h);
+        let i18n = (fill.i18n, Some(helpers));
+        let names = fill.names.map(|n| n.into_bound(py));
+        let text = render_function(&program, fill.entry, code, builtins, econtext, rcontext, i18n, fill.slots, names)?;
         stream.call_method1(pyo3::intern!(py, "append"), (text,))?;
         Ok(())
     }
 
     fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
-        visit.call(&self.code)?;
-        if let Some(names) = &self.names {
+        let fill = &self.fill;
+        visit.call(&fill.code)?;
+        if let Some(names) = &fill.names {
             visit.call(names)?;
         }
-        if let Some(t) = &self.target_language {
+        if let Some(t) = &fill.i18n.target_language {
             visit.call(t)?;
         }
-        if let Some(t) = self.helpers.as_ref().and_then(|h| h.target_language.as_ref()) {
+        if let Some(t) = fill.helpers.as_ref().and_then(|h| h.target_language.as_ref()) {
             visit.call(t)?;
         }
-        for slot in self.slots.iter().flatten() {
+        for slot in fill.slots.iter().flatten() {
             visit.call(slot)?;
         }
         Ok(())
@@ -274,22 +264,23 @@ fn render_function<'py>(
             return Err(PyKeyError::new_err((key.clone().unbind(),)));
         }
     }
-    let render = RenderCtx::new(program.get().marker.bind(py).clone(), None, builtins);
+    let mut render = RenderCtx::new(program.get().marker.bind(py).clone(), None, builtins);
+    // Called by a render's own code (`macros['m'].include(...)`): its partials get its request.
+    render.req = crate::view::current_request(py).map(|req| req.into_bound(py));
     // Called from outside: the scope came from user code.
     render.scope_exposed.set(true);
     let _ = render.rcontext.set(rcontext.cast::<PyDict>()?.clone());
     if let Some(names) = names {
-        // A slot body shares its defining function's code-block namespace (the first frame's
-        // serial is 1).
-        render.namespaces.borrow_mut().push((1, names.cast_into::<PyDict>()?));
+        // A slot body starts from its defining function's code-block namespace (the first
+        // frame's serial is 1).
+        let names = names.cast_into::<PyDict>()?;
+        render.namespaces.borrow_mut().push(Namespace { serial: 1, names, inherited: true });
     }
     let compiled = Arc::clone(&program.get().core);
     let mut st = VmState::at(compiled, entry, code.unbind(), scope.clone().into_any().unbind(), i18n, slots);
     if let Some(helpers) = helpers {
         st = st.with_helpers(helpers);
     }
-    // Called from Python (another engine's macro call, `macro.include(...)`): a panic is an
-    // `InternalError`, not a `PanicException` that `except Exception` would miss.
     crate::errors::catch_panics(py, || {
         let mut rt = PyRuntime::<false>::new(&render, program.clone(), scope);
         match run(&mut st, &mut rt) {
@@ -298,6 +289,6 @@ fn render_function<'py>(
             Err(VmError::Runtime(e)) => return Err(e),
             Err(e) => return Err(vm_error(py, e)),
         }
-        crate::program::output_str(py, &st.out)
+        crate::objects::output_str(py, &st.out)
     })
 }

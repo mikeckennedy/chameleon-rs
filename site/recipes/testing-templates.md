@@ -1,7 +1,6 @@
 # Testing templates with pytest
 
-
-# Every template compiles
+## Every template compiles
 
 A typo in a TAL attribute or an expression is a compile error. Chameleon compiles a template when it's first rendered, so a broken template can go unnoticed until someone opens that page. This test compiles all of them:
 
@@ -25,8 +24,7 @@ def test_template_compiles(path):
 
 The `CHAMELEON_EAGER=1` environment variable does the same at load time: file templates then compile as soon as they're created.
 
-
-# Test the rendered output
+## Test the rendered output
 
 Render a partial with the model your view would pass, and assert on the HTML:
 
@@ -38,20 +36,19 @@ import chameleon_rs
 def templates():
     chameleon_rs.configure(template_folder=TEMPLATES)
     yield
-    chameleon_rs.partials.clear()
+    chameleon_rs.clear()
 
 
 def test_video_card_shows_title():
     html = chameleon_rs.render_partial('shared/video_card.pt', video=Video(1, 'Intro')).html_text
-    assert '[Intro](/videos/1)' in html
+    assert '<a href="/videos/1">Intro</a>' in html
 ```
 
-The fixture's [clear()](../reference/flask.clear.md#chameleon_rs.flask.clear) forgets the configuration, so tests that configure a different folder don't leak into each other.
+The fixture's [clear()](../reference/clear.md#chameleon_rs.clear) forgets everything [configure()](../reference/configure.md#chameleon_rs.configure) set, so tests that configure a different folder or other settings don't leak into each other.
 
 For a Flask app, use its test client. See [HTMX fragments](htmx-fragments.md) for an example.
 
-
-# Compare against Chameleon
+## Compare against Chameleon
 
 While you're migrating, a test can render the same template with both engines and compare. Install stock Chameleon in the test environment only:
 

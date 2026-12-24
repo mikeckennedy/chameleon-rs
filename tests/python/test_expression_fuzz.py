@@ -98,7 +98,7 @@ def expressions() -> st.SearchStrategy[str]:
         return st.one_of(
             st.builds(lambda t, e: t.format(e), st.sampled_from(UNARY + ONE), inner),
             st.builds(lambda t, a, b, c: t.format(a, b, c), st.sampled_from(BINARY), inner, inner, inner),
-            # Identity: constants folded and merged template-wide as CPython's compiler does.
+            # Identity: CPython's compiler folds and merges constants, and `is` shows it.
             st.builds(lambda a, op, b: f'({a} {op} {b})', inner, st.sampled_from(['is', 'is not']), inner),
         )
 
@@ -111,13 +111,13 @@ FUNCTION = re.compile(r'<(function|generator object|coroutine object|bound metho
 def outcome(engine: Any, expression: str, shadow: bool) -> tuple[str, ...]:
     scope = {**SCOPE, **(SHADOWS if shadow else {})}
     result = evaluate(engine, expression, scope)
-    # Functions defined by an expression are named after the enclosing generated code. A repr
-    # iterated character by character (`[q for q in f"{repeat}"]`) is joined back first, so
-    # its address and module name are normalized like any other.
+    # Functions defined by an expression are named after the enclosing generated code.
     return tuple(FUNCTION.sub(r'<\1>', normal(part)) for part in result)
 
 
 def normal(part: str) -> str:
+    """Joins back a repr iterated character by character (`[q for q in f"{repeat}"]`), so that its
+    address and module name are normalized like any other."""
     if "', '" not in part:
         return part
     # A dictionary of overlapping pairs (`{q: q + n for q in f"{repeat}"}`) doubles each
@@ -128,9 +128,8 @@ def normal(part: str) -> str:
 
 
 def depends_on_repeat_repr(expression: str, shadow: bool) -> bool:
-    """Whether the value is computed from `repeat`'s default repr, which holds its module name
-    and a new address in every render (`sorted(str(repeat))`): such values can't be compared
-    across engines. Checked on Chameleon with the repr pinned to two different strings."""
+    """Whether the value is computed from `repeat`'s default repr (`sorted(str(repeat))`), which holds
+    its module name and a new address in every render: such values can't be compared across engines."""
     repeat_dict = chameleon.tal.RepeatDict
     results = []
     for text in ('<R>', '<RR 2>'):

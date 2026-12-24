@@ -16,7 +16,7 @@ def test_page_template_renders():
 
 
 def test_internal_errors_are_runtime_errors():
-    # A panic must surface as an ordinary Exception (D8), not PyO3's PanicException.
+    # A panic must surface as an ordinary Exception, not PyO3's PanicException.
     assert issubclass(exc.InternalError, RuntimeError)
     assert issubclass(exc.UnsupportedError, exc.CompilationError)
 

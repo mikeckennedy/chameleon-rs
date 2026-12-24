@@ -5,6 +5,7 @@ the engine's methods where the bytes do.
 Run by ``make test-kitewing``, in venvs that have Kitewing installed from a local wheel."""
 
 import asyncio
+import copy
 import gc
 import inspect
 import subprocess
@@ -15,6 +16,7 @@ import weakref
 from pathlib import Path
 from typing import Any
 
+import chameleon_rs
 import pytest
 from chameleon_rs import _native, _settings
 from chameleon_rs.exc import ExpressionError, ParseError
@@ -145,6 +147,107 @@ def test_a_render_outside_a_request_has_no_req(tmp_path: Path):
     assert asyncio.run(engine.render_async('page.pt', {'value': 'v'})) == '<p>v 0</p>'
 
 
+MAIL = {
+    'mail.pt': """<m>${exists: req} ${render_partial('who.pt')} ${html(render_partial('who.pt'))}</m>""",
+    'who.pt': '[${exists: req}]',
+}
+
+
+@pytest.mark.parametrize('kind', ['same', 'other', 'plain', 'awaited'])
+def test_a_render_without_a_request_inside_a_page_has_no_req(tmp_path: Path, kind: str):
+    # An email rendered by a page's helper: its partials called as Python had the page's request.
+    write(tmp_path, {'page.pt': "<p>${mail()} ${html(render_partial('who.pt'))}</p>", **MAIL})
+    engine, other = Templates(tmp_path), Templates(tmp_path)
+
+    def html(partial: Any) -> Any:
+        return partial
+
+    model = {'html': html}
+    chameleon_rs.configure(template_folder=str(tmp_path))
+    try:
+        plain = chameleon_rs.PageTemplateFile(str(tmp_path / 'mail.pt'))
+
+        async def awaited() -> Any:
+            return Markup(await engine.render_async('mail.pt', model))
+
+        mail = {
+            'same': lambda: Markup(engine.render('mail.pt', model)),
+            'other': lambda: Markup(other.render('mail.pt', model)),
+            'plain': lambda: Markup(plain.render(**model)),
+            'awaited': awaited,
+        }[kind]
+        page = {'mail': mail, 'html': html}
+        want = b'<p><m>0 [0] [0]</m> [1]</p>'
+        assert asyncio.run(engine.render_page_async('page.pt', page, FakeRequest(), {})) == want
+        if kind != 'awaited':
+            assert engine.render_page('page.pt', page, FakeRequest(), {}) == want
+    finally:
+        chameleon_rs.clear()
+    assert _native.current_request() is None
+
+
+class Markup(str):
+    def __html__(self) -> str:
+        return str(self)
+
+
+@pytest.mark.parametrize('waits', [False, True])
+def test_a_partial_rendered_by_an_awaited_helper_sees_req(tmp_path: Path, waits: bool):
+    write(tmp_path, {'page.pt': '<p>${helper(render_partial)}</p>', 'who.pt': '[${req.path}]'})
+
+    async def helper(render_partial: Any) -> Any:
+        if waits:
+            await asyncio.sleep(0)
+        return render_partial('who.pt')
+
+    async def main() -> list[bytes]:
+        # Several at once on one thread, each with its own request.
+        pages = (engine.render_page_async('page.pt', {'helper': helper}, FakeRequest(f'/{i}'), {}) for i in range(5))
+        return list(await asyncio.gather(*(wait(page) for page in pages)))
+
+    async def wait(page: Any) -> bytes:
+        return await page
+
+    engine = Templates(tmp_path)
+    assert asyncio.run(main()) == [f'<p>[/{i}]</p>'.encode() for i in range(5)]
+    assert _native.current_request() is None
+
+
+def test_a_partial_rendered_by_a_structure_conversion_sees_req(tmp_path: Path):
+    # The conversion of a `@concurrent` helper's result, once the page's own render is done.
+    write(tmp_path, {'page.pt': '<p>${structure: piece(render_partial)}</p>', 'who.pt': '[${req.path}]'})
+
+    class Piece:
+        def __init__(self, render_partial: Any) -> None:
+            self.render_partial = render_partial
+
+        def __str__(self) -> str:
+            return self.render_partial('who.pt').html_text
+
+    @chameleon_rs.concurrent
+    async def piece(render_partial: Any) -> Any:
+        return Piece(render_partial)
+
+    engine = Templates(tmp_path)
+    assert asyncio.run(engine.render_page_async('page.pt', {'piece': piece}, FakeRequest(), {})) == b'<p>[/p]</p>'
+
+
+def test_a_macro_included_from_python_gives_its_partials_req(tmp_path: Path):
+    page = """<x><m metal:define-macro="m" tal:omit-tag="">${render_partial('who.pt')}</m><y tal:define="out []; _ \
+macros['m'].include(out, econtext, rcontext)">${structure: ''.join(out)}</y></x>""".replace('\\\n', '')
+    write(tmp_path, {'page.pt': page, 'who.pt': '[${req.path}]'})
+    assert Templates(tmp_path).render_page('page.pt', {}, FakeRequest(), {}) == b'<x>[/p]<y>[/p]</y></x>'
+
+
+def test_a_loaded_template_can_be_deep_copied(tmp_path: Path):
+    write(tmp_path, {'page.pt': "<p>${render_partial('who.pt')}</p>", 'who.pt': '[${exists: req}]'})
+    engine = Templates(tmp_path)
+    page = copy.deepcopy(engine.page('page.pt'))
+    assert page is not engine.page('page.pt')
+    assert page.render() == '<p>[0]</p>'
+    assert copy.deepcopy({'engine': engine})['engine'] is engine
+
+
 # --- start ----------------------------------------------------------------------------------------
 
 
@@ -272,6 +375,47 @@ def test_lone_surrogates_raise_unicode_encode_error(tmp_path: Path):
         engine.render_page('page.pt', model, FakeRequest(), {})
     with pytest.raises(UnicodeEncodeError):
         asyncio.run(engine.render_page_async('page.pt', model, FakeRequest(), {}))
+
+
+# --- escaping -------------------------------------------------------------------------------------
+
+
+def both_renders(engine: Templates, name: str, model: dict[str, Any]) -> str:
+    """The page as a ``def`` view renders it, which must be what an ``async def`` view gets."""
+    page = engine.render_page(name, model, FakeRequest(), {})
+    assert asyncio.run(engine.render_page_async(name, model, FakeRequest(), {})) == page
+    return page.decode()
+
+
+@pytest.mark.parametrize('space', [' ', '\t', '\n', '\f'], ids=['space', 'tab', 'newline', 'form feed'])
+def test_an_unquoted_attributes_value_adds_no_attribute(tmp_path: Path, space: str):
+    write(tmp_path, {'link.pt': '<a href=${x}>t</a>', 'page.pt': "<p>${render_partial('link.pt', x=x)}</p>"})
+    engine = Templates(tmp_path)
+    x = f'x{space}onmouseover=alert(1)'
+    assert both_renders(engine, 'link.pt', {'x': x}) == f'<a href="{x}">t</a>'
+    assert both_renders(engine, 'page.pt', {'x': x}) == f'<p><a href="{x}">t</a></p>'
+
+
+@pytest.mark.parametrize(
+    ('x', 'written'),
+    [
+        ('+alert(1)+', '+alert(1)+'),
+        ('"+alert(1)+"', '&quot;+alert(1)+&quot;'),
+        ("'+alert(1)+'", '&#39;+alert(1)+&#39;'),
+    ],
+)
+def test_a_value_in_a_scripts_string_stays_in_it(tmp_path: Path, x: str, written: str):
+    write(
+        tmp_path,
+        {
+            'script.pt': '<script>var s = "<a href=${x}>t</a>";</script>',
+            'page.pt': "<p>${render_partial('script.pt', x=x)}</p>",
+        },
+    )
+    engine = Templates(tmp_path)
+    script = f'<script>var s = "<a href={written}>t</a>";</script>'
+    assert both_renders(engine, 'script.pt', {'x': x}) == script
+    assert both_renders(engine, 'page.pt', {'x': x}) == f'<p>{script}</p>'
 
 
 # --- awaitables -----------------------------------------------------------------------------------
@@ -466,6 +610,21 @@ def test_markdown_through_the_objects_profiles_with_no_configure(tmp_path: Path)
     with pytest.raises(ExpressionError):
         Templates(tmp_path).start(('page.pt',), dev=False)
     assert _settings.markdown_profiles == {}
+
+
+def test_process_wide_settings_do_not_reach_an_objects_templates(tmp_path: Path):
+    pages = "<main>${render_partial('p.pt')} ${exists: extra} ${render_partial('sub/q.pt')}</main>"
+    own = write(tmp_path / 'own', {'page.pt': pages, 'p.pt': '<p>own</p>', 'sub/q.pt': "${render_partial('p.pt')}"})
+    other = write(tmp_path / 'other', {'page.pt': pages, 'p.pt': '<p>other</p>', 'only.pt': '<o/>'})
+    write(own, {'missing.pt': "${render_partial('only.pt')}"})
+    engine = Templates(own)
+    chameleon_rs.configure(template_folder=str(other), builtins={'extra': 1}, partial_search='registered')
+    try:
+        assert engine.render('page.pt') == '<main><p>own</p> 0 <p>own</p></main>'
+        with pytest.raises(ValueError, match=r'Template not found: only\.pt'):
+            engine.render('missing.pt')
+    finally:
+        chameleon_rs.clear()
 
 
 def test_two_objects_with_different_folders_find_their_own_partials(tmp_path: Path):

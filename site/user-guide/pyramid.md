@@ -6,8 +6,7 @@ Chameleon grew up with Pyramid, and [pyramid_chameleon](https://github.com/Pylon
 >
 > The examples on this page are checked by hand against Pyramid 2.1 and pyramid_chameleon 0.3, not run when the docs are built, as the other framework pages are.
 
-
-# Switch an app over
+## Switch an app over
 
 Install chameleon-rs next to Pyramid and pyramid_chameleon:
 
@@ -36,12 +35,11 @@ def main(global_config, **settings):
     return config.make_wsgi_app()
 ```
 
-`config.include('pyramid_chameleon')` imports pyramid_chameleon, which imports [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon), and gets chameleon-rs. Every `.pt` (and `.txt`) renderer in the app now renders on chameleon-rs.
+`config.include('pyramid_chameleon')` imports pyramid_chameleon, which imports `chameleon`, and gets chameleon-rs. Every `.pt` (and `.txt`) renderer in the app now renders on chameleon-rs.
 
 Other entry points need the same two lines first: a `conftest.py` for your tests, and any script that loads the app without `pserve` (`pshell` and `prequest` go through `main()`, so they're covered).
 
-
-# Views and templates
+## Views and templates
 
 Nothing changes in a view:
 
@@ -78,8 +76,7 @@ What pyramid_chameleon provides keeps working:
 - **Translation**: pyramid_chameleon's translator, so `i18n:translate` uses Pyramid's localizer.
 - **`pyramid.renderers.render()` and `render_to_response()`** with a `.pt` name.
 
-
-# Partials
+## Partials
 
 [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) is built into every template. A partial path is looked for next to the calling template and in the folders above it, up to your package's `templates` folder, so `shared/video.pt` above is found with no setup. Nothing outside that folder is searched.
 
@@ -97,17 +94,14 @@ Then `chameleon_rs.render_partial('shared/video.pt', video=v).html_text` returns
 
 If your app added [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) with chameleon_partials and a `BeforeRender` subscriber, the subscriber can go. With the alias it still works, and calls the built-in. See [Partials](partials.md) and [Migrating](migrating.md).
 
+## Rendering is synchronous
 
-# Rendering is synchronous
+Pyramid is a WSGI framework: views and renderers run synchronously, in your server's worker threads. pyramid_chameleon calls the template's `render()`, so the async features ([Async rendering](async.md)) don't apply. You still get the speed: rendering is several times faster, and templates compile about 70x faster, so the first request after a restart or a template change is quick too.
 
-Pyramid is a WSGI framework: views and renderers run synchronously, in your server's worker threads. pyramid_chameleon calls the template's [render()](../reference/flask.render.md#chameleon_rs.flask.render), so the async features ([Async rendering](async.md)) don't apply. You still get the speed: rendering is several times faster, and templates compile about 70x faster, so the first request after a restart or a template change is quick too.
+## Precompiling isn't needed
 
+pyramid_chameleon's `pyramid-chameleon-precompile` script fills `CHAMELEON_CACHE` with compiled Python modules, to save compile time at startup. chameleon-rs doesn't write a cache (see [Compatibility](compatibility.md#known-differences)), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import `chameleon` without running your app's `main()`.
 
-# Precompiling isn't needed
+## Compatibility
 
-pyramid_chameleon's `pyramid-chameleon-precompile` script fills `CHAMELEON_CACHE` with compiled Python modules, to save compile time at startup. chameleon-rs doesn't write a cache (see [Compatibility](compatibility.md#known-differences)), and compiling 100 templates takes about 10 ms, so drop the script from your deployment. If you keep it, its worker processes need the alias too: they import [chameleon](../reference/shadow.ShadowDifference.md#chameleon_rs.shadow.ShadowDifference.chameleon) without running your app's `main()`.
-
-
-# Compatibility
-
-pyramid_chameleon's own test suite passes on chameleon-rs, unmodified: it runs in chameleon-rs's integration tests on every change, together with the suites of the other framework libraries. See [Compatibility](compatibility.md).
+pyramid_chameleon's own test suite passes on chameleon-rs, unmodified: it runs in chameleon-rs's integration tests before every release, together with the suites of the other framework libraries. See [Compatibility](compatibility.md).

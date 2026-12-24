@@ -1,10 +1,10 @@
-## litestar.error()
+# litestar.error()
 
-
-Ends the current `@template` handler with an error page: `template_file` rendered
-
+Ends the current `@template` handler with an error page: `template_file` rendered with `template_data` and `status_code`, as `text/html`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L753-L758)
 
 ``` python
 litestar.error(
@@ -14,7 +14,4 @@ litestar.error(
 )
 ```
 
-
-with `template_data` and `status_code`, as `text/html`.
-
-Raises [chameleon_rs.web.ErrorPage](web.ErrorPage.md#chameleon_rs.web.ErrorPage), which the decorator turns into the response.
+Raises [chameleon_rs.web.ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage), which the decorator turns into the response.

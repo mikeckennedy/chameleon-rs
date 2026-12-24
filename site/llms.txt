@@ -12,144 +12,147 @@
 - [PageTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.html): Constructor for the page template language, rendered by the Rust VM
 - [PageTemplateFile](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplateFile.html): File-based page template loaded from ``filename`` when first used
 - [PageTextTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/PageTextTemplate.html): Text-based template class: only ``${...}`` interpolation, no markup, nothing escaped
-- [PageTextTemplateFile](https://mkennedy.codes/docs/chameleon-rs/reference/PageTextTemplateFile.html): File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default)
+- [PageTextTemplateFile](https://mkennedy.codes/docs/chameleon-rs/reference/PageTextTemplateFile.html): File-based text template whose ``render()`` returns ``bytes``, as Chameleon's does
 - [PageTemplateLoader](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplateLoader.html): Loads and caches page templates from one or more directories by filename (``loader['page.pt']``)
-
-#### PageTemplate Methods
-> Methods for the PageTemplate class
-
-- [PageTemplate.__getitem__](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.__getitem__.html)
-- [PageTemplate.engine](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.engine.html)
-- [PageTemplate.expression_parser](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.expression_parser.html)
-- [PageTemplate.builtins](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.builtins.html)
-- [PageTemplate.parse](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.parse.html)
-- [PageTemplate.include](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.include.html)
-- [PageTemplate.render](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.render.html)
-- [PageTemplate.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.render_async.html)
-- [PageTemplate.digest](https://mkennedy.codes/docs/chameleon-rs/reference/PageTemplate.digest.html)
 
 #### Configuration
 > Process-wide settings for templates loaded by name, partials and Markdown.
 
 - [configure](https://mkennedy.codes/docs/chameleon-rs/reference/configure.html): Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown)
+- [clear](https://mkennedy.codes/docs/chameleon-rs/reference/clear.html): Forgets everything ``configure()`` set, in every framework module and for ``render_partial``: folders and their settings, ``partial_search`` and the Markdown settings, as when the process started. For tests, which can call it between two configurations. A configuration stored in one Flask or Quart app (``chameleon_rs.flask.configure(app=...)``) stays with that app
+- [MarkdownSetting](https://mkennedy.codes/docs/chameleon-rs/reference/MarkdownSetting.html): ``configure(markdown=...)``: ``True`` (``markdown:`` with the defaults), ``False`` (none) or a mapping of profiles, prefix -> ``True`` (the defaults) or options
+- [MarkdownOptions](https://mkennedy.codes/docs/chameleon-rs/reference/MarkdownOptions.html): The options of a ``markdown:`` profile, as ``configure(markdown={prefix: options})`` takes them (see the docs); a key left out keeps its default
+- [MarkdownExtensions](https://mkennedy.codes/docs/chameleon-rs/reference/MarkdownExtensions.html): The extensions of a ``markdown:`` profile (all on by default)
 - [core_version](https://mkennedy.codes/docs/chameleon-rs/reference/core_version.html): Version of the Rust core, for bug reports and for checking which build is loaded
 
 #### Async
 > Opt-in concurrency for render_async. See also PageTemplate.render_async.
 
-- [concurrent](https://mkennedy.codes/docs/chameleon-rs/reference/concurrent.html): Marks an async helper so that an asynchronous render awaits its calls concurrently
+- [concurrent](https://mkennedy.codes/docs/chameleon-rs/reference/concurrent.html): Marks an async helper so that an asynchronous render awaits its calls concurrently (see the module docs)
 
 #### Partials
 > Render one template inside another. Also chameleon_partials' API.
 
-- [render_partial](https://mkennedy.codes/docs/chameleon-rs/reference/render_partial.html): Renders a partial template by path and returns an ``HTML`` object
-- [partials.register_extensions](https://mkennedy.codes/docs/chameleon-rs/reference/partials.register_extensions.html)
-- [partials.extend_model](https://mkennedy.codes/docs/chameleon-rs/reference/partials.extend_model.html)
-- [partials.clear](https://mkennedy.codes/docs/chameleon-rs/reference/partials.clear.html)
-- [partials.PartialRenderer](https://mkennedy.codes/docs/chameleon-rs/reference/partials.PartialRenderer.html)
-- [partials.HTML](https://mkennedy.codes/docs/chameleon-rs/reference/partials.HTML.html)
-- [partials.PartialsException](https://mkennedy.codes/docs/chameleon-rs/reference/partials.PartialsException.html)
+- [render_partial](https://mkennedy.codes/docs/chameleon-rs/reference/render_partial.html)
+- [partials.register_extensions](https://mkennedy.codes/docs/chameleon-rs/reference/partials.register_extensions.html): chameleon_partials' setup call: configures the folder ``render_partial`` uses (only that; ``chameleon_rs.configure`` also configures the framework integrations). A second call is ignored unless ``cache_init`` is false. Raises ``PartialsException`` for a missing folder
+- [partials.extend_model](https://mkennedy.codes/docs/chameleon-rs/reference/partials.extend_model.html): Adds ``render_partial`` to a view model (chameleon_partials' helper; not needed with the built-in, which every template has). Returns the model (a new dict for ``None``)
+- [partials.clear](https://mkennedy.codes/docs/chameleon-rs/reference/partials.clear.html): Forgets the folder partials use. ``chameleon_rs.clear()`` resets everything
+- [partials.HTML](https://mkennedy.codes/docs/chameleon-rs/reference/partials.HTML.html): Rendered markup, as ``render_partial`` returns it from Python: ``__html__`` gives the text (``html_text``), so a template inserts it without escaping
 
 #### Flask and Quart
 > chameleon-flask's API, built in. Imports Flask only when imported itself.
 
-- [flask.configure](https://mkennedy.codes/docs/chameleon-rs/reference/flask.configure.html)
-- [flask.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/flask.global_init.html)
-- [flask.template](https://mkennedy.codes/docs/chameleon-rs/reference/flask.template.html)
-- [flask.render](https://mkennedy.codes/docs/chameleon-rs/reference/flask.render.html)
-- [flask.response](https://mkennedy.codes/docs/chameleon-rs/reference/flask.response.html)
-- [flask.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/flask.not_found.html)
-- [flask.error](https://mkennedy.codes/docs/chameleon-rs/reference/flask.error.html)
-- [flask.clear](https://mkennedy.codes/docs/chameleon-rs/reference/flask.clear.html)
-- [flask.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/flask.check_views.html)
+- [flask.configure](https://mkennedy.codes/docs/chameleon-rs/reference/flask.configure.html): Configures where templates live and how they load: for the whole process (the same as ``chameleon_rs.configure``: for views and for ``render_partial``), or, with ``app``, for that Flask app's views only (stored in ``app.extensions['chameleon_rs']``; a ``render_partial`` called from Python code still uses the process-wide folder). Settings left out keep their current values, and with only ``app`` given nothing is stored: the app's views keep following the process-wide configuration
+- [flask.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/flask.global_init.html): chameleon-flask's setup call: configures the views' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views before its first request, as ``configure(app=...)`` does (the settings stay process-wide; ``check_order=False`` turns the check off)
+- [flask.template](https://mkennedy.codes/docs/chameleon-rs/reference/flask.template.html): Decorates a Flask or Quart view (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. See the module docs
+- [flask.render](https://mkennedy.codes/docs/chameleon-rs/reference/flask.render.html): Renders a template (path relative to the template folder) to a ``str``
+- [flask.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/flask.render_async.html): ``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``)
+- [flask.response](https://mkennedy.codes/docs/chameleon-rs/reference/flask.response.html): Renders a template to a ``flask.Response``. (Unlike ``@template``, ``mimetype`` is not a keyword here: as in chameleon-flask, every other keyword goes to the model.)
+- [flask.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/flask.response_async.html): ``response`` as a coroutine, rendering with ``render_async``
+- [flask.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/flask.not_found.html): Ends the current ``@template`` view with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is chameleon-flask's name for it) rendered with ``template_data``, as ``text/html``
+- [flask.error](https://mkennedy.codes/docs/chameleon-rs/reference/flask.error.html): Ends the current ``@template`` view with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``
+- [flask.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/flask.generic_error.html): fastapi-chameleon's name and signature for ``error()``
+- [flask.clear](https://mkennedy.codes/docs/chameleon-rs/reference/flask.clear.html): Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example
+- [flask.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/flask.check_views.html): Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (blueprints included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself before the app's first request, for an app given to ``configure(app=...)``
 
 #### FastAPI
 > fastapi-chameleon's API, built in. Imports FastAPI only when imported itself.
 
-- [fastapi.configure](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.configure.html)
-- [fastapi.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.global_init.html)
-- [fastapi.template](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.template.html)
-- [fastapi.render](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.render.html)
-- [fastapi.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.render_async.html)
-- [fastapi.response](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.response.html)
-- [fastapi.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.response_async.html)
-- [fastapi.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.not_found.html)
-- [fastapi.error](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.error.html)
-- [fastapi.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.generic_error.html)
-- [fastapi.clear](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.clear.html)
-- [fastapi.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.check_views.html)
+- [fastapi.configure](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.configure.html): Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for views and for ``render_partial``). Settings left out keep their current values
+- [fastapi.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.global_init.html): fastapi-chameleon's setup call: configures the views' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views when it starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off)
+- [fastapi.template](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.template.html): Decorates a FastAPI view (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', mimetype=..., status_code=...)``. Place it below the route decorator. See the module docs
+- [fastapi.render](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.render.html): Renders a template (path relative to the template folder) to a ``str``
+- [fastapi.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.render_async.html): ``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``)
+- [fastapi.response](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.response.html): Renders a template to a ``fastapi.Response``. (As in fastapi-chameleon, every keyword but ``mimetype`` and ``status_code`` goes to the model.)
+- [fastapi.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.response_async.html): ``response`` as a coroutine, rendering with ``render_async``
+- [fastapi.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.not_found.html): Ends the current ``@template`` view with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is fastapi-chameleon's name for it) rendered with ``template_data``, as ``text/html``
+- [fastapi.error](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.error.html): Ends the current ``@template`` view with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``
+- [fastapi.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.generic_error.html): fastapi-chameleon's name and signature for ``error()``
+- [fastapi.clear](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.clear.html): Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example
+- [fastapi.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.check_views.html): Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (sub-routers and mounted apps included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``
 
 #### Starlette
 > Jinja2Templates' API for chameleon-rs, and the decorator API. Imports Starlette only when imported itself.
 
-- [starlette.Templates](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.Templates.html)
-- [starlette.configure](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.configure.html)
-- [starlette.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.global_init.html)
-- [starlette.template](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.template.html)
-- [starlette.render](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.render.html)
-- [starlette.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.render_async.html)
-- [starlette.response](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.response.html)
-- [starlette.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.response_async.html)
-- [starlette.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.not_found.html)
-- [starlette.error](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.error.html)
-- [starlette.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.generic_error.html)
-- [starlette.clear](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.clear.html)
-- [starlette.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.check_views.html)
+- [starlette.Templates](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.Templates.html): Starlette's ``Jinja2Templates`` for chameleon-rs templates
+- [starlette.configure](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.configure.html): Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for views, ``Templates()`` without a directory and ``render_partial``). Settings left out keep their current values
+- [starlette.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.global_init.html): fastapi-chameleon's setup call, for Starlette: configures the views' templates only (partials keep their own folder). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views when it starts, as ``configure(app=...)`` does
+- [starlette.template](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.template.html): Decorates a Starlette endpoint (a function, or a method of an ``HTTPEndpoint`` class; sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. The template also gets ``request`` and ``url_for``. See the module docs
+- [starlette.render](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.render.html): Renders a template (path relative to the template folder) to a ``str``
+- [starlette.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.render_async.html): ``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``)
+- [starlette.response](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.response.html): Renders a template to an ``HTMLResponse`` (every keyword but ``content_type`` and ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``)
+- [starlette.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.response_async.html): ``response`` as a coroutine, rendering with ``render_async``
+- [starlette.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.not_found.html): Ends the current ``@template`` endpoint with a 404 page: ``template_file`` rendered with ``template_data``, as ``text/html``
+- [starlette.error](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.error.html): Ends the current ``@template`` endpoint with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``
+- [starlette.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.generic_error.html): fastapi-chameleon's name and signature for ``error()``
+- [starlette.clear](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.clear.html): Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example
+- [starlette.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/starlette.check_views.html): Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Starlette app or a ``Router``; mounted apps, ``Host`` and ``HTTPEndpoint`` classes included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``
 
 #### Robyn
 > chameleon-robyn's API, built in. Imports Robyn only when imported itself.
 
-- [robyn.configure](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.configure.html)
-- [robyn.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.global_init.html)
-- [robyn.template](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.template.html)
-- [robyn.render](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.render.html)
-- [robyn.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.render_async.html)
-- [robyn.response](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.response.html)
-- [robyn.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.response_async.html)
-- [robyn.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.not_found.html)
-- [robyn.error](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.error.html)
-- [robyn.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.generic_error.html)
-- [robyn.clear](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.clear.html)
-- [robyn.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.check_views.html)
-- [robyn.ChameleonTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonTemplate.html)
+- [robyn.configure](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.configure.html): Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for handlers and for ``render_partial``). Settings left out keep their current values
+- [robyn.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.global_init.html): chameleon-robyn's setup call: configures the handlers' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the handlers' folder is configured does nothing. ``restricted_namespace=False`` allows attributes such as Alpine.js's ``@click``. ``app``: check that app's handlers when it starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off)
+- [robyn.template](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.template.html): Decorates a Robyn route handler (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. Place it below the route decorator. See the module docs
+- [robyn.render](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.render.html): Renders a template (path relative to the template folder) to a ``str`` (no response): for emails, middleware, error handlers
+- [robyn.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.render_async.html): ``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``)
+- [robyn.response](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.response.html): Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type}; charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)
+- [robyn.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.response_async.html): ``response`` as a coroutine, rendering with ``render_async``
+- [robyn.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.not_found.html): Ends the current ``@template`` handler with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is chameleon-robyn's name for it) rendered as ``text/html`` with ``message`` (``'The URL resulted in a 404 response.'``) and ``template_data``
+- [robyn.error](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.error.html): Ends the current ``@template`` handler with an error page: ``template_file`` rendered as ``text/html`` with ``message`` (``'The URL resulted in an error.'``), ``template_data`` and ``status_code``
+- [robyn.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.generic_error.html): fastapi-chameleon's name and signature for ``error()``
+- [robyn.clear](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.clear.html): Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example
+- [robyn.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.check_views.html): Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Robyn app, with the routes of the SubRouters it includes, or a SubRouter) calls a handler that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``
+- [robyn.ChameleonTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonTemplate.html): Chameleon templates through Robyn's ``TemplateInterface``, as its ``JinjaTemplate``: owns its own loader and needs no ``global_init()``
 
 #### Litestar
 > Litestar's template engine interface for chameleon-rs, and the decorator API. Imports Litestar only when imported itself.
 
-- [litestar.ChameleonEngine](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.ChameleonEngine.html)
-- [litestar.ChameleonTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.ChameleonTemplate.html)
-- [litestar.Template](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.Template.html)
-- [litestar.configure](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.configure.html)
-- [litestar.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.global_init.html)
-- [litestar.template](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.template.html)
-- [litestar.render](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.render.html)
-- [litestar.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.render_async.html)
-- [litestar.response](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.response.html)
-- [litestar.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.response_async.html)
-- [litestar.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.not_found.html)
-- [litestar.error](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.error.html)
-- [litestar.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.generic_error.html)
-- [litestar.clear](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.clear.html)
-- [litestar.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.check_views.html)
+- [litestar.ChameleonEngine](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.ChameleonEngine.html): Litestar's ``TemplateEngineProtocol`` for chameleon-rs templates: ``TemplateConfig(engine=ChameleonEngine, directory='templates')``
+- [litestar.ChameleonTemplate](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.ChameleonTemplate.html): A page template as Litestar's ``TemplateProtocol``: ``render(**context)`` renders it with the engine's template callables bound to the context
+- [litestar.Template](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.Template.html): Litestar's ``Template`` response, served as ``text/html`` when the template's name doesn't say otherwise (``.pt``, which Litestar serves as ``text/plain``, or as whatever the system's MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and names Litestar can guess (``.html``, ``.xml``, ``.txt``) keep their type
+- [litestar.configure](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.configure.html): Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for handlers, ``ChameleonEngine()`` without a directory and ``render_partial``). Settings left out keep their current values
+- [litestar.global_init](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.global_init.html): The other integrations' setup call, for Litestar: configures the handlers' templates only (partials keep their own folder). With ``cache_init`` (the default) a call after the handlers' folder is configured does nothing. ``app``: check that app's handlers when it starts, as ``configure(app=...)`` does
+- [litestar.template](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.template-function.html): Decorates a Litestar route handler function (sync or async; a ``Controller`` method too) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. Place it below the route decorator. ``status_code=None`` (the default): the route's, as for any Litestar response without one (200, 201 for ``@post``, or ``@get(..., status_code=...)``). The template also gets ``request``, ``csrf_input``, ``url_for``, ``csrf_token`` and ``url_for_static_asset``. See the module docs
+- [litestar.render](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.render.html): Renders a template (path relative to the template folder) to a ``str``
+- [litestar.render_async](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.render_async.html): ``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``)
+- [litestar.response](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.response.html): Renders a template into a ``litestar.Response`` (every keyword but ``content_type`` and ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``). ``status_code=None``: the route's (200, 201 for ``@post``)
+- [litestar.response_async](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.response_async.html): ``response`` as a coroutine, rendering with ``render_async``
+- [litestar.not_found](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.not_found.html): Ends the current ``@template`` handler with a 404 page: ``template_file`` rendered with ``template_data``, as ``text/html``
+- [litestar.error](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.error.html): Ends the current ``@template`` handler with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``
+- [litestar.generic_error](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.generic_error.html): fastapi-chameleon's name and signature for ``error()``
+- [litestar.clear](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.clear.html): Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example
+- [litestar.check_views](https://mkennedy.codes/docs/chameleon-rs/reference/litestar.check_views.html): Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Litestar app or a ``Router``, controllers included) calls a handler function that ``@template`` wrapped without going through the wrapper. Runs by itself when the app starts, for an app given to ``configure(app=...)``
 
 #### Errors and web helpers
 > Exceptions, and the pieces shared by the framework integrations.
 
 - [TemplateError](https://mkennedy.codes/docs/chameleon-rs/reference/TemplateError.html): Base class for compile-time template errors (``ParseError``, ``CompilationError``, ``ExpressionError``)
-- [web.TemplateError](https://mkennedy.codes/docs/chameleon-rs/reference/web.TemplateError.html)
-- [web.ErrorPage](https://mkennedy.codes/docs/chameleon-rs/reference/web.ErrorPage.html)
-- [web.NotFound](https://mkennedy.codes/docs/chameleon-rs/reference/web.NotFound.html)
-- [web.TemplateNotFound](https://mkennedy.codes/docs/chameleon-rs/reference/web.TemplateNotFound.html)
-- [web.DecoratorOrderError](https://mkennedy.codes/docs/chameleon-rs/reference/web.DecoratorOrderError.html)
-- [web.model_of](https://mkennedy.codes/docs/chameleon-rs/reference/web.model_of.html)
+- [web.TemplateError](https://mkennedy.codes/docs/chameleon-rs/reference/web.TemplateError.html): A template integration was configured or used incorrectly: no template folder configured, a folder that does not exist, a view returning something that is not a model or a response. (Not a template compile error: that is ``chameleon_rs.TemplateError``.)
+- [web.ErrorPage](https://mkennedy.codes/docs/chameleon-rs/reference/web.ErrorPage.html): Raised inside a decorated view to answer with an error page: the decorator renders ``template_file`` with ``template_data`` and ``status_code``
+- [web.NotFound](https://mkennedy.codes/docs/chameleon-rs/reference/web.NotFound.html): Raised by ``not_found()``: the decorator renders ``template_file`` (``errors/404.pt`` by default) with status 404
+- [web.TemplateNotFound](https://mkennedy.codes/docs/chameleon-rs/reference/web.TemplateNotFound.html): No template of that name, or a name reaching outside the template folder: raised by ``chameleon_rs.starlette.Templates`` (the ``Jinja2Templates`` drop-in) and ``chameleon_rs.robyn.ChameleonTemplate`` (the ``JinjaTemplate`` drop-in), with the message ``Template not found: {name}.``; code moving from Jinja catches it where it caught ``jinja2.TemplateNotFound``. A ``ValueError`` (as Chameleon's loader raises) and a ``LookupError``. ``PageTemplateLoader`` and the decorator APIs raise Chameleon's plain ``ValueError``
+- [web.DecoratorOrderError](https://mkennedy.codes/docs/chameleon-rs/reference/web.DecoratorOrderError.html): A view was registered with its framework before ``@template`` wrapped it (``@template`` written above ``@app.get`` / ``@app.route`` / ``@router.get``), so the route calls the bare view and the template never renders. Raised when the app starts (or on its first request), for apps given to ``configure(app=...)`` or ``global_init(..., app=...)``, and by ``check_views(app)``
+- [partials.PartialsException](https://mkennedy.codes/docs/chameleon-rs/reference/partials.PartialsException.html): Raised when partials are configured or used incorrectly: registering a folder that does not exist, or rendering a partial from Python before any folder is configured. Errors from the templates themselves (``ValueError`` for a missing file) propagate unchanged
+- [flask.FlaskChameleonException](https://mkennedy.codes/docs/chameleon-rs/reference/flask.FlaskChameleonException.html): Base exception for all chameleon-flask errors
+- [flask.FlaskChameleonNotFoundException](https://mkennedy.codes/docs/chameleon-rs/reference/flask.FlaskChameleonNotFoundException.html): Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and status 404
+- [flask.FlaskChameleonGenericException](https://mkennedy.codes/docs/chameleon-rs/reference/flask.FlaskChameleonGenericException.html): Raised by ``error()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and ``status_code``
+- [fastapi.FastAPIChameleonException](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.FastAPIChameleonException.html): Base class for every error raised by fastapi-chameleon
+- [fastapi.FastAPIChameleonNotFoundException](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.FastAPIChameleonNotFoundException.html): Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and status 404
+- [fastapi.FastAPIChameleonGenericException](https://mkennedy.codes/docs/chameleon-rs/reference/fastapi.FastAPIChameleonGenericException.html): Raised by ``generic_error()`` / ``error()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and ``status_code``
+- [robyn.ChameleonRobynException](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynException.html): Base exception for all chameleon-robyn errors (bad configuration, invalid return types, etc.)
+- [robyn.ChameleonRobynNotFoundException](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynNotFoundException.html): Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` with a 404 status, passing ``message`` (and ``template_data``) to the template
+- [robyn.ChameleonRobynGenericException](https://mkennedy.codes/docs/chameleon-rs/reference/robyn.ChameleonRobynGenericException.html): Raised by ``error()``: the ``@template`` decorator renders ``template_file`` (with ``message`` and ``template_data``) and ``status_code``
 
 #### Compatibility
 > Make `import chameleon` resolve to chameleon-rs, or check both engines side by side.
 
-- [compat.install](https://mkennedy.codes/docs/chameleon-rs/reference/compat.install.html)
-- [shadow.install](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.install.html)
-- [shadow.uninstall](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.uninstall.html)
-- [shadow.ShadowDifference](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.ShadowDifference.html)
+- [compat.install](https://mkennedy.codes/docs/chameleon-rs/reference/compat.install.html): Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module that ``import chameleon`` now gives
+- [compat.installed](https://mkennedy.codes/docs/chameleon-rs/reference/compat.installed.html): Whether ``import chameleon`` currently gives chameleon-rs
+- [shadow.install](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.install.html): Starts shadow mode: from now on, a ``sample_rate`` share of the outermost renders of stock Chameleon page templates also renders with chameleon-rs (doubling their latency: keep it well below 1 on real traffic), and the application gets the outcome (output or exception) of the ``serve`` engine. Differences go to ``report`` (default: a capped warning on the ``chameleon_rs.shadow`` logger, once per distinct difference per ``log_interval`` seconds). Calling it again replaces the settings
+- [shadow.uninstall](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.uninstall.html): Stops shadow mode, restoring stock Chameleon's ``render`` methods
+- [shadow.installed](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.installed.html)
+- [shadow.ShadowDifference](https://mkennedy.codes/docs/chameleon-rs/reference/shadow.ShadowDifference.html): One render whose outcome differs between the engines
 
 ### User Guide
 
@@ -180,6 +183,7 @@
 
 #### Background
 
+- [What 1.x promises](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html)
 - [Compatibility](https://mkennedy.codes/docs/chameleon-rs/user-guide/compatibility.html)
 - [Security](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html)
 - [Performance](https://mkennedy.codes/docs/chameleon-rs/user-guide/performance.html)

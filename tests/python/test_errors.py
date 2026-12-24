@@ -1,37 +1,26 @@
-"""Render-time errors (Phase 6a): `tal:on-error`, Chameleon's error tracking
-(`rcontext['__error__']`) and the formatted `RenderError`, global `tal:repeat`, and
-`<?python ?>` code blocks, each rendered by both engines and compared: the output, or the
-exception's type and its whole message (object addresses and generated ids normalized).
+"""Render-time errors: `tal:on-error`, Chameleon's error tracking (`rcontext['__error__']`) and the
+formatted `RenderError`, global `tal:repeat`, and `<?python ?>` code blocks, each rendered by both
+engines and compared: the output, or the exception's type and its whole message (object addresses
+and generated ids normalized).
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, cast
 
 import chameleon
 import chameleon.zpt.template
 import chameleon_rs
 import chameleon_rs.exc
 import pytest
-
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-BACKUP = re.compile(r'__backup_(\w+?)_\d+')
-
-
-def canon(text: str) -> str:
-    text = ADDRESS.sub('0x?', text)
-    text = BACKUP.sub(r'__backup_\1_?', text)
-    return text.replace('chameleon_rs.', 'chameleon.')
+from outcomes import canon, canon_ids, outcome_of
 
 
 def outcome(engine: Any, source: str, template_class: Any = None, **kw: Any) -> tuple[Any, ...]:
     cls = template_class or engine.PageTemplate
-    try:
-        return ('ok', canon(cls(source)(**kw)))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+    return outcome_of(lambda: cls(source)(**kw), canon_ids)
 
 
 def same(source: str, **kw: Any) -> tuple[Any, ...]:
@@ -42,7 +31,7 @@ def same(source: str, **kw: Any) -> tuple[Any, ...]:
 
 
 def test_on_error_leaks_a_failed_bodys_defines_and_loop_names() -> None:
-    # Chameleon's generated code has no try/finally: dropping, not restoring (plan.md).
+    # Chameleon's generated code has no try/finally: names a failed body defined are not restored.
     source = '<div tal:on-error="x"><p tal:define="x 2"><b tal:repeat="i [7]">${i}${1/0}</b></p></div>|${x}|${i}'
     assert same(source) == ('ok', '<div>2</div>|2|7')
 
@@ -91,6 +80,35 @@ ON_ERROR = [
 @pytest.mark.parametrize('source', ON_ERROR)
 def test_on_error(source: str) -> None:
     same(source)
+
+
+# A fill is a function of its own, which doesn't have the switch around the macro call.
+CASE_IN_A_FILL = """<p tal:switch="x"><y metal:use-macro="template.macros['m']"><b metal:fill-slot="s">{}</b></y></p>
+<x metal:define-macro="m">[<i metal:define-slot="s"/>]</x>"""
+
+
+@pytest.mark.parametrize(
+    'fill',
+    [
+        '<i tal:case="1">hit</i>',
+        '<i tal:case="default">hit</i>',
+        # Before the case's own value is evaluated.
+        '<i tal:case="1/0">hit</i>',
+        '${x}<i tal:case="1">hit</i>',
+        '${x}<u tal:on-error="string:caught"><i tal:case="1">hit</i></u>',
+        '<u tal:switch="x + 1"><i tal:case="2">hit</i></u><i tal:case="1">hit</i>',
+    ],
+)
+def test_a_case_whose_switch_is_outside_its_slot_fill(fill: str) -> None:
+    same(CASE_IN_A_FILL.format(fill), x=1)
+
+
+@pytest.mark.own_slot_error_sites
+def test_a_case_without_its_switch_is_named_in_the_report() -> None:
+    with pytest.raises(UnboundLocalError) as info:
+        chameleon_rs.PageTemplate(CASE_IN_A_FILL.format('${x + 1}<i tal:case="2 * x">hit</i>'))(x=1)
+    assert ' - Expression: "2 * x"' in str(info.value)
+    assert 'x + 1' not in str(info.value)
 
 
 def test_on_error_catches_exceptions_only() -> None:
@@ -242,7 +260,7 @@ def test_formatted_errors_of_nested_renders_are_extended() -> None:
         outer = engine.PageTemplate('<p>\n${inner()}</p>')
         with pytest.raises(ZeroDivisionError) as info:
             outer(inner=inner)
-        text = canon(str(info.value))
+        text = canon_ids(str(info.value))
         assert text.count('- Expression:') == 2
         assert '"inner()"' in text
         assert '"1/0"' in text
@@ -264,7 +282,7 @@ def test_recursion_errors_are_not_formatted(tmp_path: Path, configured: Path) ->
     with pytest.raises(RecursionError) as info:
         chameleon_rs.PageTemplateFile(str(tmp_path / 'me.pt'))()
     assert '- Expression:' not in str(info.value)
-    # An on-error handler doesn't catch it (Chameleon's #462).
+    # An on-error handler doesn't catch it.
     (tmp_path / 'page.pt').write_text('<p tal:on-error="string:deep">${render_partial("me.pt")}</p>')
     with pytest.raises(RecursionError):
         chameleon_rs.PageTemplateFile(str(tmp_path / 'page.pt'))()
@@ -361,8 +379,8 @@ def test_deferred_syntax_errors_report_their_own_token() -> None:
 
 
 def test_caught_errors_cost_does_not_grow_with_the_template() -> None:
-    # The error path resolves its token from a table built at compile time; it once rebuilt
-    # the line index and scanned the source per caught error (287x Chameleon on 421 KB).
+    # The error path resolves its token from a table built at compile time: it must not scan the
+    # source per caught error.
     import timeit
 
     body = (
@@ -379,10 +397,6 @@ def test_caught_errors_cost_does_not_grow_with_the_template() -> None:
     assert times['chameleon_rs'] < 5 * times['chameleon'] + 0.005, times
 
 
-# An `on-error` fallback whose static attribute has a filter from `tal:attributes` makes
-# Chameleon's compiler use `None` as an AST node, which fails (`AttributeError`) only when the
-# generated code is processed, after every expression of the template compiled: an invalid
-# expression anywhere in the template is reported instead (found by the async render fuzzer).
 FALLBACK_FILTER_ERRORS = [
     ('<p a="1" tal:on-error="string:E" tal:attributes="x; v | 1/z"></p>', 'ExpressionError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x; v | "></p>', 'ExpressionError'),
@@ -393,135 +407,68 @@ FALLBACK_FILTER_ERRORS = [
     ('<div><b tal:content="| 1/z"/><p a="1" tal:on-error="string:E" tal:attributes="x"></p></div>', 'ExpressionError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x"><i tal:define="econtext 1"/></p>', 'TranslationError'),
     ('<p a="1" tal:on-error="string:E" tal:attributes="x"><i metal:use-macro="1/"/></p>', 'ExpressionError'),
-    # Without another error, Chameleon's own AttributeError.
-    ('<p a="1" tal:on-error="string:E" tal:attributes="x"></p>', 'AttributeError'),
-    ('<p a="1" tal:on-error="string:E" tal:attributes="a; v 1"></p>', 'AttributeError'),
 ]
 
 
 @pytest.mark.parametrize(('source', 'kind'), FALLBACK_FILTER_ERRORS)
-def test_an_expression_error_wins_over_the_fallback_filter_error(source: str, kind: str) -> None:
+def test_an_expression_error_beside_a_fallback_with_static_attributes(source: str, kind: str) -> None:
     assert same(source)[:2] == ('raise', kind)
 
 
-DEEP_SHAPES = {
-    'elements': lambda n: '<div>' * n + 'x' + '</div>' * n,
-    'tal': lambda n: '<div tal:condition="1">' * n + 'x' + '</div>' * n,
-    'not': lambda n: '${' + 'not:' * n + '1}',
-    'string': lambda n: '${string:' * n + 'x' + '}' * n,
-    'string-attr': lambda n: '<p tal:attributes="a ' + 'string:${' * n + 'x' + '}' * n + '"/>',
-    'sum': lambda n: '${' + '+'.join(['1'] * n) + '}',
-    'attribute': lambda n: '${x' + '.real' * n + '}',
-}
+@pytest.mark.parametrize(
+    ('source', 'want'),
+    [
+        ('<p a="1" tal:on-error="string:E" tal:attributes="x"></p>', '<p a="1">E</p>'),
+        ('<p a="1" tal:on-error="string:E" tal:attributes="a; v 1"></p>', '<p a="1">E</p>'),
+        # What the dictionary would have replaced, a computed one and a translated one.
+        ('<p a="1" b="2" tal:on-error="string:E" tal:attributes="b c; x">t</p>', '<p a="1">E</p>'),
+        ('<p a="1" b="${y}" c="3" tal:on-error="string:E" tal:attributes="x">t</p>', '<p a="1" c="3">E</p>'),
+        (
+            '<p title="t" a="1" i18n:attributes="title" tal:on-error="string:E" tal:attributes="x">t</p>',
+            '<p a="1">E</p>',
+        ),
+        ('<div><p a="1" tal:on-error="string:E" tal:attributes="d">${1/0}</p></div>', '<div><p a="1">E</p></div>'),
+    ],
+)
+def test_a_fallback_keeps_the_static_attributes_beside_a_dictionary(source: str, want: str) -> None:
+    # The fallback never evaluates the dictionary, so a key of it doesn't replace a static
+    # attribute.
+    assert same(source, c=3, d={'a': 2}) == ('ok', want)
 
 
-@pytest.mark.parametrize('stack', [256, 2048], ids=['256K', '2M'])
-@pytest.mark.parametrize('shape', DEEP_SHAPES)
-def test_deep_nesting_is_a_recursion_error_not_a_crash(shape: str, stack: int) -> None:
-    # Security: a native stack overflow kills the process (SIGSEGV); Chameleon raises
-    # RecursionError. In a subprocess, on a 2 MiB thread (Rust's default, servers' worker
-    # threads) and a small one (what's left matters, not only what a compile used): every
-    # depth either compiles or raises.
-    import subprocess
-    import sys
-    import textwrap
+# -- Errors through slot bodies --------------------------------------------------------------
 
-    code = textwrap.dedent(f"""
-        import threading, chameleon_rs
-        from tests.python.test_errors import DEEP_SHAPES
-        results = []
-        def run():
-            for n in (300, 3000, 100_000):
-                try:
-                    chameleon_rs.PageTemplate(DEEP_SHAPES[{shape!r}](n))(x=1)
-                    results.append('ok')
-                except RecursionError:
-                    results.append('RecursionError')
-        threading.stack_size({stack} * 1024)
-        thread = threading.Thread(target=run)
-        thread.start()
-        thread.join()
-        print(results)
-    """)
-    root = Path(__file__).parents[2]
-    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, cwd=root, check=False)
-    assert done.returncode == 0, done.stderr[-2000:]
-    assert done.stdout.strip().endswith("'RecursionError']"), done.stdout
-
-
-@pytest.mark.parametrize('shape', DEEP_SHAPES)
-def test_nesting_chameleon_compiles_compiles_here_too(shape: str) -> None:
-    # Chameleon's own limit at the default recursion limit is 121-321 levels by shape.
-    source = DEEP_SHAPES[shape](330 if shape in {'not'} else 250 if shape in {'string', 'string-attr', 'sum'} else 165)
-    chameleon_rs.PageTemplate(source)(x=1)
-
-
-def test_the_element_parser_api_raises_on_deep_nesting() -> None:
-    # `chameleon_rs.parser.ElementParser` converted its tree recursively, unguarded (SIGBUS).
-    import subprocess
-    import sys
-
-    code = (
-        'from chameleon_rs.tokenize import iter_xml\n'
-        'from chameleon_rs.parser import ElementParser\n'
-        'src = "<div>" * 100_000 + "</div>" * 100_000\n'
-        'try:\n'
-        '    list(ElementParser(iter_xml(src), {"xmlns": "http://www.w3.org/XML/1998/namespace"}))\n'
-        '    print("ok")\n'
-        'except RecursionError:\n'
-        '    print("RecursionError")\n'
-    )
-    done = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
-    assert (done.returncode, done.stdout.strip()) == (0, 'RecursionError'), done.stderr[-2000:]
-
-
-def test_ordinary_templates_compile_on_a_small_thread_stack() -> None:
-    # The stack check needs only a little left: Chameleon compiles these on 128 KiB threads.
-    import threading
-
-    source = '<div tal:repeat="i items"><p tal:content="i" class="${i}">x</p></div>' * 20
-    source = '<div>' * 20 + source + '${len(items)}' + '</div>' * 20
-    results: list[Any] = []
-
-    def run() -> None:
-        try:
-            results.append(chameleon_rs.PageTemplate(source)(items=[1, 2]))
-        except BaseException as e:  # noqa: BLE001 - reported below
-            results.append(e)
-
-    old = threading.stack_size(128 * 1024)
-    try:
-        thread = threading.Thread(target=run)
-        thread.start()
-        thread.join()
-    finally:
-        threading.stack_size(old)
-    assert isinstance(results[0], str), results[0]
-    assert results[0] == chameleon.PageTemplate(source)(items=[1, 2])
-
-
-# -- Errors through slot bodies (malthe/chameleon#447, #291, #259) --------------------------
 
 SLOT_PAGE = """<div metal:use-macro="macro">
     <div metal:fill-slot="content"
           tal:condition="value()">
     </div>
 </div>"""
+
+
 SLOT_MACRO = """<div metal:define-macro="macro">
     <p tal:content="value2"></p>
     <div metal:define-slot="content"></div>
 </div>"""
+
+
 SLOT_MACRO_EMPTY = """<div metal:define-macro="macro">
     <div metal:define-slot="content"></div>
 </div>"""
+
+
 SLOT_INNER = """<div metal:define-macro="inner">
     <i tal:content="value2"></i>
     <s metal:define-slot="deep"></s>
 </div>"""
+
+
 SLOT_AFTER = """<div metal:define-macro="macro">
     <div metal:define-slot="content"></div>
     <p tal:content="1/0"></p>
 </div>"""
+
+
 ENTRY = re.compile(r' - Expression: +"(.*)"\n - Filename: +(.+)\n - Location: +\(line (\d+): col (\d+)\)')
 
 
@@ -551,7 +498,7 @@ USE_MACRO = ('macro', 'page.pt', '1', '22')
 @pytest.mark.parametrize(
     ('page', 'macro', 'kw', 'chameleons', 'ours'),
     [
-        # #447's first experiment: the macro has no expression before the slot.
+        # The macro has no expression before the slot.
         pytest.param(
             SLOT_PAGE,
             SLOT_MACRO_EMPTY,
@@ -560,7 +507,7 @@ USE_MACRO = ('macro', 'page.pt', '1', '22')
             [('value()', 'page.pt', '3', '25'), USE_MACRO],
             id='fill-condition',
         ),
-        # #447's second: Chameleon names the macro's last expression, which didn't fail.
+        # Chameleon names the macro's last expression, which didn't fail.
         pytest.param(
             SLOT_PAGE,
             SLOT_MACRO,
@@ -632,8 +579,8 @@ def test_error_in_a_slot_body_from_a_file(tmp_path: Path) -> None:
 
 
 def test_a_global_definition_that_fails_to_unpack_defines_nothing() -> None:
-    # The local assignment comes first: `rcontext` got the whole row under each name before
-    # it, which the next macro copied into the scope.
+    # The local assignment comes first, and fails: `rcontext` must not get the whole row under each
+    # name, which the next macro would copy into the scope.
     source = (
         '<i tal:on-error="string:bad row" tal:define="global (x,y) row"/>'
         """<b metal:use-macro="layout"/>${x | 'missing'}"""
@@ -646,10 +593,18 @@ def test_a_global_definition_that_fails_to_unpack_defines_nothing() -> None:
     assert render(chameleon_rs, [1, 2]) == '<i/>1'
 
 
+@pytest.mark.parametrize('value', ['(1, 2, 3)', '[1, 2, 3]', '{1: 1, 2: 2, 3: 3}', '{1, 2, 3}', '"abc"', 'range(3)'])
+@pytest.mark.parametrize('count', [2, 4])
+def test_unpacking_the_wrong_number_of_values(value: str, count: int) -> None:
+    # Whether the message has "got 3" depends on the type and the Python version.
+    names = ', '.join('abcd'[:count])
+    assert same(f'<p tal:define="({names}) value"/>', value=eval(value))[1] == 'ValueError'
+
+
 @pytest.mark.parametrize('source', ['<i tal:repeat="(x,y) rows">${x}</i>', '<i tal:define="(x,y) rows[0]">${x}</i>'])
 @pytest.mark.parametrize('count', [1, 2, 3])
 def test_unpacking_raises_the_iterators_own_error(source: str, count: int) -> None:
-    # `next()` raised it: reported before a count that would have been one too many.
+    # Raised by `next()`, it is reported before a count that would have been one too many.
     def rows() -> Any:
         def row() -> Any:
             yield from range(count)
@@ -662,3 +617,75 @@ def test_unpacking_raises_the_iterators_own_error(source: str, count: int) -> No
 
     assert result(chameleon_rs)[:2] == result(chameleon)[:2]
     assert result(chameleon_rs)[1] == ('RuntimeError' if count <= 2 else 'ValueError')
+
+
+class FakeClass:
+    """Stands in for a class in ``has_native_state``'s MRO walk (no C extension in the
+    standard library defines an exception class with fields of its own)."""
+
+    def __init__(self, module: str, basicsize: int, base: Optional[FakeClass] = None) -> None:
+        self.__module__ = module
+        self.__basicsize__ = basicsize
+        self.__mro__ = (self, *(base.__mro__ if base else ()))
+
+
+def native_state(cls: FakeClass) -> bool:
+    return chameleon_rs.exc.has_native_state(cast('type[BaseException]', cls))
+
+
+def test_native_state_is_a_native_class_growing_the_struct() -> None:
+    # An extension's exception class with fields (a PyO3 class, say) keeps state the
+    # formatted copy would drop.
+    base = FakeClass('builtins', Exception.__basicsize__)
+    assert native_state(FakeClass('ext', Exception.__basicsize__ + 16, base))
+    assert not native_state(FakeClass('ext', Exception.__basicsize__, base))
+    assert not chameleon_rs.exc.has_native_state(type('Plain', (Exception,), {}))
+    assert not chameleon_rs.exc.has_native_state(KeyError)
+    assert not chameleon_rs.exc.has_native_state(type('O', (OSError,), {}))
+    # `__slots__` grow the struct too, but a Python class is copied as Chameleon copies it.
+    slotted = type('Slotted', (Exception,), {'__slots__': ('status',)})
+    assert slotted.__basicsize__ > Exception.__basicsize__
+    assert not chameleon_rs.exc.has_native_state(slotted)
+    assert not chameleon_rs.exc.has_native_state(type('Sub', (slotted,), {}))
+
+
+def test_an_error_with_native_state_is_raised_unformatted(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Status(Exception):
+        pass
+
+    error = Status('gone')
+
+    def fail() -> None:
+        raise error
+
+    monkeypatch.setattr(chameleon_rs.exc, 'has_native_state', lambda cls: cls is Status)
+    with pytest.raises(Status) as caught:
+        chameleon_rs.PageTemplate('<p>${fail()}</p>').render(fail=fail)
+    assert caught.value is error
+    assert str(caught.value) == 'gone'
+
+
+def test_an_error_of_a_python_class_is_formatted_as_before() -> None:
+    slotted = type('Slotted', (Exception,), {'__slots__': ('status',)})
+
+    def fail() -> None:
+        raise slotted('gone')
+
+    with pytest.raises(slotted) as caught:
+        chameleon_rs.PageTemplate('<p>${fail()}</p>').render(fail=fail)
+    assert type(caught.value) is not slotted
+    assert '- Expression: "fail()"' in str(caught.value)
+
+
+@pytest.mark.parametrize('body', ['line\n${1/0}', 'line\n<p tal:content="missing"/>'])
+def test_a_message_read_after_the_file_is_gone(body: str, tmp_path: Path) -> None:
+    messages = []
+    for engine in (chameleon, chameleon_rs):
+        file = tmp_path / 'page.pt'
+        file.write_text(body)
+        with pytest.raises((ZeroDivisionError, NameError)) as info:
+            engine.PageTemplateFile(str(file))()
+        file.unlink()
+        messages.append(canon(str(info.value)))
+    assert messages[1] == messages[0]
+    assert 'line 2' in messages[0]

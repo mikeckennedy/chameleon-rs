@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import codecs
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -115,7 +116,7 @@ def test_meta_charset_with_whitespace_around_it(text: str) -> None:
 @settings(max_examples=2000)
 def test_meta_search_is_the_regex(text: str) -> None:
     match = utils.RE_META.search(text)
-    assert utils._search_meta(text) == (match.groups() if match else None)
+    assert utils.search_meta(text) == (match.groups() if match else None)
 
 
 @pytest.mark.parametrize(
@@ -131,16 +132,34 @@ def test_meta_search_is_the_regex(text: str) -> None:
 )
 def test_meta_search_backtracks_as_the_regex(text: str) -> None:
     match = utils.RE_META.search(text)
-    assert utils._search_meta(text) == (match.groups() if match else None)
+    assert utils.search_meta(text) == (match.groups() if match else None)
 
 
 @pytest.mark.parametrize('tail', [' ' * 20_000, ' x' * 10_000, ' >' * 10_000, '\n/ ' * 7_000])
 def test_meta_charset_without_an_end_is_linear(tail: str) -> None:
-    # The charset was backtracked one character at a time, its end retried from each: cubic in
-    # a run of whitespace (2,000 spaces took 4.6 s).
+    # A regex that backtracks the charset one character at a time and retries its end from each is
+    # cubic in a run of whitespace: 2,000 spaces take seconds.
     import time
 
     text = '<meta http-equiv="Content-Type" content="text/html;charset=utf-8' + tail
     start = time.perf_counter()
     utils.detect_encoding(text, 'ascii')
     assert time.perf_counter() - start < 0.5
+
+
+def test_the_meta_charset_search_is_linear_in_the_number_of_heads() -> None:
+    from chameleon.utils import RE_META
+    from chameleon_rs.utils import search_meta
+
+    body = '<meta http-equiv=Content-Type content=' * 50_000 + ';x'
+    start = time.perf_counter()
+    assert search_meta(body) is None
+    assert time.perf_counter() - start < 1  # minutes when quadratic
+    for text in (
+        '<meta http-equiv="Content-Type" content="text/html; charset=latin-1" />',
+        '<META HTTP-EQUIV=Content-Type CONTENT="a<meta http-equiv=Content-Type content=b; charset=x>',
+        "<meta http-equiv='Content-Type' content=';charset=utf-8'>",
+        '<meta http-equiv=Content-Type content=a; charset=b <meta http-equiv=Content-Type content=c; charset=d>',
+    ):
+        match = RE_META.search(text)
+        assert search_meta(text) == (match.groups() if match else None)

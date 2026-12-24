@@ -80,14 +80,17 @@ pinned down a detail. Each decision's text below still describes the intent.
   weak-referenceable. `__traverse__` visits the root; the upstream doctest's `gc.collect() == 0`
   and a root cycle test pass.
 - **D6, escaping contexts:** `Text` (quote NUL), `Content` (`tal:content` passes no quote, so
-  NUL is never replaced there), `Structure`, and `Attr(Double | Single)`. There is
-  no context for an unquoted value: an unquoted attribute that is computed or translated is
+  NUL is never replaced there), `Structure`, and `Attr(Double | Single | Unquoted)`.
+  An unquoted attribute that is computed or translated is
   written in double quotes, always (2026-12-16, a deliberate departure from Chameleon). Chameleon
   writes it unquoted, where a space starts a new attribute (an XSS hole) and
   `s.replace('', '&#0;')` garbles any value that triggers escaping. Quoting only when a value
   needs it was rejected as harder to get right. The parser's unquoted value ends at a `/` or a
   quote, so what follows the last attribute up to whitespace (`href=${x}/about`) is moved inside
-  the quotes (`tal::unquoted_rest`). Conversion has Chameleon's two stages: each `${...}` goes
+  the quotes (`tal::unquoted_rest`). `Unquoted` is only for tags inside a `<script>` or
+  `<style>` (2026-12-22): such a tag is usually in a string, `"<a href=${x}>"`, and added quotes
+  ended the string, so the value ran as code. It stays unquoted there, and both quotes in it are
+  escaped (Chameleon garbles such a value, but writes its quotes). Conversion has Chameleon's two stages: each `${...}` goes
   through `__quote` (convert, escape if the result is a `str`); then a *lone* interpolation
   (`attr="${x}"`, or a text node that is just `${x}`) is converted again with `emit_convert`
   (no escaping) and appended, or `%s`-formatted in an attribute, while a part of a mixed
@@ -204,7 +207,7 @@ and the places where the port pins down or changes a Phase 2 detail.
   `tokenizer` (a Chameleon option) whose tokens are not slices of the body needs a different
   entry point; a template containing lone surrogates cannot become a Rust `str` at all
   (Chameleon accepts it), which Phase 7 must decide.
-- **`cargo-fuzz` skipped:** it needs a nightly toolchain and the project pins stable 1.99;
+- **`cargo-fuzz` skipped:** it needs a nightly toolchain and the project pins stable;
   proptest covers the no-panic and coverage invariants, Hypothesis the differential ones.
 
 ## Phase 4 amendments (2026-10-20)
@@ -345,7 +348,7 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   copies what concurrent evaluation needs into the `Program`, and last-use analysis can walk
   the tree with the table. `chameleon_core::testing::free_variables` and
   `_native._testing.free_variables` expose them for tests.
-- **TALES as built** (`chameleon-py`: `compiler.rs`, `lower.rs`, `strexpr.rs`, `custom.rs`).
+- **TALES as built** (`chameleon-py`: `compiler.rs`, `scan.rs`, `lower.rs`, `eval.rs`, `strexpr.rs`, `custom.rs`).
   `ExpressionParser` uses the template's `expression_types` and `default_expression`, which
   `chameleon_rs.tales.native_types` classifies: Chameleon's own types (ours or, by qualified
   name, `chameleon.tales`'s; `partial(StringExpr, braces_required=...)`,
@@ -392,7 +395,7 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   with up to two positional arguments, `not`, subscripts, `[]`, the fallback) with a 288-byte
   frame; the rest go to an out-of-line `eval_more`, and the TALES types to a cold `eval_rare`.
   A test pins `Expr` at 56 bytes.
-- **D4 revisit, re-measured with the real expression layer** (`bench/bench_d4.py`): a
+- **D4 revisit, re-measured with the real expression layer** (`bench/bench_fast_path.py`): a
   fallback-only build renders the listing in 783-845 ns per item and the partial listing in
   963-1,067 ns (both targets missed); the fast path saves 31-59 ns per expression (median
   33-38). D4 stands; its criterion is unchanged.
@@ -412,7 +415,10 @@ it changes earlier interfaces. Every behaviour below was checked by running the 
   `Builtin` is what the bare name is in Chameleon's render function: `econtext`, `rcontext`,
   `get` (`econtext.get`), `getname`, a template builtin read directly, or a Python builtin.
   The code goes through source like Chameleon's codegen, so expression contexts in the type's
-  AST do not matter. An `ExpressionError` from the type (ours or Chameleon's) drives the
+  AST do not matter. If the statements read a name a code block defined, the function is made
+  for each evaluation, with the frame's namespace as its globals (`CustomCode::Namespace`, #31).
+  Running them as module-level code there, as a fallback expression's, would break `nonlocal`
+  and leave the render's data in a cycle. An `ExpressionError` from the type (ours or Chameleon's) drives the
   Interpolator's retry.
 - **Subclassing Chameleon's types (#9).** `tales.PythonExpr` is a `TalesExpr` with Chameleon's
   `translate`, and `NotExpr`, `ExistsExpr`, `ImportExpr` and `StructureExpr` have Chameleon's
@@ -461,7 +467,7 @@ exact, and the places where they change D2, D3 and D8. Every quirk below was fou
 by running the reference.
 
 - **D3 item 2, `tal:on-error` as built.** `Try { handler, name }` / `EndTry { end }` around the
-  body, the fallback after it. A runtime error unwinds (`unwind_error` in `vm.rs`): the
+  body, the fallback after it. A runtime error unwinds (`unwind_error` in `vm/run.rs`): the
   innermost `Try` entry of the *current frame* that catches it (`Runtime::is_catchable`:
   `Exception`, so `BaseException`s pass) wins; every unwind entry above it is **dropped
   without restoring** (`Define` and `Loop` backups too, so a failed body's defines and loop
@@ -482,7 +488,8 @@ by running the reference.
 - **The fallback element's quirk.** Chameleon's fallback keeps only the static attributes,
   still filtered by dictionaries the fallback never evaluates, and its compiler then crashes:
   `AttributeError: 'NoneType' object has no attribute '_fields'` at compile time (not a render
-  `TypeError`, as Phase 4 guessed). Reproduced in `resolve`.
+  `TypeError`, as Phase 4 guessed). Reproduced in `resolve` until Chameleon fixed it (its #449):
+  the fallback's attributes have no filters now.
 - **D8, error tracking as built.** Chameleon assigns `__token` before each expression (only
   for sources that are `Token`s, and again for the sub-expressions `not:`, `structure:`, a
   prefixed pipe alternative and each `${}` of `string:` parse; not for `exists:`), and each
@@ -506,7 +513,13 @@ by running the reference.
   template's `value_repr`), with the original as `__context__` and its traceback; an error that
   already carries a formatter gets these entries appended; `RecursionError` passes through
   unformatted. The messages are compared whole (addresses normalized) by the tests and the
-  render fuzz.
+  render fuzz. *(Amended 2026-12-04:)* an error whose class keeps state in a native struct
+  larger than its nearest builtin exception's (`exc.has_native_state`: an extension module's
+  class with fields, such as a PyO3 exception holding an HTTP status) is raised as it is,
+  unformatted: the copy `create_formatted_exception` makes with `BaseException.__new__` keeps
+  only `args` and `__dict__`, so it would lose that state (Chameleon makes the broken copy). A
+  class defined in Python that grows the struct with `__slots__` is copied as Chameleon copies
+  it, so the default stays Chameleon's.
 - **Recursion.** `VmError::Recursion` is gone: the frame limit raises
   `Runtime::recursion_error()` (`RecursionError`) through the same unwinding, so an
   `on-error` can catch it, as Chameleon's `except Exception` catches Python's.
@@ -519,15 +532,20 @@ by running the reference.
 - **`<?python ?>` code blocks.** Chameleon inlines the block's statements into the render
   function, rewritten like expressions (an assignment stores in the scope), and its one
   visitor per template keeps every name a block defines (a `def`, its parameters, an import)
-  as a plain name in every expression compiled afterwards. Ours: `ExprCompiler::compile_code`
+  as a plain name in every expression compiled afterwards (since the 1.0 pin, Chameleon's #465:
+  a function's parameters and inner names end with it, and a fill's with the fill, whose frame copies
+  the namespace around it, without the names its own blocks bind, before it first runs code
+  (`RenderCtx::own_namespace`). The copy means a page function that rebinds a builtin with `global`,
+  called from a fill, isn't seen by that fill; sharing the dict instead would make page functions read
+  the fill's scope). Ours: `ExprCompiler::compile_code`
   compiles the block (`_rewrite.compile_code`) to a code object, and `Op::Exec` runs it with
   `exec` in a **per-render namespace** for its program (`Expr::Ns`, `RenderCtx::namespaces`)
   holding the render function's locals (`translate`, `decode`, `on_error_handler`) and what
   blocks define; once a template has such names, its later expressions skip the fast path and
   those that read one are evaluated with `eval` in that namespace. A `NameError` for a name the
-  render function binds is turned into Chameleon's `UnboundLocalError`. Known differences: a
-  namespace is per program and render, so two frames of the same program (a recursive partial)
-  share it; `default`/`attrs` aliases are not applied inside a block.
+  render function binds is turned into Chameleon's `UnboundLocalError`. Known difference:
+  `default`/`attrs` aliases are not applied inside a block. (A namespace was first per program and
+  render, which two frames of a recursive partial shared; it is per frame now.)
 - **Boolean attributes, the Phase 4 approximation fixed.** A boolean attribute's lone
   interpolation now goes through `Stage::Bool`: the runtime converts the value as Chameleon's
   second stage does and answers `Emitted::True` (write the name), writes a false result that is
@@ -601,6 +619,17 @@ reference (the differential tests and the fuzzer compare whole outputs and messa
   default limit and with a raised one; `MAX_FRAMES` (100,000) remains a memory guard. The
   message is CPython's (`maximum recursion depth exceeded`); for this, `PageTemplate.__call__`
   is a method of its own again (Chameleon's adds a frame).
+- **CPython 3.12 and 3.13 compile on a stack of their own when the thread's is small**
+  (`errors::with_python_stack`, `stack::elsewhere`). Their parser and compiler recurse in C to a
+  fixed depth (about 2 MiB at most) without looking at the stack, and 3.13 frees nested objects
+  the same way. So the whole step runs there: parse, rewrite, `compile` and dropping the tree
+  (moving only the parse still crashed 3.13, in the drop). The lowering inside it keeps the
+  depth the thread's own stack allows, because the result is evaluated and dropped on that
+  one. 3.14 checks the bounds of the thread's own stack, so its code must never be moved.
+  Known limits: a greenlet switch inside the step would crash the process, and `ast.parse` can
+  call the user's `warnings.showwarning` (for `'\d'`), so a hook that switches is not safe there
+  (3.12 and 3.13, a long expression, little stack left). A custom expression type's own parsing
+  gets no larger stack: it is user code, which may switch.
 - **i18n settings are render-function locals** (`__i18n_domain`, `__i18n_context`,
   `target_language`): `i18n:domain`/`context`/`target` back them up and restore them as unwind
   entries (an error caught by `on-error` keeps the inner values, there being no `finally`),
@@ -816,7 +845,7 @@ Real-site verification. Every behaviour below was checked against the reference.
     reads numeric references as Chameleon does (`\d`/`\w` and `int()`, Unicode digits and
     underscores included) both to detect them and to keep the window clear of their code points.
   - The runtime converts every piece of *static* source text it hands to Python through
-    `convert::source_str`, which maps the window back: `text_value` (`macroname`), message ids
+    `objects::source_str`, which maps the window back: `text_value` (`macroname`), message ids
     from `i18n:translate` and `i18n:attributes`, mapping keys, `i18n:domain`/`context`, slot keys,
     attribute filters and dictionary exclusions, `tal:attributes` defaults. The compiler does
     the same for `string:` text parts (joined by Python, so the surrogates survive), custom
@@ -933,7 +962,7 @@ back to that Python whenever its preconditions do not hold. Measurements: plan.m
   `__html__` is `str(self)`); with the default translation function (`simple_translate`,
   checked by identity, so an `encoding` wrapper or a user function takes the call), a
   non-string value converts by reading its `default` and `mapping` attributes natively, once
-  each, a true `mapping` being interpolated by `chameleon_rs.i18n._interpolate` with the values
+  each, a true `mapping` being interpolated by `chameleon_rs.i18n.interpolate_mapping` with the values
   read (the regex substitution itself); exact `callableint`/`callablestr` skip the attribute reads (their classes have
   none). Escaping finds gate and replaced characters eight bytes at a time (SWAR in safe
   Rust; a property test checks it against the byte rule); the output buffer gets an eighth
@@ -960,8 +989,8 @@ back to that Python whenever its preconditions do not hold. Measurements: plan.m
 - **Startup.** `chameleon_rs.__version__` is resolved on first access (module
   `__getattr__`); `importlib.metadata` is imported only when used.
 - **PGO** (D12): `make build-pgo` (instrumented build, `bench/pgo_train.py`, `llvm-profdata`
-  from rustup's `llvm-tools`, optimised build); about 10% faster on every benchmark; a CI
-  job builds and tests it; the build fails if LLVM reports the profile out of date (a stale
+  from rustup's `llvm-tools`, optimised build); about 10% faster on every benchmark;
+  `make release-check` builds and tests it; the build fails if LLVM reports the profile out of date (a stale
   profile silently loses the gain), and its `RUSTFLAGS` replace any configured rustflags. Release wheels (Phase 12) should be built this way. No
   `chameleon-capi` crate was needed: no measured gap required `unsafe`.
 
@@ -1012,9 +1041,9 @@ chameleon_partials at `f54ca1a` on Chameleon (its `render_partial` calls
   `spec` handling and the `Template not found: x.` `ValueError` are Chameleon's), then the
   calling template's search path (the `search_path` it was created with, so a
   `PageTemplateLoader`'s folders), then its own folder and each folder above it, up to the
-  outermost root holding it: a configured folder (partials' or any integration's slot) or a
-  search path entry; in none, the nearest `templates` folder whose parent has an
-  `__init__.py` (Pyramid's renderers), else its own folder only. **Security review fix
+  outermost root holding it: a configured folder (partials' or any integration's slot), a
+  search path entry or the nearest `templates` folder whose parent has an `__init__.py`
+  (Pyramid's renderers); in none, its own folder only. **Security review fix
   (2026-10-22):** this walk once went up to `/`, so a sanitised name (`etc/hosts`) or a file
   planted in any parent folder resolved and compiled; every candidate is now also lexically
   confined to its root (no `..` or absolute path out of it);
@@ -1036,7 +1065,7 @@ chameleon_partials at `f54ca1a` on Chameleon (its `render_partial` calls
   either is lowered to the ordinary Python call, not a native frame.
 - **Per render, once:** a call site's resolution (keyed by the site, the function object and
   the path, identity first, then string equality for computed paths) and a template's
-  preparation (`_prepare`: the defaults, `cook_check()`, the compilation) are made on first
+  preparation (`prepare`: the defaults, `cook_check()`, the compilation) are made on first
   use in a render and reused for the rest of it, so `auto_reload` checks a partial's file once
   per render, not per call. Templates that cannot run as frames (another engine's, a text file
   template, which returns bytes, a `_render` function, an overridden `render`) are called as
@@ -1116,7 +1145,9 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   attributes, on-error handlers. Values computed inside an expression are not awaited
   (`coro().title` is the coroutine's attribute), nor is a native partial's keyword argument
   until the partial writes it. A value is awaited once: an awaitable result is a value.
-  *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async._Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
+  *(Amended 2026-10-29:)* a coroutine argument of a native partial is wrapped in `_async.Once`, which awaits it at the first use and gives that result (or error) at every later one, so `${v}${v}` in the partial works; a `tal:case` whose test value was awaited hands it to the default comparison instead of awaiting the re-evaluated expression again.
+  *(Amended 2026-12-03:)* the exact-type answers are type-pointer compares inlined into `Eval::eval` (`awaiting::plainly_not_awaitable`); only other types call the out-of-line check. As a call per value the check cost a served 64 KiB page about 1.2 µs. There is no separate `eval_async`: one `eval` serves both instantiations. A native partial whose arguments are all such plain values skips the `Once` wrapping pass (`await_once`).
+  *(Amended 2026-12-03:)* `Running` keeps the VM state as `Option<VmState>` and `drive` moves it onto its own stack frame while the VM runs, as a synchronous render keeps it. Left in the pyclass's heap box, its distance from the VM's stack variables depended on the caller's stack depth and the process's address layout, and in many layouts the VM's stores to it falsely aliased its loads from the stack: served on Linux arm64, the VM loop took up to ~28% longer under `await` than driven by `send(None)`, varying per process. `__traverse__` checks for the state anyway (PyO3 skips it while `drive` holds the borrow).
 - **Delegation (PEP 380).** `await_iter`: `type(v).__await__(v)` (a non-iterator result is
   `TypeError("__await__() returned non-iterator of type ...")`), or the iterable coroutine
   itself. `send(None)` calls the delegate's `__next__`, other values its `send`; `throw`
@@ -1147,8 +1178,8 @@ value position and compares with Chameleon's render where `aw(v)` is `v`.
   traversal of an object borrowed mutably (a running render), which only delays collection.
 - **Recursion budget.** An async render's frames are not on the interpreter's stack, but its
   caller awaits it: while it runs, the stack is the event loop's, then the coroutines awaiting
-  it, then `render_async` and `_render_async`. `frame_budget` walks `sys._getframe` there as in
-  a sync render, with one frame less reserve for `_render_async`, so a macro recursing until
+  it, then `render_async` and `render_async_with`. `frame_budget` walks `sys._getframe` there as in
+  a sync render, with one frame less reserve for `render_async_with`, so a macro recursing until
   `tal:on-error` catches the `RecursionError` renders as many levels as `render` called in
   place of `await render_async(...)`. (It was once the recursion limit less a fixed 64, which
   rendered fewer levels than Chameleon; the async tests now render Chameleon's reference at
@@ -1236,7 +1267,7 @@ changes while it isn't configured.
 
 - **Where the code lives.** `chameleon-core/src/markdown.rs`, behind the `markdown` cargo
   feature (on in `chameleon-py`, so in the wheel): `Settings` (the options) and `Profile`
-  (settings plus the comrak `Options` built from them, once). comrak 0.57, default features
+  (settings plus the comrak `Options` built from them, once). comrak 1.4, default features
   off (no syntect, no clap). `chameleon-py/src/markdown.rs`: the frozen pyclass
   `MarkdownProfile` (name, id, `Profile`), the conversion a render runs, and the cache.
 - **Compiled in, not looked up.** `configure(markdown=...)` validates the settings and builds
@@ -1269,14 +1300,23 @@ changes while it isn't configured.
   example, four option combinations. `heading_ids` sets `header_id_prefix` and `header_id_prefix_in_href` (the anchor
   link points at the prefixed id).
 - **A table cell budget.** comrak gives every row of a table as many cells as its header, and
-  its own limit (`MAX_AUTOCOMPLETED_CELLS`, 500,000) is per table: four sparse 700-column
-  tables in 22 KB made two million cells, about 500 MB (a 2026-10-23 review). Before parsing,
+  its own limit (500,000) was per table: four sparse 700-column tables in 22 KB made two million
+  cells, about 500 MB (a 2026-10-23 review). Since comrak 1.2 the limit is for the whole text, still
+  over 100 MB. Before parsing,
   `table_cells` bounds the cells comrak could create, per run of lines between blank ones
   (a table ends at a blank line): the most `-` runs at the end of any line there (a
   delimiter row has one per cell, after whatever container markers start its line) times
-  the run's lines. Past 100,000 cells, or one per byte of text if that is more, the text
-  converts with tables off. Proptests check the bound is never below comrak's count. A limit
+  the run's lines. Past 20 cells per character of text (at least 5,000, at most
+  100,000, or one per character if that is more) the text converts with tables off. The first
+  version allowed 100,000 cells or one per byte: 2,500 characters could still make 2.5 million of
+  HTML, and emoji raised the limit fourfold (the 1.0 security review). Proptests check the bound is never below comrak's count. A limit
   on the output would come too late: the cells are allocated while parsing.
+- **comrak 1.4 (1.0).** Up from 0.57 because 1.2 and 1.3 fixed quadratic input in the extensions
+  we turn on (autolinks separated by `<`: 110 ms for 100 KB, now 3 ms), and comrak's own cell
+  rendering is linear now, so ours (`table_cell`) is gone. 63,000 texts (the spec, its test
+  inputs, documents, random fragments) were converted with both: 8,900 differ, all edge cases;
+  the changelog lists the kinds we found. That comparison had no CRLF text; a review found that
+  difference (code blocks keep `\n` only) and a few rarer ones.
 - **The cache.** A process-wide map behind a `std::sync::Mutex` (locked with
   `lock_py_attached`, recovered if poisoned: no update stops halfway), key (profile id,
   `FxHash` of the UTF-8), entry (text, `Markup`, size, last use). A hit compares the text, so a
@@ -1322,7 +1362,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   first inserted at its mark with every later mark shifted (`place_before_from`), which is
   exactly where the old in-place move had put it, so the handler's truncation and
   `unfinished_names` see what they saw before. The same page now renders in 5 ms, linear
-  (`test_slot_body_output_moved_before_a_translation_scales_linearly` compares it with the
+  (`test_slot_body_output_before_a_translation_scales_linearly` compares it with the
   page without the translation).
 - **Conversions in a slot body use the render function's i18n settings** (the Phase 8 known
   difference `test_conversion_in_a_slot_body_ignores_its_i18n_context` is gone). Chameleon's
@@ -1377,7 +1417,8 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   as an AST node; that fails (`AttributeError: 'NoneType' object has no attribute '_fields'`)
   only when the generated module is processed, after every expression compiled, so any
   expression or language error of the template wins. The resolver keeps that error
-  (`Resolver::late_error`) and raises it when the pass ends without another.
+  (`Resolver::late_error`) and raises it when the pass ends without another. (Gone since the
+  1.0 pin: Chameleon's #470 fixed the crash.)
 
 ## Integrations amendments (2026-10-22): the shared views core and FastAPI
 
@@ -1436,16 +1477,16 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   wrapper of that function (a view registered raw on purpose and also decorated on another
   route). The error, `web.DecoratorOrderError` (a `TemplateError`), names each view, its file
   and line, its route and the fix. `configure(app=...)` and `global_init(..., app=...)` hook
-  the check into the app once (`_views._watched`):
+  the check into the app once (`_views.watched_apps`):
   - **FastAPI/Starlette:** `app.router.lifespan_context` is wrapped, so the check runs inside
     the lifespan startup (Uvicorn/Granian report a failed startup and exit; a `TestClient`
     entered with `with` raises it); and `app.build_middleware_stack` is wrapped so the built
-    stack sits behind a `_FirstRequestCheck` that runs the check on the first HTTP/WebSocket
+    stack sits behind a `FirstRequestCheck` that runs the check on the first HTTP/WebSocket
     request when no lifespan ran (a server with lifespan off, a test client not entered,
     a mounted sub-app, whose lifespan Starlette never runs) and then puts the real stack back.
     Raising from `build_middleware_stack` itself was rejected: it runs on the lifespan scope
     too, and Uvicorn's `lifespan="auto"` treats an exception there as "lifespan unsupported"
-    and serves anyway. `_FirstRequestCheck.app` is the real stack, so FastAPI's
+    and serves anyway. `FirstRequestCheck.app` is the real stack, so FastAPI's
     OpenTelemetry detection walks through it.
   - **Flask:** there is no start event, so the earliest reliable hook is the first request:
     `app.wsgi_app` is replaced by a one-shot guard that runs the check and, once it passed,
@@ -1455,7 +1496,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
     `asgi_app` for HTTP/WebSocket scopes (Quart's test client does not serve).
   Review fixes: the check is memoized per app (a middleware wrapped around `wsgi_app` after
   `configure(app=...)`, such as ProxyFix, keeps the Flask guard in place, which then costs one
-  flag test per request instead of a scan); views are compared by `_views._key` (a bound
+  flag test per request instead of a scan); views are compared by `_views.view_identity` (a bound
   method by its function and instance, since `obj.method` is a new equal object each time,
   anything else by identity); `check_views(app, ignore=[...])` and `configure(app=...,
   check_order=False)` (and `global_init`'s) are the escape hatch for a function routed raw whose
@@ -1497,7 +1538,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `make_response` (`HTMLResponse`), `routes` (the walk over `Route`, `WebSocketRoute`, `Mount`,
   `Host`, `Router`, sub-apps, FastAPI's lazily included routers, and `HTTPEndpoint` classes
   expanded into their handler methods), `check_app`, and `watch` (the lifespan wrapper plus the
-  `_FirstRequestCheck` middleware-stack guard). `chameleon_rs.fastapi._FastAPI` subclasses it
+  `FirstRequestCheck` middleware-stack guard). `chameleon_rs.fastapi.FastAPIIntegration` subclasses it
   with fastapi-chameleon's names, `fastapi.Response` and the FastAPI wording of the `TypeError`.
   The FastAPI module therefore imports `chameleon_rs.starlette` (FastAPI depends on Starlette);
   the Starlette module never imports FastAPI.
@@ -1514,7 +1555,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `TemplateNotFound(TemplateError, ValueError, LookupError)` is raised by `Templates` only, for
   a missing template (checked against its folders before loading); the loaders and the other
   integrations keep Chameleon's plain `ValueError`. Error pages get `view_context` too (`{**extra, **data}`). The debug event's
-  template is a `_DebugTemplate` proxy adding Jinja's `name`. `Templates.globals` mirrors
+  template is a `DebugTemplate` proxy adding Jinja's `name`. `Templates.globals` mirrors
   `env.globals` (`{**globals, **context}`, `url_for` there by default). The route walk follows
   `.app` through middleware below `Mount` / `Host`.
 - **Settings:** `VIEW_SLOTS = ('flask', 'starlette', 'fastapi')`;
@@ -1523,7 +1564,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
 
 ## Integrations amendments: Robyn (2026-10-22)
 
-- **`chameleon_rs.robyn`** is chameleon-robyn's API on `_views`, with `_Robyn(Integration)`
+- **`chameleon_rs.robyn`** is chameleon-robyn's API on `_views`, with `RobynIntegration(Integration)`
   supplying `is_response` (`robyn.Response` only, as the original), `make_response`
   (`Response(status_code, description=html, headers=Headers({'Content-Type':
   f'{content_type}; charset=utf-8'}))`), `routes` and `watch`. Where chameleon-robyn differs
@@ -1544,7 +1585,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   store it in `Route.function.handler`; `routes(app)` walks `type(app.router).get_routes(...)`
   (class method, bypassing the guard below) and the shared `__wrapped__` walk does the rest.
   `include_router` copies a SubRouter's routes into the app's table, so they are covered.
-  `_Robyn.watch_app` installs two instance-attribute guards: `app.start` (the check runs in
+  `RobynIntegration.watch_app` installs two instance-attribute guards: `app.start` (the check runs in
   the main process before `run_processes`, so the app fails to start) and
   `app.router.get_routes` (read by `start()` and by `robyn.testing.TestClient.__init__`, which
   never starts the app). Only `start()` passing is final: it removes both guards. The
@@ -1592,15 +1633,17 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
 - **Media type.** Litestar's `Template.to_asgi_response` guesses from the name's suffixes with
   `mimetypes` and falls back to `text/plain`; `.pt` is unknown. The engine cannot fix that (the
   response chooses), so `chameleon_rs.litestar.Template` subclasses the response and passes
-  `media_type=text/html` to `super().to_asgi_response` only when neither the response nor the
-  route gave one and no suffix guesses. Rejected: `mimetypes.add_type` at import (a global side
+  a `media_type` to `super().to_asgi_response` only when neither the response nor the route gave
+  one: what `page_type` guesses, else `text/html`. *(1.0:)* It guesses as Litestar does but skips
+  the template suffixes (`.pt`, `.cpt`, `.zpt`), because Debian's MIME table calls `.pt`
+  `application/vnd.snesdev-page-table`. Rejected: `mimetypes.add_type` at import (a global side
   effect on every library; documented as an opt-in alternative) and setting `media_type` in
   `__init__` (it would override a route-level `media_type`).
 - **Sync only, natively.** Litestar's template protocol and `Template` response are synchronous
   (`to_asgi_response` renders while building the response, on the loop). An async `Template`
   (rendering in a custom `ASGIResponse`) was not built: it leans on internals 3.0 is moving.
   Async rendering is the decorator layer's.
-- **Decorator layer** on `_views` (`_Litestar(Integration)`), overriding `decorate` because
+- **Decorator layer** on `_views` (`LitestarIntegration(Integration)`), overriding `decorate` because
   Litestar reads the handler's signature: the wrapper gets `__signature__` and `__annotations__`
   with the handler's parameters, return annotation `litestar.Response` (else a `-> dict` handler
   is a JSON route: `media_type` JSON and a possible return DTO) and, when the handler has none,
@@ -1623,11 +1666,11 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   `app.routes` (`HTTPRoute.route_handlers`, websocket/ASGI routes' `route_handler`), unwrapping
   Litestar's `AsyncCallable` (`sync_to_thread`) and bound `Controller` methods. A `Litestar` app
   cannot be weakly referenced (`__slots__`), so "already watched" is the presence of the hook,
-  not `_views._watched`.
+  not `_views.watched_apps`.
 - **Settings:** `VIEW_SLOTS` gains `litestar`; process-wide, as the others.
 - **litestar-chameleon** (third party) is not mapped by `compat.install()` (there is no
   built-in with its API); its suite runs on the compat alias in `make test-integration`
-  (original mode only, `src/` on the path), and `test_litestar.py` compares `ChameleonEngine`'s
+  (original mode only, `src/` on the path), and `test_litestar_engine.py` compares `ChameleonEngine`'s
   HTML with it on stock Chameleon. It is installed in `venv` with `--no-deps` by `make dev`,
   not in the dev group: `maturin develop` installs the dev group, and the integration venv must
   not get stock Chameleon.
@@ -1720,6 +1763,33 @@ of a template that renders today are listed in D11.
   `_native._testing.set_slot_error_sites_like_chameleon`, which `tests/python/conftest.py`
   turns on for every test not marked `own_slot_error_sites`, so the differential tests and
   fuzzers still compare whole messages. Listed in D11.
+
+## The 1.0 public API (2026-12-22)
+
+- **What is public** is what `docs-source/user_guide/stability.qmd` says: each module's `__all__`, and Chameleon's own
+  names in the modules we share with it, but for its parser and code generator.
+  `tests/python/public_api.json` records those names: parameters and defaults, which functions are
+  coroutines, and for classes the methods, operators, attributes (with plain values) and, for exceptions,
+  the bases. `test_public_api.py` fails when one goes away or changes, and when an addition isn't
+  recorded. New ones are recorded by running that file; it refuses to record a breaking change.
+- **A function that takes template variables as `**` keywords can't get a new argument** in 1.x: it would
+  take the variable of that name away. The test counts one as breaking. So `response()` will never take
+  `headers=`; that would need a new function.
+- **`configure()` changes each slot from that slot's own settings** when no folder is given
+  (`_settings.changed`). It used to build one configuration, from the partials', and give it to every slot,
+  which moved the views of an app set up with two folders.
+- **`_settings.lock`** is held while a configuration is read, changed and stored, listeners included. An
+  immutable `Settings` keeps a render consistent, but not two threads that configure at once: on a
+  free-threaded build about one round in 4,000 of `configure()` against `clear()` left a mixture.
+- **`PartialRenderer` and `web.model_of` left `__all__`** before the freeze: the first is how
+  `render_partial` is made, the second a helper of `_views.py`.
+- **`chameleon_rs.clear()`** is `_settings.clear`. The modules' `clear()` keep the original libraries'
+  meaning (one slot), so a test that used only those kept the strict settings and Markdown.
+- **`flask.configure(app=app)` with nothing else** stores nothing in the app. It used to store a copy of
+  the process-wide settings, so the app stopped following them; the other integrations never did.
+- **`response(mimetype=...)` stays a template variable** in Flask, Starlette, Robyn and Litestar, though
+  `@template` takes it as the content type: a page about a file may be passed that file's type, and
+  would be served as it.
 
 ## D1. Workspace shape: a pure-Rust core and a PyO3 shell
 
@@ -2000,7 +2070,7 @@ then `render()` setup moves into Rust while the classes stay subclassable.
   and resumes with the result. Only final values are awaited: `coro().title` is an
   `AttributeError` on the coroutine; `tal:condition="coro()"` is awaited before the truth test.
   `structure:` and `markdown:` of an awaitable make their final value a coroutine that awaits
-  it and then converts (`_async._then`), so `${structure: coro()}` renders the result.
+  it and then converts (`_async.then`), so `${structure: coro()}` renders the result.
   Async iterables in `repeat`: not supported (Phase 11; see its amendments). Nested renders that go through Python
   (a fallback expression calling another template) stay synchronous. PyO3's
   `experimental-async` is not used: it drives Rust futures, not Python awaitables.
@@ -2056,8 +2126,8 @@ exactly. See the Phase 9 amendments.)*
 
 ## D12. Toolchain and conventions
 
-- Rust 1.99.0 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
-  checked in CI. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
+- Rust 1.100.1 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
+  checked by `make msrv`. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
   cargo, clippy, rust-analyzer and maturin link the same libpython.
 - PyO3 0.30 without the deprecated `extension-module` feature (maturin 1.15 sets
   `PYO3_BUILD_EXTENSION_MODULE`). Python 3.12+, per-version wheels (not abi3).

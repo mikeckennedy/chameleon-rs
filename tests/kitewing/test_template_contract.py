@@ -24,7 +24,7 @@ from typing import Any
 import chameleon_rs.kitewing as chameleon_kitewing
 import pytest
 from kitewing import App, Request, TemplateMark
-from template_engines import FakeEngine
+from template_engines import FakeEngine, unkept_log  # noqa: F401  (a fixture)
 
 FIXTURES = ('echo', 'with_partial', 'fragment', 'raises', 'awaits', 'missing_include')
 

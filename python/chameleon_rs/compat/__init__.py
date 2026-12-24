@@ -14,7 +14,7 @@ before anything imports ``chameleon``::
 Stock Chameleon does not need to be installed (and is never imported). Each module of
 Chameleon maps to the chameleon-rs module of the same name, the same object (``chameleon.X``
 is ``chameleon_rs.X``; ``chameleon`` is ``chameleon_rs``), which implements it natively or
-vendors Chameleon's pure-Python code; see ``MODULES`` and docs/architecture.md (D7).
+vendors Chameleon's pure-Python code; see ``MODULES``.
 Anything else under ``chameleon.`` raises ``ModuleNotFoundError``: Chameleon's
 code-generation internals with no counterpart here (``NOT_PROVIDED``), and chameleon-rs's
 private modules (``chameleon._native`` would load the extension a second time).
@@ -26,7 +26,8 @@ It also maps the libraries chameleon-rs has built in (``INTEGRATIONS``):
 ``exceptions``) gives ``chameleon_rs.fastapi`` and ``import chameleon_robyn`` (with its
 ``engine`` and ``exceptions``) gives ``chameleon_rs.robyn``, each imported only when the old
 name is (Flask, FastAPI and Robyn are not imported before).
-``install(integrations=False)`` maps only ``chameleon``, to run the original packages.
+``install(integrations=False)`` maps only ``chameleon``, to run the original packages, also after
+an earlier ``install()``.
 """
 
 from __future__ import annotations
@@ -41,11 +42,13 @@ from collections.abc import Sequence
 from types import ModuleType
 from typing import Optional
 
+__all__ = ['install', 'installed']
+
 # Chameleon modules that are code-generation internals with no counterpart in chameleon-rs.
 NOT_PROVIDED = frozenset({'nodes', 'program', 'zpt.program', 'benchmark'})
 
 # chameleon-rs's own public modules that are not Chameleon's (not aliased under `chameleon.`).
-OWN_MODULES = frozenset({'fastapi', 'flask', 'kitewing', 'litestar', 'partials', 'robyn', 'starlette', 'web'})
+OWN_MODULES = frozenset({'fastapi', 'flask', 'kitewing', 'litestar', 'partials', 'robyn', 'shadow', 'starlette', 'web'})
 
 # Libraries built into chameleon-rs: old top-level name -> (module, submodule names that are
 # the same module).
@@ -57,7 +60,7 @@ INTEGRATIONS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-def _public_modules() -> list[str]:
+def public_modules() -> list[str]:
     """chameleon-rs's public modules (relative names): each is Chameleon's module of the same
     name. Private ones (`_native`, `_rewrite`, ...) and this package are not aliased."""
     package = importlib.import_module('chameleon_rs')
@@ -71,10 +74,10 @@ def _public_modules() -> list[str]:
     return sorted(names)
 
 
-MODULES: tuple[str, ...] = tuple(_public_modules())
+MODULES: tuple[str, ...] = tuple(public_modules())
 
 
-class _Unprovided(importlib.abc.MetaPathFinder):
+class UnprovidedFinder(importlib.abc.MetaPathFinder):
     """While the alias is installed, a ``chameleon.X`` that is not aliased is not searched for
     in chameleon-rs's directory (it would load a second copy of a module, or of the native
     extension): it is a ``ModuleNotFoundError``."""
@@ -90,10 +93,10 @@ class _Unprovided(importlib.abc.MetaPathFinder):
         return None
 
 
-_FINDER = _Unprovided()
+UNPROVIDED = UnprovidedFinder()
 
 
-class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+class AliasFinder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     """While installed with ``integrations``, the old names in ``INTEGRATIONS`` import the
     built-in module (on first import, so Flask is imported only when ``chameleon_flask`` is)."""
 
@@ -117,30 +120,34 @@ class _Alias(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         pass
 
 
-_ALIAS = _Alias()
+ALIAS = AliasFinder()
 
 
-def _is_old(name: str, prefixes: tuple[str, ...]) -> bool:
+def is_old(name: str, prefixes: tuple[str, ...]) -> bool:
     return any(name == p or name.startswith(p + '.') for p in prefixes)
+
+
+def is_ours(module: Optional[ModuleType]) -> bool:
+    return getattr(module, '__name__', '').startswith('chameleon_rs')
 
 
 def install(*, integrations: bool = True) -> ModuleType:
     """Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with
     ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` /
-    ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already
-    imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that
-    imported them keeps its references). Idempotent; returns the module now known as ``chameleon``."""
+    ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module
+    docs). Without it, those names import the original packages, even if an earlier call mapped
+    them. Modules already imported under these names are replaced, with a ``RuntimeWarning``
+    naming them (code that imported them keeps its references). Idempotent; returns the module
+    that ``import chameleon`` now gives."""
     top = importlib.import_module('chameleon_rs')
     old = ('chameleon', *INTEGRATIONS) if integrations else ('chameleon',)
     evicted = []
-    for name in [name for name in sys.modules if _is_old(name, old)]:
+    for name in [name for name in sys.modules if is_old(name, old)]:
         module = sys.modules[name]
-        if module is None or getattr(module, '__name__', '').startswith('chameleon_rs'):
-            continue
-        if name.split('.')[0] in INTEGRATIONS and not integrations:
+        if module is None or is_ours(module):
             continue
         if name == 'chameleon.tests' or name.startswith('chameleon.tests.'):
-            # (A test harness's own module, as the upstream suite's conftest registers.)
+            # A test harness's own module, as the upstream suite's conftest registers.
             continue
         evicted.append(name)
         del sys.modules[name]
@@ -155,13 +162,17 @@ def install(*, integrations: bool = True) -> ModuleType:
     sys.modules['chameleon'] = top
     for name in MODULES:
         sys.modules[f'chameleon.{name}'] = importlib.import_module(f'chameleon_rs.{name}')
-    if _FINDER not in sys.meta_path:
-        sys.meta_path.insert(0, _FINDER)
-    _ALIAS.enabled = integrations
-    if _ALIAS not in sys.meta_path:
-        sys.meta_path.insert(0, _ALIAS)
+    if UNPROVIDED not in sys.meta_path:
+        sys.meta_path.insert(0, UNPROVIDED)
+    ALIAS.enabled = integrations
+    if ALIAS not in sys.meta_path:
+        sys.meta_path.insert(0, ALIAS)
     if integrations:
         sys.modules['chameleon_partials'] = importlib.import_module('chameleon_rs.partials')
+    else:
+        for name in [name for name in sys.modules if is_old(name, tuple(INTEGRATIONS))]:
+            if is_ours(sys.modules[name]):  # from an earlier call
+                del sys.modules[name]
     return top
 
 

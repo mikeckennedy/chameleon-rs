@@ -1,7 +1,7 @@
 """
-Census of the expressions in a set of real templates, recorded by the reference Chameleon
-while it compiles them. Answers: which TALES expression types are used, and which Python AST
-node types appear in `python:` expressions (i.e. how much the D4 fast path would cover).
+Census of the expressions in a set of real templates, recorded by stock Chameleon while it
+compiles them: which TALES expression types are used, and which Python AST node types appear in
+`python:` expressions, so how much the Rust fast path covers.
 
 Run: venv/bin/python bench/expression_census.py DIR [DIR ...]
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from chameleon import PageTemplateFile, tales
 
-# Node types the D4 fast-path whitelist would lower to Rust (everything else falls back).
+# Node types the fast path would lower to Rust (everything else falls back).
 FAST_PATH_NODES = {
     'Expression',
     'Name',
@@ -67,19 +67,19 @@ prefixes: collections.Counter[str] = collections.Counter()
 python_exprs: list[str] = []
 failures: list[tuple[Path, str]] = []
 
-_orig_parser_call = tales.ExpressionParser.__call__
-_orig_python_translate = tales.PythonExpr.translate
+orig_parser_call = tales.ExpressionParser.__call__
+orig_python_translate = tales.PythonExpr.translate
 
 
 def recording_parser_call(self, expression):
     m = tales.match_prefix(expression)
     prefixes[m.group(1) if m else f'(default: {self.default})'] += 1
-    return _orig_parser_call(self, expression)
+    return orig_parser_call(self, expression)
 
 
 def recording_python_translate(self, expression, target):
     python_exprs.append(str(expression).strip())
-    return _orig_python_translate(self, expression, target)
+    return orig_python_translate(self, expression, target)
 
 
 tales.ExpressionParser.__call__ = recording_parser_call

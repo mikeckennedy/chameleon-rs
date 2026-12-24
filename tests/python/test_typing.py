@@ -46,11 +46,11 @@ STUB = ast.parse((PACKAGE / '_native.pyi').read_text(encoding='utf-8'))
 STUB_ONLY = {'_TestingModule'}
 
 
-def _stub_classes() -> dict[str, ast.ClassDef]:
+def stub_classes() -> dict[str, ast.ClassDef]:
     return {node.name: node for node in STUB.body if isinstance(node, ast.ClassDef)}
 
 
-def _stub_names() -> set[str]:
+def stub_names() -> set[str]:
     names: set[str] = set()
     for node in STUB.body:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
@@ -60,15 +60,15 @@ def _stub_names() -> set[str]:
     return names - STUB_ONLY
 
 
-def _members(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
+def members_of(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
     return {node.name: node for node in cls.body if isinstance(node, ast.FunctionDef)}
 
 
-def _is_property(func: ast.FunctionDef) -> bool:
+def is_property(func: ast.FunctionDef) -> bool:
     return any(isinstance(d, ast.Name) and d.id == 'property' for d in func.decorator_list)
 
 
-def _stub_params(func: ast.FunctionDef, method: bool) -> list[tuple[str, Any, object]]:
+def stub_params(func: ast.FunctionDef, method: bool) -> list[tuple[str, Any, object]]:
     """``(name, kind, default)`` per parameter (without ``self`` for a method)."""
     a = func.args
     positional: list[tuple[ast.arg, inspect._ParameterKind]] = [
@@ -88,7 +88,7 @@ def _stub_params(func: ast.FunctionDef, method: bool) -> list[tuple[str, Any, ob
     return out[1:] if method else out
 
 
-def _runtime_params(obj: Any, method: bool) -> Optional[list[tuple[str, Any, object]]]:
+def runtime_params(obj: Any, method: bool) -> Optional[list[tuple[str, Any, object]]]:
     """The same from PyO3's text signature; ``None`` when it says nothing (a slot wrapper
     taking ``*args, **kwargs``, like ``__call__``)."""
     try:
@@ -113,18 +113,18 @@ def test_package_ships_py_typed_and_stubs() -> None:
 
 def test_stub_names_match_the_extension() -> None:
     exported = {name for name in dir(native) if not name.startswith('__')}
-    assert exported == _stub_names()
+    assert exported == stub_names()
     testing = {name for name in dir(native._testing) if not name.startswith('__')}
-    assert testing == set(_members(_stub_classes()['_TestingModule']))
+    assert testing == set(members_of(stub_classes()['_TestingModule']))
 
 
 def test_stub_class_members_match_the_extension() -> None:
     differences = {}
-    for name, cls in _stub_classes().items():
+    for name, cls in stub_classes().items():
         if name in STUB_ONLY:
             continue
         runtime = getattr(native, name)
-        stubbed = set(_members(cls))
+        stubbed = set(members_of(cls))
         stale = {m for m in stubbed if not hasattr(runtime, m)}
         missing = {m for m in vars(runtime) if not m.startswith('_')} - stubbed
         if stale or missing:
@@ -132,19 +132,19 @@ def test_stub_class_members_match_the_extension() -> None:
     assert differences == {}
 
 
-def _signature_pairs() -> list[tuple[str, Any, ast.FunctionDef, bool]]:
+def signature_pairs() -> list[tuple[str, Any, ast.FunctionDef, bool]]:
     pairs = []
     for node in STUB.body:
         if isinstance(node, ast.FunctionDef):
             pairs.append((node.name, getattr(native, node.name), node, False))
-    for name, cls in _stub_classes().items():
-        members = _members(cls)
+    for name, cls in stub_classes().items():
+        members = members_of(cls)
         if name == '_TestingModule':
             pairs.extend((f'_testing.{m}', getattr(native._testing, m), f, False) for m, f in members.items())
             continue
         runtime = getattr(native, name)
         for member, func in members.items():
-            if _is_property(func):
+            if is_property(func):
                 continue
             if member == '__init__':
                 # The constructor's signature (PyO3's `#[new]`) is the class's.
@@ -157,12 +157,12 @@ def _signature_pairs() -> list[tuple[str, Any, ast.FunctionDef, bool]]:
 def test_stub_signatures_match_the_extension() -> None:
     differences = {}
     checked = 0
-    for label, runtime, func, method in _signature_pairs():
-        got = _runtime_params(runtime, method and not isinstance(runtime, type))
+    for label, runtime, func, method in signature_pairs():
+        got = runtime_params(runtime, method and not isinstance(runtime, type))
         if got is None:
             continue
         checked += 1
-        want = _stub_params(func, method)
+        want = stub_params(func, method)
         if got != want:
             differences[label] = (want, got)
     assert differences == {}
@@ -172,12 +172,11 @@ def test_stub_signatures_match_the_extension() -> None:
 # --- The public API -----------------------------------------------------------------------
 
 
-# Public modules whose framework is not installable on every Python we test: Robyn ships wheels
-# for CPython 3.10-3.14 only.
+# Public modules whose framework is not installable on every Python we test.
 NEEDS = {'chameleon_rs.robyn': 'robyn'}
 
 
-def _exports(module_name: str) -> list[tuple[str, Any]]:
+def exports(module_name: str) -> list[tuple[str, Any]]:
     if module_name in NEEDS:
         pytest.importorskip(NEEDS[module_name])
     module = importlib.import_module(module_name)
@@ -193,7 +192,7 @@ def _exports(module_name: str) -> list[tuple[str, Any]]:
     return [(name, getattr(module, name)) for name in names]
 
 
-def _unannotated(func: Any) -> list[str]:
+def unannotated_parameters(func: Any) -> list[str]:
     """The parameters (and ``return``) of ``func`` without an annotation."""
     signature = inspect.signature(func)
     annotations = inspect.get_annotations(func)
@@ -207,7 +206,7 @@ def _unannotated(func: Any) -> list[str]:
     return missing
 
 
-def _public_functions(obj: Any) -> list[tuple[str, Any]]:
+def public_functions(obj: Any) -> list[tuple[str, Any]]:
     if isinstance(obj, type):
         if obj.__module__ == 'chameleon_rs._native':
             return []  # covered by the stub tests
@@ -229,9 +228,9 @@ def _public_functions(obj: Any) -> list[tuple[str, Any]]:
 @pytest.mark.parametrize('module_name', sorted(PUBLIC))
 def test_public_api_is_annotated(module_name: str) -> None:
     missing = {}
-    for _name, obj in _exports(module_name):
-        for label, func in _public_functions(obj):
-            unannotated = _unannotated(func)
+    for _name, obj in exports(module_name):
+        for label, func in public_functions(obj):
+            unannotated = unannotated_parameters(func)
             if unannotated:
                 missing[label] = unannotated
     assert missing == {}
@@ -239,12 +238,11 @@ def test_public_api_is_annotated(module_name: str) -> None:
 
 @pytest.mark.parametrize('module_name', sorted(PUBLIC))
 def test_public_class_annotations_resolve(module_name: str) -> None:
-    # `typing.get_type_hints` evaluates the class-level annotations (and its bases'): each must
-    # be valid at runtime on every supported Python (`staticmethod[...]` is not before 3.14).
-    # A class deriving from a framework's (`chameleon_rs.litestar.Template`) has its own
-    # annotations and its chameleon-rs bases' evaluated: Litestar's classes annotate with names
+    # Each annotation must be valid at runtime on every supported Python (`staticmethod[...]` is not
+    # before 3.14). Of a class deriving from a framework's (`chameleon_rs.litestar.Template`), only
+    # its own and its chameleon-rs bases' are evaluated: Litestar's classes annotate with names
     # imported only for type checkers.
-    for _name, obj in _exports(module_name):
+    for _name, obj in exports(module_name):
         if isinstance(obj, type) and obj.__module__ != 'chameleon_rs._native':
             if all(
                 base.__module__ in ('builtins', 'typing') or base.__module__.startswith('chameleon_rs')

@@ -1,58 +1,50 @@
-## starlette.Templates
-
+# starlette.Templates
 
 Starlette's `Jinja2Templates` for chameleon-rs templates.
 
-
 Usage
 
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L454)
+
 ``` python
-starlette.Templates()
+starlette.Templates(
+    directory=None,
+    *,
+    context_processors=None,
+    auto_reload=None,
+    restricted_namespace=None,
+)
 ```
 
-
-`directory`: the template folder (or a list of folders, searched in order). Left out, the templates come from the process-wide configuration ([chameleon_rs.configure](configure.md#chameleon_rs.configure) / [configure](configure.md#chameleon_rs.configure) in this module), looked up at each render. `context_processors`: functions taking the request and returning a dict added to each template's context. `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading).
-
+`directory`: the template folder (or a list of folders, searched in order). Left out, the templates come from the process-wide configuration ([chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) / [configure](../reference/configure.md#chameleon_rs.configure) in this module), looked up at each render. `context_processors`: functions taking the request and returning a dict added to each template's context. `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading).
 
 ## Attributes
 
 | Name | Description |
 |----|----|
-| [loader](#loader) | The [TemplateLoader](PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) templates come from (the configured one when no directory was |
+| [loader](#chameleon_rs.starlette.Templates.loader) | The `TemplateLoader` templates come from (the configured one when no directory was given). |
 
-------------------------------------------------------------------------
+### loader
 
-
-#### loader
-
-
-The [TemplateLoader](PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) templates come from (the configured one when no directory was
-
+The `TemplateLoader` templates come from (the configured one when no directory was given).
 
 `loader: TemplateLoader`
-
-
-given).
-
 
 ## Methods
 
 | Name | Description |
 |----|----|
-| [TemplateResponse()](#TemplateResponse) | Renders a template to an HTML response (Starlette's [TemplateResponse](starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders |
-| [TemplateResponse_async()](#TemplateResponse_async) | [TemplateResponse](starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse) rendering with [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async): awaitable values in the context |
-| [get_template()](#get_template) | The page template `name` (relative to the template folder). |
+| [TemplateResponse()](#chameleon_rs.starlette.Templates.TemplateResponse) | Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) is for an `async def` endpoint whose page waits for data. |
+| [TemplateResponse_async()](#chameleon_rs.starlette.Templates.TemplateResponse_async) | [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse) rendering with `render_async`: awaitable values in the context are awaited where the template uses them, without blocking the event loop. `concurrent=True` fans native partials with awaitable arguments out (`None` keeps the template's setting); `offload=True` (experimental) renders in a worker thread. |
+| [get_template()](#chameleon_rs.starlette.Templates.get_template) | The page template `name` (relative to the template folder). |
 
-------------------------------------------------------------------------
+### TemplateResponse()
 
-
-#### TemplateResponse()
-
-
-Renders a template to an HTML response (Starlette's [TemplateResponse](starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders
-
+Renders a template to an HTML response (Starlette's [TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse)). Renders synchronously: [TemplateResponse_async](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) is for an `async def` endpoint whose page waits for data.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L414-L430)
 
 ``` python
 TemplateResponse(
@@ -62,24 +54,17 @@ TemplateResponse(
     status_code=200,
     headers=None,
     media_type=None,
-    background=None
+    background=None,
 )
 ```
 
+### TemplateResponse_async()
 
-synchronously: in an `async def` endpoint, [TemplateResponse_async](starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse_async) does not block the event loop while the page renders.
-
-
-------------------------------------------------------------------------
-
-
-#### TemplateResponse_async()
-
-
-[TemplateResponse](starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse) rendering with [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async): awaitable values in the context
-
+[TemplateResponse](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates.TemplateResponse) rendering with `render_async`: awaitable values in the context are awaited where the template uses them, without blocking the event loop. `concurrent=True` fans native partials with awaitable arguments out (`None` keeps the template's setting); `offload=True` (experimental) renders in a worker thread.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L432-L454)
 
 ``` python
 TemplateResponse_async(
@@ -92,28 +77,20 @@ TemplateResponse_async(
     background=None,
     *,
     concurrent=None,
-    offload=False
+    offload=False,
 )
 ```
 
-
-are awaited where the template uses them, without blocking the event loop. `concurrent=True` fans native partials with awaitable arguments out (`None` keeps the template's setting); `offload=True` (experimental) renders in a worker thread.
-
-
-------------------------------------------------------------------------
-
-
-#### get_template()
-
+### get_template()
 
 The page template `name` (relative to the template folder).
 
-
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L383-L396)
 
 ``` python
 get_template(name)
 ```
 
-
-Raises [chameleon_rs.web.TemplateNotFound](web.TemplateNotFound.md#chameleon_rs.web.TemplateNotFound) (a `ValueError`) if no folder has it, or if the name could reach outside the folder (absolute, `..`, a backslash, a drive letter or a package spec), as Jinja's `FileSystemLoader` refuses such names. (Only here: [PageTemplateLoader](PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) and the decorator API raise Chameleon's `ValueError`.)
+Raises [chameleon_rs.web.TemplateNotFound](../reference/web.TemplateNotFound.md#chameleon_rs.web.TemplateNotFound) (a `ValueError`) if no folder has it, or if the name could reach outside the folder (absolute, `..`, a backslash, a drive letter or a package spec), as Jinja's `FileSystemLoader` refuses such names. (Only here: [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) and the decorator API raise Chameleon's `ValueError`.)

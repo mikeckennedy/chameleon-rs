@@ -1,10 +1,10 @@
-## robyn.render()
+# robyn.render()
 
-
-Renders a template (path relative to the template folder) to a `str` (no response):
-
+Renders a template (path relative to the template folder) to a `str` (no response): for emails, middleware, error handlers.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L444-L450)
 
 ``` python
 robyn.render(
@@ -13,7 +13,4 @@ robyn.render(
 )
 ```
 
-
-for emails, middleware, error handlers.
-
-Raises `ChameleonRobynException` if nothing is configured.
+Raises [ChameleonRobynException](../reference/robyn.ChameleonRobynException.md#chameleon_rs.robyn.ChameleonRobynException) if nothing is configured.

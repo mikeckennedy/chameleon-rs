@@ -1,13 +1,11 @@
-"""Built-in partials (D10, Phase 9): `render_partial(path, **kwargs)` in any template, rendered
-as a native frame, compared with Chameleon + chameleon_partials (the reference): the output,
-or the exception's type and whole formatted message."""
+"""Built-in partials: `render_partial(path, **kwargs)` in any template, rendered as a native frame,
+compared with Chameleon + chameleon_partials: the output, or the exception's type and whole
+formatted message."""
 
 from __future__ import annotations
 
+import os
 import re
-import subprocess
-import sys
-import textwrap
 import threading
 from pathlib import Path
 from typing import Any
@@ -17,17 +15,17 @@ import chameleon_partials
 import chameleon_rs
 import chameleon_rs.partials
 import pytest
+from fresh_python import run_python
+from outcomes import canon, outcome_of
 
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
 # What `econtext['render_partial']` prints: chameleon_partials' function, or our renderer.
 RENDERER = re.compile(r'<function render_partial at 0x\?>|<render_partial of <\w+ [^>]*>>|<render_partial>')
 
 
-def canon(text: str) -> str:
-    text = ADDRESS.sub('0x?', text)
-    text = RENDERER.sub('<render_partial>', text)
-    text = text.replace('chameleon_rs.partials.HTML', 'chameleon_partials.HTML')
-    return text.replace('chameleon_rs.', 'chameleon.')
+def canon_partial(text: str) -> str:
+    """`canon`, also with one name for each engine's `render_partial` and for its markup class."""
+    text = canon(text.replace('chameleon_rs.partials.HTML', 'chameleon_partials.HTML'))
+    return RENDERER.sub('<render_partial>', text)
 
 
 def write(folder: Path, files: dict[str, str]) -> None:
@@ -38,10 +36,7 @@ def write(folder: Path, files: dict[str, str]) -> None:
 
 
 def outcome(fn: Any) -> tuple[Any, ...]:
-    try:
-        return ('ok', canon(fn()))
-    except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
-        return ('raise', type(e).__name__, canon(str(e)))
+    return outcome_of(fn, canon_partial)
 
 
 @pytest.fixture
@@ -268,8 +263,8 @@ def test_registered_search_is_chameleon_partials_lookup(folder: Path) -> None:
 
 @pytest.mark.parametrize('mode', ['caller', 'registered'])
 def test_names_outside_the_registered_folder_are_not_found(folder: Path, mode: str) -> None:
-    # Security, as chameleon_partials from 0.2.1: no `..` or absolute path out of the folder,
-    # no package spec. A `..` that stays inside is fine.
+    # Security, as in chameleon_partials: no `..` or absolute path out of the folder, no package
+    # spec. A `..` that stays inside is fine.
     root = folder / 'templates'
     write(folder, {'secret.pt': 'SECRET'})
     files = {'page.pt': '<p>${render_partial(name)}</p>', 'shared/card.pt': 'card'}
@@ -293,8 +288,8 @@ def test_names_outside_the_registered_folder_are_not_found(folder: Path, mode: s
 
 
 def test_caller_search_is_the_default(folder: Path) -> None:
-    # Owner-approved: where chameleon_partials raises (not registered, or not in the folder), the
-    # caller's folders are searched; nothing that rendered there renders differently.
+    # Differs from chameleon_partials on purpose: where that raises (not registered, or not in the
+    # folder), the caller's folders are searched. What it renders, renders the same here.
     write(
         folder,
         {
@@ -442,9 +437,8 @@ def test_string_templates_use_the_configured_folder(folder: Path) -> None:
 
 
 def test_the_global_render_partial_in_a_model_resolves_as_called(folder: Path) -> None:
-    # Passed in a model (`extend_model`), the global renderer has no template: even with caller
-    # search (the default), a native call does not search the caller's folders (calling it
-    # would not).
+    # Passed in a model (`extend_model`), the global renderer belongs to no template, so even with
+    # caller search a native call does not search the caller's folders.
     write(folder, {'p.pt': '${render_partial("card.pt", name=1)}', 'card.pt': '<b>${name}</b>'})
     chameleon_rs.configure(partial_search='caller')
     page = chameleon_rs.PageTemplateFile(str(folder / 'p.pt'))
@@ -645,14 +639,13 @@ LEGACY = """
 
 def test_chameleon_partials_own_function_renders_natively() -> None:
     partials = str(Path(chameleon_partials.__file__).parent.parent)
-    code = textwrap.dedent(LEGACY.format(partials=partials))
-    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
+    result = run_python(LEGACY.format(partials=partials))
     # One `render` call: the page's own; both partial levels were native frames.
     assert result.stdout == '<i><b>0</b>d</i>\n<i><b>1</b>d</i> 1\n', result.stderr
 
 
 def test_every_spelling_of_a_partial_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     write(folder, {'page.pt': '${render_partial(name)}', 'shared/card.pt': 'card'})
     chameleon_rs.configure(template_folder=str(folder))
     page = chameleon_rs.PageTemplateFile(str(folder / 'page.pt'))
@@ -671,7 +664,7 @@ def test_every_spelling_of_a_partial_is_one_template(folder: Path) -> None:
     assert len(page.__dict__['_partial_cache']) == 1
 
 
-def _case_insensitive(folder: Path) -> bool:
+def case_insensitive(folder: Path) -> bool:
     probe = folder / 'CaseProbe'
     probe.write_text('')
     try:
@@ -681,9 +674,8 @@ def _case_insensitive(folder: Path) -> bool:
 
 
 def test_a_double_slash_path_neither_hangs_nor_hides_partials(folder: Path) -> None:
-    # Once an endless walk: the caller under `//...`, its root under `/...` (`commonpath`
-    # reads both as one path; the walk compared the strings). A configured `//...` folder made
-    # every partial "not found".
+    # `//...` and `/...` are one path to `commonpath` but not to a string comparison. With the
+    # caller under one and its root under the other, the walk up to the root must still end.
     write(folder, {'t/deep/page.pt': '${render_partial(name)}', 't/deep/near.pt': 'near', 't/top.pt': 'top'})
     chameleon_rs.configure(template_folder=str(folder / 't'))
     page = chameleon_rs.PageTemplateFile('/' + str(folder / 't' / 'deep' / 'page.pt'))
@@ -727,7 +719,7 @@ def test_a_loader_inside_the_packages_templates_folder_still_finds_shared_partia
 
 
 def test_case_spellings_of_a_partial_are_one_template(folder: Path) -> None:
-    if not _case_insensitive(folder):
+    if not case_insensitive(folder):
         pytest.skip('a case-sensitive filesystem: each spelling is another file')
     write(folder, {'page.pt': '${render_partial(name)}', 'shared/card.pt': 'card'})
     chameleon_rs.configure(template_folder=str(folder))
@@ -737,3 +729,63 @@ def test_case_spellings_of_a_partial_are_one_template(folder: Path) -> None:
     settings = chameleon_rs._settings.partials
     assert settings is not None
     assert len(settings.loader.registry) == 1
+
+
+def test_register_extensions_keeps_the_settings_of_configure(configured: Path) -> None:
+    (configured / 'p.pt').write_text('<b>${site}</b>')
+    (configured / 'open.pt').write_text('<ul tal:condition="True"><li>1</li>')
+    chameleon_rs.configure(strict_tags=True, builtins={'site': 'S'})
+    chameleon_rs.partials.register_extensions(str(configured), cache_init=False)
+    assert chameleon_rs.render_partial('p.pt').html_text == '<b>S</b>'
+    with pytest.raises(chameleon_rs.exc.ParseError):
+        chameleon_rs.render_partial('open.pt')
+
+
+def test_partials_with_the_same_builtins_load_as_registered(configured: Path) -> None:
+    """The page's configuration and the partials' hold the same names in two mappings: the
+    page's partials still come from the registered loader, and reload as it says."""
+    (configured / 'page.pt').write_text("${render_partial('p.pt')}")
+    (configured / 'p.pt').write_text('<b>${site}</b>')
+    chameleon_rs.configure(builtins={'site': 'S'})
+    settings: Any = chameleon_rs._settings.partials
+    page = settings.loader.load('page.pt')
+    chameleon_rs.partials.register_extensions(str(configured), auto_reload=True, cache_init=False)
+    assert page() == '<b>S</b>'
+    (configured / 'p.pt').write_text('<i>${site}</i>')
+    os.utime(configured / 'p.pt', (2**31 - 9, 2**31 - 9))
+    assert page() == '<i>S</i>'
+
+
+MACRO = '<div metal:define-macro="m"><p i18n:translate="">Hi <h1 metal:define-slot="s">def</h1>!</p></div>'
+
+
+USE = (
+    '<i metal:use-macro="template.macros[\'m\']"><b metal:fill-slot="s"><u tal:on-error="string:ERR">{body}</u></b></i>'
+)
+
+
+# A partial whose own slot body writes a value of several parts.
+INNER = (
+    '<div metal:define-macro="m2"><h1 metal:define-slot="s2">def</h1></div>'
+    '<i metal:use-macro="template.macros[\'m2\']"><b metal:fill-slot="s2">${1} ${2}</b></i>'
+)
+
+
+def raise_boom() -> None:
+    raise ValueError('boom')
+
+
+@pytest.mark.parametrize(
+    'body',
+    [
+        '${a} ${render_partial("inner.pt")} ${boom()}',
+        '<a href="${a} ${render_partial(\'inner.pt\')} ${boom()}">x</a>',
+    ],
+)
+def test_a_partial_inside_a_value_of_several_parts_leaves_it_whole(configured: Path, body: str) -> None:
+    # A handler in a slot body takes back a value of several parts that fails, also with a
+    # native partial in one of the parts whose own slot body wrote such a value.
+    (configured / 'page.pt').write_text(MACRO + USE.format(body=body))
+    (configured / 'inner.pt').write_text(INNER)
+    page = chameleon_rs.PageTemplateFile(configured / 'page.pt')
+    assert page(a='A', boom=raise_boom) == '<div><p>Hi <h1>def</h1>!</p></div><div><p>Hi <b><u>ERR</u></b>!</p></div>'

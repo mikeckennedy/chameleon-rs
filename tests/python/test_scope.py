@@ -1,4 +1,4 @@
-"""The native Scope (D5) against Chameleon's documented behaviour (utils.py Scope doctest)."""
+"""The native Scope against the doctest of Chameleon's (`utils.Scope`)."""
 
 import gc
 import platform
@@ -25,7 +25,7 @@ def test_doctest_semantics() -> None:
 
 
 def test_reference_counted_without_cycles() -> None:
-    # Mirrors the upstream doctest: nothing is left for the cycle collector.
+    # Nothing is left for the cycle collector.
     gc.collect()
     scope = Scope()
     scope['a'] = 1

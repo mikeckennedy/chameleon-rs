@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/strict-tags.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs…">
 
-<title>Catching unclosed tags – chameleon-rs | chameleon-rs</title>
+<title>Catching unclosed tags | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/strict-tags.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/strict-tags.html">
+<link rel="alternate" type="text/markdown" href="strict-tags.md">
 
 
-  <meta name="description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs...">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Catching unclosed tags – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/strict-tags.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Catching unclosed tags – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Catching unclosed tags | chameleon-rs">
+<meta property="og:description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs…">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Catching unclosed tags | chameleon-rs">
+<meta name="twitter:description" content="A common complaint about Chameleon is that a template mistake gets reported far from where it is. The usual cause is an unclosed tag, and chameleon-rs…">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -149,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -336,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -404,7 +420,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>The problem</h1>
 <p>When Chameleon finds a start tag with no matching end tag, it treats the tag as an empty element and carries on. Any <code>tal:</code>, <code>metal:</code> or <code>i18n:</code> attribute on that tag then applies to the tag alone, not to the content you meant it to cover. The template compiles without complaint, and one of two things happens.</p>
 <p><strong>It renders the wrong thing, with no error.</strong> Here the missing <code>&lt;/div&gt;</code> means <code>tal:condition</code> hides an empty <code>&lt;div&gt;</code>, and the “secret” paragraph shows anyway:</p>
-<div id="e9b5c4e7" class="cell" data-execution_count="1">
+<div id="2fde6c8b" class="cell" data-execution_count="1">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplate</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> PageTemplate(<span class="st">"""</span></span>
@@ -428,7 +444,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p><strong>Or it fails somewhere else.</strong> Here the missing <code>&lt;/ul&gt;</code> is on line 3, but the error names a variable on line 4. In a real page the symptom can be dozens of lines from the cause.</p>
-<div id="2e9a5044" class="cell" data-execution_count="2">
+<div id="2df11db2" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> PageTemplate(<span class="st">"""</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="st">&lt;main&gt;</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="st">  &lt;ul tal:repeat="episode episodes"&gt;</span></span>
@@ -451,7 +467,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="the-fix-strict_tags" class="level1">
 <h1>The fix: <code>strict_tags</code></h1>
 <p>With <code>strict_tags=True</code>, the unclosed tag is a <code>ParseError</code> when the template compiles. The error points at the tag that’s missing its end tag, and says what to add:</p>
-<div id="82f56f28" class="cell" data-execution_count="3">
+<div id="b5d7b5a4" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs.exc <span class="im">import</span> ParseError</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>source <span class="op">=</span> <span class="st">"""</span></span>
@@ -480,7 +496,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h1>Turning it on</h1>
 <p>It’s off by default, because Chameleon accepts these templates and chameleon-rs matches Chameleon unless you ask otherwise. Turn it on in whichever way suits you:</p>
 <ul>
-<li><strong>For the whole process:</strong> <code>chameleon_rs.configure(template_folder='templates', strict_tags=True)</code>. That covers <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> and every framework integration, including the frameworks’ own <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> calls made afterwards.</li>
+<li><strong>For the whole process:</strong> <code>chameleon_rs.configure(template_folder='templates', strict_tags=True)</code>. That covers <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> and every framework integration, including the frameworks’ own <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> calls made afterwards. It doesn’t cover Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> or Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> when you give them a directory. Leave the directory out, and they use this configuration.</li>
 <li><strong>Without changing code:</strong> set the environment variable <code>CHAMELEON_STRICT_TAGS=1</code>. This is handy in development and in tests. Together with <code>CHAMELEON_EAGER=1</code>, a test that loads every template catches these mistakes before they ship.</li>
 <li><strong>Per template or loader:</strong> <code>PageTemplate(source, strict_tags=True)</code>, <code>PageTemplateFile(path, strict_tags=True)</code> or <code>PageTemplateLoader(folder, strict_tags=True)</code>.</li>
 </ul>
@@ -933,28 +949,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

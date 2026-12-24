@@ -4,9 +4,7 @@
 
 `import chameleon_rs` doesn't import Flask. Only `import chameleon_rs.flask` does.
 
-
-# A first view
-
+## A first view
 
 ``` python
 import flask
@@ -23,30 +21,26 @@ def index():
     return {'message': 'Hello', 'videos': ['intro', 'partials']}
 ```
 
-
 The view returns the template's model, and `@template` renders it into a `flask.Response`:
-
 
 ``` python
 client = app.test_client()
 print(client.get('/').text)
 ```
 
-
     <h1>Hello</h1>
-    <ul><li>[intro](/videos/intro)</li>
-    <li>[partials](/videos/partials)</li></ul>
+    <ul><li><a href="/videos/intro">intro</a></li>
+    <li><a href="/videos/partials">partials</a></li></ul>
 
+[configure()](../reference/configure.md#chameleon_rs.configure) here sets the folder for [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) too. Strict checks, Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.md), and a call here keeps them.
 
-[configure()](../reference/configure.md#chameleon_rs.configure) here is the same call as [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure), so it also tells [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) where templates live.
-
-
-# Decorator order
+## Decorator order
 
 `@template` goes below the route decorator. Written above it, Flask registers the bare view, the template never renders and the route quietly returns the view's dict as JSON. Give the app to [configure()](../reference/configure.md#chameleon_rs.configure) and it checks before its first request (Quart: when it starts serving):
 
 ``` python
-chameleon.configure(template_folder=template_folder, app=app)
+chameleon.configure(template_folder=template_folder)
+chameleon.configure(app=app)
 
 
 @chameleon.template('home/index.pt')   # wrong: above the route
@@ -63,16 +57,14 @@ Flask has no startup hook, so the check runs on the first request. Blueprints ar
 
 One pattern can't be told from the mistake: a function routed raw on this app whose `@template` wrapper is used somewhere else (called from another view, or routed on another app). For such an app, pass `check_order=False` to [configure()](../reference/configure.md#chameleon_rs.configure) and keep the check in a test with `chameleon.check_views(app, ignore=[that_function])`.
 
-
-# What a view can return
+## What a view can return
 
 - **A model:** a `dict`, any other mapping, a dataclass instance (its fields, shallowly) or a Pydantic model (anything with a callable `model_dump()`).
 - **A response:** a `flask.Response`, a Quart response or a werkzeug response passes through unchanged. Use it for redirects.
 
-Anything else raises `chameleon_rs.flask.FlaskChameleonException`.
+Anything else raises [chameleon_rs.flask.FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException).
 
-
-# The `@template` decorator
+## The `@template` decorator
 
 ``` python
 @chameleon.template('home/index.pt')                            # a template path
@@ -81,17 +73,15 @@ Anything else raises `chameleon_rs.flask.FlaskChameleonException`.
 @chameleon.template                                             # no arguments
 ```
 
-A text type without a charset gets `; charset=utf-8` (the default is `text/html; charset=utf-8`), as Flask's own [render_template](../reference/robyn.ChameleonTemplate.md#chameleon_rs.robyn.ChameleonTemplate.render_template) responses do. chameleon-flask sent the bare type.
+A text type without a charset gets `; charset=utf-8` (the default is `text/html; charset=utf-8`), as Flask's own `render_template` responses do. chameleon-flask sent the bare type.
 
 With no path, it renders `{module}/{function}.html`, where `{module}` is the last part of the view's module name. If there's no `.html` file in the template folder, it uses `{module}/{function}.pt`. It checks once, when the view is decorated.
 
 It works on sync views, Flask's async views and Quart views alike.
 
+## Error pages
 
-# Error pages
-
-Inside a decorated view, [not_found()](../reference/flask.not_found.md#chameleon_rs.flask.not_found) and [error()](../reference/flask.error.md#chameleon_rs.flask.error) stop the view and render an error page:
-
+Inside a decorated view, `not_found()` and `error()` stop the view and render an error page:
 
 ``` python
 app = flask.Flask(__name__)
@@ -109,41 +99,58 @@ response = app.test_client().get('/videos/missing')
 print(response.status_code, response.text)
 ```
 
-
     404 <h1>Not found: /videos/missing</h1>
-
 
 - `not_found(template_file='errors/404.pt', **data)` renders the page with status 404.
 - `error(template_file, status_code=500, **data)` renders any error page.
-- `generic_error(template_file, status_code, template_data)` is fastapi-chameleon's name for [error()](../reference/flask.error.md#chameleon_rs.flask.error).
+- `generic_error(template_file, status_code, template_data)` is fastapi-chameleon's name for `error()`.
 
 They raise [chameleon_rs.web.NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound) and [chameleon_rs.web.ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage), which the decorator turns into the response.
 
 > **Warning: Template names come from your code**
 >
-> The names given to `@template`, [render()](../reference/flask.render.md#chameleon_rs.flask.render), [response()](../reference/flask.response.md#chameleon_rs.flask.response), [not_found()](../reference/flask.not_found.md#chameleon_rs.flask.not_found) / [error()](../reference/flask.error.md#chameleon_rs.flask.error) and [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header). [chameleon_rs.starlette.Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), the Jinja drop-in, refuses names that reach outside its folder, as Jinja does.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) always refuses them.
 
-
-# Rendering without the decorator
+## Rendering without the decorator
 
 ``` python
 html = chameleon.render('emails/welcome.pt', user=user)            # a str
 resp = chameleon.response('feed.pt', content_type='application/xml', items=items)
 ```
 
-[render()](../reference/flask.render.md#chameleon_rs.flask.render) and [response()](../reference/flask.response.md#chameleon_rs.flask.response) work anywhere, such as in a view that builds its own response or in a background job. Both raise `FlaskChameleonException` if nothing has been configured.
+`render()` and `response()` work anywhere, such as in a view that builds its own response or in a background job. Both raise [FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException) if nothing has been configured.
 
+## One configuration per app
 
-# One configuration per app
-
-Pass `app=` to give one Flask or Quart app its own template folder. It's stored in `app.extensions['chameleon_rs']` and used while that app handles a request. Other apps, and code outside a request, use the process-wide configuration. It also turns on the decorator-order check for that app.
+With only `app=`, the app uses the process-wide configuration and gets the decorator-order check. With a folder or another setting too, it gets a configuration of its own:
 
 ``` python
 chameleon.configure(template_folder='admin/templates', app=admin_app)
 ```
 
+It's stored in `app.extensions['chameleon_rs']` and used for the pages that app renders while it handles a request. Everything else uses the process-wide configuration: other apps, code outside a request, and [chameleon_rs.render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) called from Python. A later [chameleon_rs.configure()](../reference/configure.md#chameleon_rs.configure) doesn't change the app's own. So if you have one app, set the folder without `app=`.
 
-# Quart
+## Names in every template
+
+Flask's context processors and `app.jinja_env.globals` add names to every Jinja template. For chameleon-rs, give them to [configure()](../reference/configure.md#chameleon_rs.configure) once with [builtins](../reference/chameleon_rs.PageTemplate.builtins.md). A cache-busting helper is the usual case: every page needs it, and a view that forgot to pass it would fail when its page renders.
+
+``` python
+from infrastructure import cache_buster
+
+chameleon.configure(
+    template_folder=template_folder,
+    builtins={'cache_id': cache_buster.build_cache_id},
+)
+```
+
+``` html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+Pages and the partials they render see `cache_id` without the view returning it. A model key of the same name wins. With `app=`, the names are that app's only. See [Configuration](configuration.md#names-in-every-template) for the rules.
+
+## Quart
 
 The same module works with Quart, with no extra install:
 
@@ -163,15 +170,14 @@ async def index():
     return {'message': 'Hello', 'videos': videos}
 ```
 
-An async view's page renders with [render_async](../reference/robyn.render_async.md#chameleon_rs.robyn.render_async): a model value that is awaitable (a coroutine, task or future) is awaited where the template uses it, without blocking the event loop. With no awaitable values the output is the same as [render()](../reference/flask.render.md#chameleon_rs.flask.render)'s.
+An async view's page renders with `render_async`: a model value that is awaitable (a coroutine, task or future) is awaited where the template uses it, without blocking the event loop. With no awaitable values the output is the same as `render()`'s.
 
-
-# Coming from chameleon-flask
+## Coming from chameleon-flask
 
 | chameleon-flask | chameleon-rs |
 |----|----|
 | `global_init(folder, auto_reload=False, cache_init=True)` | Still works. It configures the views only, as before, and ignores a second call. [configure()](../reference/configure.md#chameleon_rs.configure) sets views and partials together, and every call applies. |
-| `@template`, [render](../reference/flask.render.md#chameleon_rs.flask.render), [response](../reference/flask.response.md#chameleon_rs.flask.response), [not_found](../reference/flask.not_found.md#chameleon_rs.flask.not_found) | Same. [not_found](../reference/flask.not_found.md#chameleon_rs.flask.not_found) also takes the template as `template_file=`, as well as `four04template_file=`. |
-| -- | [error()](../reference/flask.error.md#chameleon_rs.flask.error), any status code. |
-| `FlaskChameleonException`, `FlaskChameleonNotFoundException` | Same, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). `except chameleon_rs.web.TemplateError` catches them all. |
+| `@template`, `render`, `response`, `not_found` | Same. `not_found` also takes the template as `template_file=`, as well as `four04template_file=`. |
+| -- | `error()`, any status code. |
+| [FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException), [FlaskChameleonNotFoundException](../reference/flask.FlaskChameleonNotFoundException.md#chameleon_rs.flask.FlaskChameleonNotFoundException) | Same, now subclasses of [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) and [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound). `except chameleon_rs.web.TemplateError` catches them all. |
 | Views return a `dict` | Also mappings, dataclasses and Pydantic models. |

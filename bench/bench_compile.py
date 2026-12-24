@@ -1,6 +1,6 @@
 """
-Baseline compile ("cook") time for Python Chameleon: parse + compile + exec of the generated
-module, measured per template.
+Compile ("cook") time of stock Chameleon: parse, compile and exec of the generated module, per
+template.
 
 Covers the upstream fixtures plus the benchmark templates. Templates are loaded as files
 (like real apps, and so `load:` is available). Chameleon's MemoryLoader never caches, so each
@@ -44,8 +44,10 @@ def main() -> None:
     times = [t for _, _, t in results]
     total_bytes = sum(size for _, size, _ in results)
     print(f'{len(results)} templates compiled ({skipped} skipped: intentional compile errors)')
-    print(f'median {statistics.median(times) * 1e3:.2f} ms, mean {statistics.mean(times) * 1e3:.2f} ms, '
-          f'max {max(times) * 1e3:.2f} ms per template')
+    print(
+        f'median {statistics.median(times) * 1e3:.2f} ms, mean {statistics.mean(times) * 1e3:.2f} ms, '
+        f'max {max(times) * 1e3:.2f} ms per template'
+    )
     print(f'throughput {total_bytes / sum(times) / 1024:.0f} KiB/s of template source')
     print('\nslowest 5:')
     for name, size, t in sorted(results, key=lambda r: r[2], reverse=True)[:5]:

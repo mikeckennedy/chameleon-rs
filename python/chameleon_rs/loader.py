@@ -1,15 +1,17 @@
 # Ported from Chameleon's src/chameleon/loader.py (`cache`, `import_package_resource`,
 # `TemplateLoader`, `MemoryLoader`, `ModuleLoader`), modified: type annotations; `cache`
-# stores with `setdefault`, so concurrent loads share one template; search paths and specs
-# may be `os.PathLike` (malthe/chameleon#342). chameleon-rs
-# does not compile templates into Python modules, so `MemoryLoader` and `ModuleLoader` are
-# kept only for code that uses them directly (and as a template's `loader` attribute).
+# stores with `setdefault`, so concurrent loads share one template, and doesn't store one with no
+# file; a loader can be deep-copied while it loads; search paths and specs may be `os.PathLike`
+# (malthe/chameleon#342). chameleon-rs does not compile templates into Python modules, so
+# `MemoryLoader` and `ModuleLoader` are kept only for code that uses them directly (and as a
+# template's `loader` attribute).
 """Template loading by path spec: what the ``load:`` expression type calls (as the
 ``__loader`` template builtin of file templates) and what ``PageTemplateLoader`` builds on."""
 
 from __future__ import annotations
 
 import contextlib
+import copy
 import functools
 import importlib.resources
 import logging
@@ -39,7 +41,7 @@ log = logging.getLogger('chameleon.loader')
 
 def search_paths(search_path: Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]]) -> list[str]:
     """A search path argument as a list of strings: one path or a sequence of them, each a
-    string or an ``os.PathLike`` (malthe/chameleon#342; Chameleon accepts only strings)."""
+    string or an ``os.PathLike`` (Chameleon accepts only strings)."""
     if search_path is None:
         return []
     if isinstance(search_path, (str, os.PathLike)):
@@ -54,12 +56,11 @@ def cache[F: Callable[..., Any]](func: F) -> F:
             # Threads loading the same spec at once may each create a template; `setdefault`
             # (atomic on a dict, free-threaded builds included) makes them all use the first.
             template = func(self, *args, **kwargs)
-            if _missing(template):
+            if is_missing(template):
                 # Not kept: an absolute path or a package spec is taken as it is, and a
-                # directory for a template, so a name with no file behind it would stay in
-                # the registry, one entry per name and spelling (names built from request
-                # data grew it without bound). The template is what it always was: reading
-                # it raises.
+                # directory for a template, so names built from request data could grow the
+                # registry without bound, one entry per name and spelling. Reading this
+                # template raises.
                 return template
             template = self.registry.setdefault(args, template)
         return template
@@ -67,7 +68,7 @@ def cache[F: Callable[..., Any]](func: F) -> F:
     return cast('F', load)
 
 
-def _missing(template: Any) -> bool:
+def is_missing(template: Any) -> bool:
     """Whether a file template has no file to read: none of that name, or a directory, which
     the loader takes for a template under every spelling it is asked for (``False`` for any
     other template)."""
@@ -91,13 +92,29 @@ def _missing(template: Any) -> bool:
 def import_package_resource(name: str) -> Generator[Traversable, None, None]:
     path = importlib.resources.files(name)
     yield path
-    # A `pathlib.Path` or a `zipfile.Path` (whose `root`, a zip file, is closed): `root` is not
-    # part of the `Traversable` protocol. A namespace package's `MultiplexedPath` has no `root`,
-    # so this raises `AttributeError` for one: as in Chameleon ("FIXME: we should restrict
-    # ourselves to the Traversable protocol"), kept for parity.
+    # Closes the zip file that is the `root` of a `zipfile.Path`. `root` is not part of the
+    # `Traversable` protocol: a namespace package's `MultiplexedPath` has none, so this raises
+    # `AttributeError` for one, as in Chameleon.
     root = path.root  # ty: ignore[unresolved-attribute]
     if hasattr(root, 'close'):
         root.close()
+
+
+class Registry(dict[tuple[Any, ...], Any]):
+    """The templates a loader has loaded. Other threads may load more while it is copied."""
+
+    __slots__ = ()
+
+    def __copy__(self) -> Registry:
+        return Registry(self.copy())
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Registry:
+        registry = Registry()
+        # First: a template's own loader may be this one.
+        memo[id(self)] = registry
+        # Copied in one step, then item by item.
+        registry.update(copy.deepcopy(self.copy(), memo))
+        return registry
 
 
 class TemplateLoader:
@@ -131,7 +148,7 @@ class TemplateLoader:
         if default_extension is not None:
             self.default_extension = '.' + default_extension.lstrip('.')
         self.search_path = paths
-        self.registry = {}
+        self.registry = Registry()
         self.kwargs = kwargs
 
     @cache

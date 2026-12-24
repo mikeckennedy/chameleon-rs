@@ -5,15 +5,14 @@ A partial is a template file rendered inside another template, with its own smal
 chameleon-rs has partials built in. Every template can call [render_partial](../reference/render_partial.md#chameleon_rs.render_partial), with nothing to register or pass in:
 
 ``` html
-
+<div tal:repeat="video videos">
   ${render_partial('shared/partials/video_card.pt', video=video, show_date=True)}
-
+</div>
 ```
 
 `render_partial(path, **kwargs)` renders the template at `path` with `kwargs` as its variables, and inserts the result unescaped. Written as a whole `${...}` expression, as above, it doesn't make a Python call at all: the partial renders as a native frame of the page. That makes a listing of partials about 10x faster than Chameleon with chameleon_partials.
 
-
-# Tell chameleon-rs where templates live
+## Tell chameleon-rs where templates live
 
 ``` python
 import chameleon_rs
@@ -23,8 +22,7 @@ chameleon_rs.configure(template_folder=template_folder)
 
 Call it once at startup. See [Configuration](configuration.md) for its other options.
 
-
-# How a path is found
+## How a path is found
 
 By default, [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) looks for the path in these places, in order:
 
@@ -32,7 +30,13 @@ By default, [render_partial](../reference/render_partial.md#chameleon_rs.render_
 2.  The calling template's search path: the folders of the [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) that loaded it.
 3.  The calling template's own folder, then each folder above it, up to the root of its template tree.
 
-The root is the configured template folder (for partials or for a framework integration, whatever the folder is named) or the loader search path entry that holds the calling template. With nothing configured, it is the nearest folder named `templates` whose parent is a Python package, as in a Pyramid app (`myapp/templates/`, next to `myapp/__init__.py`). With none of these, only the template's own folder is searched.
+The root is the outermost of these folders that holds the calling template:
+
+- The configured template folder, for partials or for a framework integration, whatever the folder is named.
+- A folder in the loader's search path.
+- The nearest folder named `templates` whose parent is a Python package, as in a Pyramid app (`myapp/templates/`, next to `myapp/__init__.py`).
+
+So if you configure `myapp/templates/site`, partials in the rest of `myapp/templates` are found too. With none of these, only the template's own folder is searched.
 
 The search never leaves that tree: a path that would end up outside it, through `..` or because it is absolute, is not found there. The configured folder is held to the same rule, and a `package:path` spec is refused there too, as chameleon_partials does from 0.2.1. That way a file outside your templates, such as one in a parent folder or a system file, is never compiled as a template.
 
@@ -49,7 +53,6 @@ templates/
     └── row.pt       ${render_partial('shared/badge.pt', label='admin')}
 ```
 
-
 ``` python
 import chameleon_rs
 from chameleon_rs import PageTemplateLoader
@@ -60,18 +63,15 @@ templates = PageTemplateLoader([template_folder])
 print(templates['admin/users/list.pt'](users=['ada', 'grace']))
 ```
 
-
     <table>
-      <tr><td>ada</td><td>admin</td></tr><tr><td>grace</td><td>admin</td></tr>
+      <tr><td>ada</td><td><span class="badge">admin</span></td></tr><tr><td>grace</td><td><span class="badge">admin</span></td></tr>
     </table>
-
 
 `row.pt` isn't in the template folder's root, so it's found next to `list.pt`. `shared/badge.pt` is found in the template folder.
 
 Each resolution is cached until the configuration changes, so the search happens once per path and calling template.
 
-
-## chameleon_partials' lookup: `partial_search='registered'`
+### chameleon_partials' lookup: `partial_search='registered'`
 
 chameleon_partials resolves every path against the registered folder only, and treats any other path as an error. To get exactly that behaviour:
 
@@ -81,8 +81,7 @@ chameleon_rs.configure(partial_search='registered')
 
 The default only differs from chameleon_partials where chameleon_partials would raise, so templates that work there work the same way here.
 
-
-# What a partial sees
+## What a partial sees
 
 A partial sees only the keyword arguments you pass it, plus [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) itself. It doesn't see the calling template's variables. Pass what it needs explicitly:
 
@@ -90,25 +89,20 @@ A partial sees only the keyword arguments you pass it, plus [render_partial](../
 ${render_partial('shared/user_card.pt', user=user, is_admin=is_admin)}
 ```
 
-
-# Calling it from Python
+## Calling it from Python
 
 [chameleon_rs.render_partial](../reference/render_partial.md#chameleon_rs.render_partial) renders a partial from Python code: in a view that returns an HTMX fragment, in an email builder, or in a test. It returns an [HTML](../reference/partials.HTML.md#chameleon_rs.partials.HTML) object. Its `html_text` attribute is the markup, and its `__html__` method means a template inserts it without escaping:
-
 
 ``` python
 fragment = chameleon_rs.render_partial('shared/badge.pt', label='new')
 print(type(fragment).__name__, repr(fragment.html_text))
 ```
 
-
-    HTML 'new'
-
+    HTML '<span class="badge">new</span>'
 
 From Python there's no calling template, so the path is looked up in the configured folder only. If no folder is configured, it raises [chameleon_rs.partials.PartialsException](../reference/partials.PartialsException.md#chameleon_rs.partials.PartialsException).
 
-
-# chameleon_partials' API
+## chameleon_partials' API
 
 `chameleon_rs.partials` is also chameleon_partials' API, so code written for it keeps working. With [chameleon_rs.compat.install()](../reference/compat.install.md#chameleon_rs.compat.install), `import chameleon_partials` gives this module.
 

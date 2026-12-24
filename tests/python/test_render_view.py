@@ -10,6 +10,7 @@ import inspect
 from pathlib import Path
 from typing import Any
 
+import chameleon_rs
 import pytest
 from chameleon_rs import _native
 from chameleon_rs.exc import has_native_state
@@ -118,6 +119,31 @@ def test_the_request_reaches_native_and_python_partials(tmp_path: Path):
     )
     page = PageTemplateFile(str(tmp_path / 'page.pt'))
     assert _native.render_view(page, {}, Req()) == '<main><a>/p<b>/p</b></a><i><a>/p<b>/p</b></a></i></main>'
+    assert _native.current_request() is None
+
+
+def test_the_request_is_current_while_a_concurrent_value_is_written():
+    # Its text is written once the page's own render is done.
+    seen: list[Any] = []
+
+    class Fragment:
+        def __html__(self) -> str:
+            seen.append(_native.current_request())
+            return '<b/>'
+
+    @chameleon_rs.concurrent
+    async def fragment() -> Fragment:
+        await asyncio.sleep(0)
+        return Fragment()
+
+    page = PageTemplate('<p>${fragment()}${fragment()}</p>')
+    req = Req()
+
+    async def main() -> Any:
+        return await _native.render_view(page, {'fragment': fragment}, req, run_async=True, concurrent=True)
+
+    assert asyncio.run(main()) == '<p><b/><b/></p>'
+    assert seen == [req, req]
     assert _native.current_request() is None
 
 

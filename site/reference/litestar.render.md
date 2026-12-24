@@ -1,10 +1,10 @@
-## litestar.render()
-
+# litestar.render()
 
 Renders a template (path relative to the template folder) to a `str`.
 
-
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L651-L656)
 
 ``` python
 litestar.render(
@@ -13,5 +13,4 @@ litestar.render(
 )
 ```
 
-
-Raises [chameleon_rs.web.TemplateError](web.TemplateError.md#chameleon_rs.web.TemplateError) if nothing is configured.
+Raises [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError) if nothing is configured.

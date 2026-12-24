@@ -1,14 +1,18 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/reference/">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in…">
 
-<title>API Reference – chameleon-rs | chameleon-rs</title>
+<title>API Reference | chameleon-rs</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareSourceCode", "name": "chameleon-rs", "description": "Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations.", "codeRepository": "https://github.com/mikeckennedy/chameleon-rs", "license": "LicenseRef-Chameleon", "url": "https://mkennedy.codes/docs/chameleon-rs", "documentation": "https://mkennedy.codes/docs/chameleon-rs", "programmingLanguage": {"@type": "ComputerLanguage", "name": "Python"}}</script>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -45,10 +49,10 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -78,44 +82,37 @@ ul.task-list li input[type="checkbox"] {
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/reference/">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/reference/">
+<link rel="alternate" type="text/markdown" href="index.md">
 
 
-  <meta name="description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in...">
-  <script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareSourceCode",
-  "name": "chameleon-rs",
-  "description": "Chameleon templates, modernized: a Rust engine that runs Chameleon templates unchanged, several times faster, with async rendering and built-in framework integrations.",
-  "license": "LicenseRef-Chameleon",
-  "url": "https://mkennedy.codes/docs/chameleon-rs",
-  "documentation": "https://mkennedy.codes/docs/chameleon-rs",
-  "programmingLanguage": {
-    "@type": "ComputerLanguage",
-    "name": "Python"
-  }
-}
-</script>
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="API Reference – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/reference/">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="API Reference – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="API Reference | chameleon-rs">
+<meta property="og:description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in…">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="API Reference | chameleon-rs">
+<meta name="twitter:description" content="The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in…">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
-<body class="gd-ref-sidebar nav-sidebar floating nav-fixed doc-reference quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<body class="nav-sidebar floating nav-fixed doc-reference doc-py-reference quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
 
 <div id="quarto-search-results"></div>
   <header id="quarto-header" class="headroom fixed-top">
@@ -127,7 +124,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -158,15 +155,14 @@ ul.task-list li input[type="checkbox"] {
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -174,7 +170,7 @@ ul.task-list li input[type="checkbox"] {
       <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
         <i class="bi bi-layout-text-sidebar-reverse"></i>
       </button>
-        <h1 class="quarto-secondary-nav-title no-breadcrumbs gd-ref-title"><span class="gd-ref-title-prefix">API</span><span class="gd-ref-title-sep">/</span><span class="gd-ref-title-name">Index</span></h1>
+        <h1 class="quarto-secondary-nav-title no-breadcrumbs">API Reference</h1>
         <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
         </a>
     </div>
@@ -187,685 +183,14 @@ ul.task-list li input[type="checkbox"] {
     <div class="sidebar-menu-container"> 
     <ul class="list-unstyled mt-1">
         <li class="sidebar-item">
-  <div class="sidebar-item-container" style="padding-bottom: 0.5rem; padding-top: 0.25rem;"> 
-  <a href="../reference/index.html" style="font-family: &quot;Open Sans&quot;, -apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, Roboto, &quot;Helvetica Neue&quot;, Arial, sans-serif;" class="sidebar-item-text sidebar-link active">
+  <div class="sidebar-item-container"> 
+  <a href="../reference/index.html" class="sidebar-item-text sidebar-link active">
  <span class="menu-text">API Index</span></a>
   </div>
 </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" aria-controls="quarto-sidebar-section-1" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-1-label">Templates</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-1" aria-labelledby="quarto-sidebar-section-1-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">PageTemplate</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplateFile.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">PageTemplateFile</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTextTemplate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">PageTextTemplate</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTextTemplateFile.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">PageTextTemplateFile</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplateLoader.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">PageTemplateLoader</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" aria-controls="quarto-sidebar-section-2" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-2-label">PageTemplate Methods</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-2" aria-labelledby="quarto-sidebar-section-2-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.__getitem__.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-method">PageTemplate.__getitem__()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.engine.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-attribute doc-label doc-label-property">PageTemplate.engine</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.expression_parser.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-attribute doc-label doc-label-property">PageTemplate.expression_parser</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.builtins.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-attribute doc-label doc-label-property">PageTemplate.builtins</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.parse.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-method">PageTemplate.parse()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.include.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-attribute doc-label doc-label-property">PageTemplate.include</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-method">PageTemplate.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.render_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-method">PageTemplate.render_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/PageTemplate.digest.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-method">PageTemplate.digest()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" aria-controls="quarto-sidebar-section-3" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-3-label">Configuration</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-3" aria-labelledby="quarto-sidebar-section-3-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/core_version.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">core_version()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-4" aria-controls="quarto-sidebar-section-4" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-4-label">Async</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/concurrent.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">concurrent()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-5" aria-controls="quarto-sidebar-section-5" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-5-label">Partials</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-5" aria-labelledby="quarto-sidebar-section-5-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/render_partial.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-attribute doc-label doc-label-constant">render_partial</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.register_extensions.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">partials.register_extensions()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.extend_model.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">partials.extend_model()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">partials.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.PartialRenderer.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">partials.PartialRenderer</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.HTML.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">partials.HTML</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/partials.PartialsException.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">partials.PartialsException</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-6" aria-controls="quarto-sidebar-section-6" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-6-label">Flask and Quart</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-6" aria-labelledby="quarto-sidebar-section-6-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.global_init.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.global_init()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.template.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.template()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.response.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.response()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.not_found.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.not_found()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/flask.check_views.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">flask.check_views()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-7" aria-controls="quarto-sidebar-section-7" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-7-label">FastAPI</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-7" aria-labelledby="quarto-sidebar-section-7-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.global_init.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.global_init()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.template.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.template()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.render_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">fastapi.render_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.response.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.response()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.response_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">fastapi.response_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.not_found.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.not_found()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.generic_error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.generic_error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/fastapi.check_views.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">fastapi.check_views()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-8" aria-controls="quarto-sidebar-section-8" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-8-label">Starlette</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-8" aria-labelledby="quarto-sidebar-section-8-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.Templates.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">starlette.Templates</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.global_init.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.global_init()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.template.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.template()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.render_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">starlette.render_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.response.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.response()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.response_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">starlette.response_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.not_found.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.not_found()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.generic_error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.generic_error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/starlette.check_views.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">starlette.check_views()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-9" aria-controls="quarto-sidebar-section-9" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-9-label">Robyn</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-9" aria-labelledby="quarto-sidebar-section-9-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.global_init.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.global_init()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.template.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.template()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.render_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">robyn.render_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.response.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.response()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.response_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">robyn.response_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.not_found.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.not_found()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.generic_error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.generic_error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.check_views.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">robyn.check_views()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/robyn.ChameleonTemplate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">robyn.ChameleonTemplate</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-10" aria-controls="quarto-sidebar-section-10" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-10-label">Litestar</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-10" aria-labelledby="quarto-sidebar-section-10-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.ChameleonEngine.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">litestar.ChameleonEngine</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.ChameleonTemplate.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">litestar.ChameleonTemplate</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.Template.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.template()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.configure.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.configure()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.global_init.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.global_init()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.render.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.render()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.render_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">litestar.render_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.response.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.response()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.response_async.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-async">litestar.response_async()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.not_found.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.not_found()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.generic_error.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.generic_error()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.clear.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.clear()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/litestar.check_views.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">litestar.check_views()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-11" aria-controls="quarto-sidebar-section-11" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-11-label">Errors and web helpers</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-11" aria-labelledby="quarto-sidebar-section-11-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/TemplateError.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-exception">TemplateError</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.TemplateError.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-exception">web.TemplateError</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.ErrorPage.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">web.ErrorPage</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.NotFound.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">web.NotFound</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.TemplateNotFound.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-exception">web.TemplateNotFound</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.DecoratorOrderError.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-class">web.DecoratorOrderError</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/web.model_of.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">web.model_of()</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <button type="button" class="sidebar-item-text sidebar-item-toggle sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-12" aria-controls="quarto-sidebar-section-12" aria-expanded="true">
- <span class="menu-text" id="quarto-sidebar-section-12-label">Compatibility</span><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
-      </div>
-      <ul id="quarto-sidebar-section-12" aria-labelledby="quarto-sidebar-section-12-label" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/compat.install.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">compat.install()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/shadow.install.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">shadow.install()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/shadow.uninstall.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-function doc-label doc-label-function">shadow.uninstall()</span></span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/shadow.ShadowDifference.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text"><span class="doc-object-name doc-class doc-label doc-label-dataclass">shadow.ShadowDifference</span></span></a>
-  </div>
-</li>
-      </ul>
-  </li>
     </ul>
     </div>
+<script src="gd-sidebar-reference.js" data-page="reference/index.html"></script>
 </nav>
 <div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
@@ -873,9 +198,8 @@ ul.task-list li input[type="checkbox"] {
         <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
     <h2 id="toc-title">On this page</h2>
    
-  <ul class="collapse">
+  <ul>
   <li><a href="#templates" id="toc-templates" class="nav-link active" data-scroll-target="#templates">Templates</a></li>
-  <li><a href="#pagetemplate-methods" id="toc-pagetemplate-methods" class="nav-link" data-scroll-target="#pagetemplate-methods">PageTemplate Methods</a></li>
   <li><a href="#configuration" id="toc-configuration" class="nav-link" data-scroll-target="#configuration">Configuration</a></li>
   <li><a href="#async" id="toc-async" class="nav-link" data-scroll-target="#async">Async</a></li>
   <li><a href="#partials" id="toc-partials" class="nav-link" data-scroll-target="#partials">Partials</a></li>
@@ -894,7 +218,7 @@ ul.task-list li input[type="checkbox"] {
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">API Reference</h1>
+<h1 class="title d-none d-lg-block">API Reference</h1>
 </div>
 
 
@@ -915,7 +239,7 @@ ul.task-list li input[type="checkbox"] {
 <p>The public API of chameleon-rs. It mirrors Chameleon’s (PageTemplate, PageTemplateFile, PageTemplateLoader, …), plus async rendering, built-in partials, process-wide configuration (including Markdown) and the Flask/Quart, FastAPI, Starlette, Robyn and Litestar integrations.</p>
 </div>
 <section id="templates" class="level2 doc-group">
-<h2 class="doc-group">Templates</h2>
+<h2 class="doc-group anchored" data-anchor-id="templates">Templates</h2>
 <div class="doc-description">
 <p>Compile and render templates from strings, files and folders.</p>
 </div>
@@ -934,7 +258,7 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/PageTextTemplateFile.html#chameleon_rs.PageTextTemplateFile" class="doc-class doc-label doc-label-class">PageTextTemplateFile</a></dt>
 <dd>
-<p>File-based text template whose <code>render()</code> returns <code>bytes</code> (UTF-8 by default).</p>
+<p>File-based text template whose <code>render()</code> returns <code>bytes</code>, as Chameleon’s does.</p>
 </dd>
 <dt><a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="doc-class doc-label doc-label-class">PageTemplateLoader</a></dt>
 <dd>
@@ -942,52 +266,8 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 </dl>
 </section>
-<section id="pagetemplate-methods" class="level2 doc-group">
-<h2 class="doc-group">PageTemplate Methods</h2>
-<div class="doc-description">
-<p>Methods for the PageTemplate class</p>
-</div>
-<dl>
-<dt><a href="../reference/PageTemplate.__getitem__.html#chameleon_rs.PageTemplate.__getitem__" class="doc-function doc-label doc-label-method">PageTemplate.__getitem__()</a></dt>
-<dd>
-
-</dd>
-<dt><a href="../reference/PageTemplate.engine.html#chameleon_rs.PageTemplate.engine" class="doc-attribute doc-label doc-label-property">PageTemplate.engine</a></dt>
-<dd>
-<p>Chameleon’s expression engine factory for this template’s expression types.</p>
-</dd>
-<dt><a href="../reference/PageTemplate.expression_parser.html#chameleon_rs.PageTemplate.expression_parser" class="doc-attribute doc-label doc-label-property">PageTemplate.expression_parser</a></dt>
-<dd>
-<p>Chameleon’s parser for this template’s <code>expression_types</code> and <code>default_expression</code>.</p>
-</dd>
-<dt><a href="../reference/PageTemplate.builtins.html#chameleon_rs.PageTemplate.builtins" class="doc-attribute doc-label doc-label-property">PageTemplate.builtins</a></dt>
-<dd>
-<p>The template builtins: names every expression can use (overridden by render keywords).</p>
-</dd>
-<dt><a href="../reference/PageTemplate.parse.html#chameleon_rs.PageTemplate.parse" class="doc-function doc-label doc-label-method">PageTemplate.parse()</a></dt>
-<dd>
-
-</dd>
-<dt><a href="../reference/PageTemplate.include.html#chameleon_rs.PageTemplate.include" class="doc-attribute doc-label doc-label-property">PageTemplate.include</a></dt>
-<dd>
-<p>The whole template as a macro (<code>metal:use-macro="template"</code>).</p>
-</dd>
-<dt><a href="../reference/PageTemplate.render.html#chameleon_rs.PageTemplate.render" class="doc-function doc-label doc-label-method">PageTemplate.render()</a></dt>
-<dd>
-<p>Render template to string.</p>
-</dd>
-<dt><a href="../reference/PageTemplate.render_async.html#chameleon_rs.PageTemplate.render_async" class="doc-function doc-label doc-label-method">PageTemplate.render_async()</a></dt>
-<dd>
-<p>Render template to string, awaiting awaitable values (D9).</p>
-</dd>
-<dt><a href="../reference/PageTemplate.digest.html#chameleon_rs.PageTemplate.digest" class="doc-function doc-label doc-label-method">PageTemplate.digest()</a></dt>
-<dd>
-
-</dd>
-</dl>
-</section>
 <section id="configuration" class="level2 doc-group">
-<h2 class="doc-group">Configuration</h2>
+<h2 class="doc-group anchored" data-anchor-id="configuration">Configuration</h2>
 <div class="doc-description">
 <p>Process-wide settings for templates loaded by name, partials and Markdown.</p>
 </div>
@@ -996,6 +276,22 @@ ul.task-list li input[type="checkbox"] {
 <dd>
 <p>Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown).</p>
 </dd>
+<dt><a href="../reference/clear.html#chameleon_rs.clear" class="doc-function doc-label doc-label-function">clear()</a></dt>
+<dd>
+<p>Forgets everything <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> set, in every framework module and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>: folders and their settings, <code>partial_search</code> and the Markdown settings, as when the process started. For tests, which can call it between two configurations. A configuration stored in one Flask or Quart app (<code>chameleon_rs.flask.configure(app=...)</code>) stays with that app.</p>
+</dd>
+<dt><a href="../reference/MarkdownSetting.html#chameleon_rs.MarkdownSetting" class="doc-type-alias doc-label doc-label-typealias">MarkdownSetting</a></dt>
+<dd>
+<p><code>configure(markdown=...)</code>: <code>True</code> (<code>markdown:</code> with the defaults), <code>False</code> (none) or a mapping of profiles, prefix -&gt; <code>True</code> (the defaults) or options.</p>
+</dd>
+<dt><a href="../reference/MarkdownOptions.html#chameleon_rs.MarkdownOptions" class="doc-class doc-label doc-label-typeddict">MarkdownOptions</a></dt>
+<dd>
+<p>The options of a <code>markdown:</code> profile, as <code>configure(markdown={prefix: options})</code> takes them (see the docs); a key left out keeps its default.</p>
+</dd>
+<dt><a href="../reference/MarkdownExtensions.html#chameleon_rs.MarkdownExtensions" class="doc-class doc-label doc-label-typeddict">MarkdownExtensions</a></dt>
+<dd>
+<p>The extensions of a <code>markdown:</code> profile (all on by default).</p>
+</dd>
 <dt><a href="../reference/core_version.html#chameleon_rs.core_version" class="doc-function doc-label doc-label-function">core_version()</a></dt>
 <dd>
 <p>Version of the Rust core, for bug reports and for checking which build is loaded.</p>
@@ -1003,19 +299,19 @@ ul.task-list li input[type="checkbox"] {
 </dl>
 </section>
 <section id="async" class="level2 doc-group">
-<h2 class="doc-group">Async</h2>
+<h2 class="doc-group anchored" data-anchor-id="async">Async</h2>
 <div class="doc-description">
 <p>Opt-in concurrency for render_async. See also PageTemplate.render_async.</p>
 </div>
 <dl>
 <dt><a href="../reference/concurrent.html#chameleon_rs.concurrent" class="doc-function doc-label doc-label-function">concurrent()</a></dt>
 <dd>
-<p>Marks an async helper so that an asynchronous render awaits its calls concurrently</p>
+<p>Marks an async helper so that an asynchronous render awaits its calls concurrently (see the module docs).</p>
 </dd>
 </dl>
 </section>
 <section id="partials" class="level2 doc-group">
-<h2 class="doc-group">Partials</h2>
+<h2 class="doc-group anchored" data-anchor-id="partials">Partials</h2>
 <div class="doc-description">
 <p>Render one template inside another. Also chameleon_partials’ API.</p>
 </div>
@@ -1026,91 +322,95 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/partials.register_extensions.html#chameleon_rs.partials.register_extensions" class="doc-function doc-label doc-label-function">partials.register_extensions()</a></dt>
 <dd>
-<p>chameleon_partials’ setup call: configures the folder <code>render_partial</code> uses (only</p>
+<p>chameleon_partials’ setup call: configures the folder <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> uses (only that; <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> also configures the framework integrations). A second call is ignored unless <code>cache_init</code> is false. Raises <a href="../reference/partials.PartialsException.html#chameleon_rs.partials.PartialsException" class="gdls-link gdls-code">PartialsException</a> for a missing folder.</p>
 </dd>
 <dt><a href="../reference/partials.extend_model.html#chameleon_rs.partials.extend_model" class="doc-function doc-label doc-label-function">partials.extend_model()</a></dt>
 <dd>
-<p>Adds <code>render_partial</code> to a view model (chameleon_partials’ helper; not needed with the</p>
+<p>Adds <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> to a view model (chameleon_partials’ helper; not needed with the built-in, which every template has). Returns the model (a new dict for <code>None</code>).</p>
 </dd>
 <dt><a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="doc-function doc-label doc-label-function">partials.clear()</a></dt>
 <dd>
-<p>Forgets the folder partials use, for tests.</p>
-</dd>
-<dt><a href="../reference/partials.PartialRenderer.html#chameleon_rs.partials.PartialRenderer" class="doc-class doc-label doc-label-class">partials.PartialRenderer</a></dt>
-<dd>
-<p>Renders a partial template by path and returns an <code>HTML</code> object.</p>
+<p>Forgets the folder partials use. <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything.</p>
 </dd>
 <dt><a href="../reference/partials.HTML.html#chameleon_rs.partials.HTML" class="doc-class doc-label doc-label-class">partials.HTML</a></dt>
 <dd>
-<p>Rendered markup, as <code>render_partial</code> returns it from Python: <code>__html__</code> gives the</p>
-</dd>
-<dt><a href="../reference/partials.PartialsException.html#chameleon_rs.partials.PartialsException" class="doc-class doc-label doc-label-class">partials.PartialsException</a></dt>
-<dd>
-<p>Raised when partials are configured or used incorrectly: registering a folder that does</p>
+<p>Rendered markup, as <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> returns it from Python: <code>__html__</code> gives the text (<code>html_text</code>), so a template inserts it without escaping.</p>
 </dd>
 </dl>
 </section>
 <section id="flask-and-quart" class="level2 doc-group">
-<h2 class="doc-group">Flask and Quart</h2>
+<h2 class="doc-group anchored" data-anchor-id="flask-and-quart">Flask and Quart</h2>
 <div class="doc-description">
 <p>chameleon-flask’s API, built in. Imports Flask only when imported itself.</p>
 </div>
 <dl>
 <dt><a href="../reference/flask.configure.html#chameleon_rs.flask.configure" class="doc-function doc-label doc-label-function">flask.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load: for the whole process (the same as</p>
+<p>Configures where templates live and how they load: for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>), or, with <code>app</code>, for that Flask app’s views only (stored in <code>app.extensions['chameleon_rs']</code>; a <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> called from Python code still uses the process-wide folder). Settings left out keep their current values, and with only <code>app</code> given nothing is stored: the app’s views keep following the process-wide configuration.</p>
 </dd>
 <dt><a href="../reference/flask.global_init.html#chameleon_rs.flask.global_init" class="doc-function doc-label doc-label-function">flask.global_init()</a></dt>
 <dd>
-<p>chameleon-flask’s setup call: configures the views’ templates only (partials keep their</p>
+<p>chameleon-flask’s setup call: configures the views’ templates only (partials keep their own folder, from <a href="../reference/partials.register_extensions.html#chameleon_rs.partials.register_extensions" class="gdls-link gdls-code">register_extensions</a>). With <code>cache_init</code> (the default) a call after the views’ folder is configured does nothing. <code>app</code>: check that app’s views before its first request, as <code>configure(app=...)</code> does (the settings stay process-wide; <code>check_order=False</code> turns the check off).</p>
 </dd>
 <dt><a href="../reference/flask.template.html#chameleon_rs.flask.template" class="doc-function doc-label doc-label-function">flask.template()</a></dt>
 <dd>
-<p>Decorates a Flask or Quart view (sync or async) to render a template with what it</p>
+<p>Decorates a Flask or Quart view (sync or async) to render a template with what it returns: bare (<code>@template</code>), <code>@template()</code> or <code>@template('home/index.pt', content_type=..., status_code=...)</code>. See the module docs.</p>
 </dd>
 <dt><a href="../reference/flask.render.html#chameleon_rs.flask.render" class="doc-function doc-label doc-label-function">flask.render()</a></dt>
 <dd>
 <p>Renders a template (path relative to the template folder) to a <code>str</code>.</p>
 </dd>
+<dt><a href="../reference/flask.render_async.html#chameleon_rs.flask.render_async" class="doc-function doc-label doc-label-async">flask.render_async()</a></dt>
+<dd>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
+</dd>
 <dt><a href="../reference/flask.response.html#chameleon_rs.flask.response" class="doc-function doc-label doc-label-function">flask.response()</a></dt>
 <dd>
-<p>Renders a template to a <code>flask.Response</code>. (Unlike <code>@template</code>, <code>mimetype</code> is not a</p>
+<p>Renders a template to a <code>flask.Response</code>. (Unlike <code>@template</code>, <code>mimetype</code> is not a keyword here: as in chameleon-flask, every other keyword goes to the model.)</p>
+</dd>
+<dt><a href="../reference/flask.response_async.html#chameleon_rs.flask.response_async" class="doc-function doc-label doc-label-async">flask.response_async()</a></dt>
+<dd>
+<p><code>response</code> as a coroutine, rendering with <code>render_async</code>.</p>
 </dd>
 <dt><a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="doc-function doc-label doc-label-function">flask.not_found()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> view with a 404 page: <code>template_file</code></p>
+<p>Ends the current <code>@template</code> view with a 404 page: <code>template_file</code> (<code>errors/404.pt</code> by default; <code>four04template_file=</code> is chameleon-flask’s name for it) rendered with <code>template_data</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/flask.error.html#chameleon_rs.flask.error" class="doc-function doc-label doc-label-function">flask.error()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> view with an error page: <code>template_file</code> rendered with</p>
+<p>Ends the current <code>@template</code> view with an error page: <code>template_file</code> rendered with <code>template_data</code> and <code>status_code</code>, as <code>text/html</code>.</p>
+</dd>
+<dt><a href="../reference/flask.generic_error.html#chameleon_rs.flask.generic_error" class="doc-function doc-label doc-label-function">flask.generic_error()</a></dt>
+<dd>
+<p>fastapi-chameleon’s name and signature for <code>error()</code>.</p>
 </dd>
 <dt><a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="doc-function doc-label doc-label-function">flask.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <code>configure()</code> /</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/flask.check_views.html#chameleon_rs.flask.check_views" class="doc-function doc-label doc-label-function">flask.check_views()</a></dt>
 <dd>
-<p>Raises <code>chameleon_rs.web.DecoratorOrderError</code> if a route of <code>app</code> (blueprints</p>
+<p>Raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a> if a route of <code>app</code> (blueprints included) calls a view that <code>@template</code> wrapped after the route registered it. Runs by itself before the app’s first request, for an app given to <code>configure(app=...)</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="fastapi" class="level2 doc-group">
-<h2 class="doc-group">FastAPI</h2>
+<h2 class="doc-group anchored" data-anchor-id="fastapi">FastAPI</h2>
 <div class="doc-description">
 <p>fastapi-chameleon’s API, built in. Imports FastAPI only when imported itself.</p>
 </div>
 <dl>
 <dt><a href="../reference/fastapi.configure.html#chameleon_rs.fastapi.configure" class="doc-function doc-label doc-label-function">fastapi.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load, for the whole process (the same as</p>
+<p>Configures where templates live and how they load, for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>). Settings left out keep their current values.</p>
 </dd>
 <dt><a href="../reference/fastapi.global_init.html#chameleon_rs.fastapi.global_init" class="doc-function doc-label doc-label-function">fastapi.global_init()</a></dt>
 <dd>
-<p>fastapi-chameleon’s setup call: configures the views’ templates only (partials keep</p>
+<p>fastapi-chameleon’s setup call: configures the views’ templates only (partials keep their own folder, from <a href="../reference/partials.register_extensions.html#chameleon_rs.partials.register_extensions" class="gdls-link gdls-code">register_extensions</a>). With <code>cache_init</code> (the default) a call after the views’ folder is configured does nothing. <code>app</code>: check that app’s views when it starts, as <code>configure(app=...)</code> does (<code>check_order=False</code> turns the check off).</p>
 </dd>
 <dt><a href="../reference/fastapi.template.html#chameleon_rs.fastapi.template" class="doc-function doc-label doc-label-function">fastapi.template()</a></dt>
 <dd>
-<p>Decorates a FastAPI view (sync or async) to render a template with what it returns:</p>
+<p>Decorates a FastAPI view (sync or async) to render a template with what it returns: bare (<code>@template</code>), <code>@template()</code> or <code>@template('home/index.pt', mimetype=..., status_code=...)</code>. Place it below the route decorator. See the module docs.</p>
 </dd>
 <dt><a href="../reference/fastapi.render.html#chameleon_rs.fastapi.render" class="doc-function doc-label doc-label-function">fastapi.render()</a></dt>
 <dd>
@@ -1118,11 +418,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/fastapi.render_async.html#chameleon_rs.fastapi.render_async" class="doc-function doc-label doc-label-async">fastapi.render_async()</a></dt>
 <dd>
-<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable</p>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
 </dd>
 <dt><a href="../reference/fastapi.response.html#chameleon_rs.fastapi.response" class="doc-function doc-label doc-label-function">fastapi.response()</a></dt>
 <dd>
-<p>Renders a template to a <code>fastapi.Response</code>. (As in fastapi-chameleon, every keyword</p>
+<p>Renders a template to a <code>fastapi.Response</code>. (As in fastapi-chameleon, every keyword but <code>mimetype</code> and <code>status_code</code> goes to the model.)</p>
 </dd>
 <dt><a href="../reference/fastapi.response_async.html#chameleon_rs.fastapi.response_async" class="doc-function doc-label doc-label-async">fastapi.response_async()</a></dt>
 <dd>
@@ -1130,11 +430,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/fastapi.not_found.html#chameleon_rs.fastapi.not_found" class="doc-function doc-label doc-label-function">fastapi.not_found()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> view with a 404 page: <code>template_file</code></p>
+<p>Ends the current <code>@template</code> view with a 404 page: <code>template_file</code> (<code>errors/404.pt</code> by default; <code>four04template_file=</code> is fastapi-chameleon’s name for it) rendered with <code>template_data</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/fastapi.error.html#chameleon_rs.fastapi.error" class="doc-function doc-label doc-label-function">fastapi.error()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> view with an error page: <code>template_file</code> rendered with</p>
+<p>Ends the current <code>@template</code> view with an error page: <code>template_file</code> rendered with <code>template_data</code> and <code>status_code</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/fastapi.generic_error.html#chameleon_rs.fastapi.generic_error" class="doc-function doc-label doc-label-function">fastapi.generic_error()</a></dt>
 <dd>
@@ -1142,16 +442,16 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/fastapi.clear.html#chameleon_rs.fastapi.clear" class="doc-function doc-label doc-label-function">fastapi.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <code>configure()</code> /</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/fastapi.check_views.html#chameleon_rs.fastapi.check_views" class="doc-function doc-label doc-label-function">fastapi.check_views()</a></dt>
 <dd>
-<p>Raises <code>chameleon_rs.web.DecoratorOrderError</code> if a route of <code>app</code> (sub-routers and</p>
+<p>Raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a> if a route of <code>app</code> (sub-routers and mounted apps included) calls a view that <code>@template</code> wrapped after the route registered it. Runs by itself when the app starts, for an app given to <code>configure(app=...)</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="starlette" class="level2 doc-group">
-<h2 class="doc-group">Starlette</h2>
+<h2 class="doc-group anchored" data-anchor-id="starlette">Starlette</h2>
 <div class="doc-description">
 <p>Jinja2Templates’ API for chameleon-rs, and the decorator API. Imports Starlette only when imported itself.</p>
 </div>
@@ -1162,15 +462,15 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.configure.html#chameleon_rs.starlette.configure" class="doc-function doc-label doc-label-function">starlette.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load, for the whole process (the same as</p>
+<p>Configures where templates live and how they load, for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for views, <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> without a directory and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>). Settings left out keep their current values.</p>
 </dd>
 <dt><a href="../reference/starlette.global_init.html#chameleon_rs.starlette.global_init" class="doc-function doc-label doc-label-function">starlette.global_init()</a></dt>
 <dd>
-<p>fastapi-chameleon’s setup call, for Starlette: configures the views’ templates only</p>
+<p>fastapi-chameleon’s setup call, for Starlette: configures the views’ templates only (partials keep their own folder). With <code>cache_init</code> (the default) a call after the views’ folder is configured does nothing. <code>app</code>: check that app’s views when it starts, as <code>configure(app=...)</code> does.</p>
 </dd>
 <dt><a href="../reference/starlette.template.html#chameleon_rs.starlette.template" class="doc-function doc-label doc-label-function">starlette.template()</a></dt>
 <dd>
-<p>Decorates a Starlette endpoint (a function, or a method of an <code>HTTPEndpoint</code> class;</p>
+<p>Decorates a Starlette endpoint (a function, or a method of an <code>HTTPEndpoint</code> class; sync or async) to render a template with what it returns: bare (<code>@template</code>), <code>@template()</code> or <code>@template('home/index.pt', content_type=..., status_code=...)</code>. The template also gets <code>request</code> and <code>url_for</code>. See the module docs.</p>
 </dd>
 <dt><a href="../reference/starlette.render.html#chameleon_rs.starlette.render" class="doc-function doc-label doc-label-function">starlette.render()</a></dt>
 <dd>
@@ -1178,11 +478,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.render_async.html#chameleon_rs.starlette.render_async" class="doc-function doc-label doc-label-async">starlette.render_async()</a></dt>
 <dd>
-<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable</p>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
 </dd>
 <dt><a href="../reference/starlette.response.html#chameleon_rs.starlette.response" class="doc-function doc-label doc-label-function">starlette.response()</a></dt>
 <dd>
-<p>Renders a template to an <code>HTMLResponse</code> (every keyword but <code>content_type</code> and</p>
+<p>Renders a template to an <code>HTMLResponse</code> (every keyword but <code>content_type</code> and <code>status_code</code> goes to the model, <code>mimetype</code> too, unlike in <code>@template</code>).</p>
 </dd>
 <dt><a href="../reference/starlette.response_async.html#chameleon_rs.starlette.response_async" class="doc-function doc-label doc-label-async">starlette.response_async()</a></dt>
 <dd>
@@ -1190,11 +490,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.not_found.html#chameleon_rs.starlette.not_found" class="doc-function doc-label doc-label-function">starlette.not_found()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> endpoint with a 404 page: <code>template_file</code> rendered with</p>
+<p>Ends the current <code>@template</code> endpoint with a 404 page: <code>template_file</code> rendered with <code>template_data</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/starlette.error.html#chameleon_rs.starlette.error" class="doc-function doc-label doc-label-function">starlette.error()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> endpoint with an error page: <code>template_file</code> rendered</p>
+<p>Ends the current <code>@template</code> endpoint with an error page: <code>template_file</code> rendered with <code>template_data</code> and <code>status_code</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/starlette.generic_error.html#chameleon_rs.starlette.generic_error" class="doc-function doc-label doc-label-function">starlette.generic_error()</a></dt>
 <dd>
@@ -1202,43 +502,43 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/starlette.clear.html#chameleon_rs.starlette.clear" class="doc-function doc-label doc-label-function">starlette.clear()</a></dt>
 <dd>
-<p>Forgets the views’ process-wide configuration, so a later <code>configure()</code> /</p>
+<p>Forgets the views’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/starlette.check_views.html#chameleon_rs.starlette.check_views" class="doc-function doc-label doc-label-function">starlette.check_views()</a></dt>
 <dd>
-<p>Raises <code>chameleon_rs.web.DecoratorOrderError</code> if a route of <code>app</code> (a Starlette app</p>
+<p>Raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a> if a route of <code>app</code> (a Starlette app or a <code>Router</code>; mounted apps, <code>Host</code> and <code>HTTPEndpoint</code> classes included) calls a view that <code>@template</code> wrapped after the route registered it. Runs by itself when the app starts, for an app given to <code>configure(app=...)</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="robyn" class="level2 doc-group">
-<h2 class="doc-group">Robyn</h2>
+<h2 class="doc-group anchored" data-anchor-id="robyn">Robyn</h2>
 <div class="doc-description">
 <p>chameleon-robyn’s API, built in. Imports Robyn only when imported itself.</p>
 </div>
 <dl>
 <dt><a href="../reference/robyn.configure.html#chameleon_rs.robyn.configure" class="doc-function doc-label doc-label-function">robyn.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load, for the whole process (the same as</p>
+<p>Configures where templates live and how they load, for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for handlers and for <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>). Settings left out keep their current values.</p>
 </dd>
 <dt><a href="../reference/robyn.global_init.html#chameleon_rs.robyn.global_init" class="doc-function doc-label doc-label-function">robyn.global_init()</a></dt>
 <dd>
-<p>chameleon-robyn’s setup call: configures the handlers’ templates only (partials keep</p>
+<p>chameleon-robyn’s setup call: configures the handlers’ templates only (partials keep their own folder, from <a href="../reference/partials.register_extensions.html#chameleon_rs.partials.register_extensions" class="gdls-link gdls-code">register_extensions</a>). With <code>cache_init</code> (the default) a call after the handlers’ folder is configured does nothing. <code>restricted_namespace=False</code> allows attributes such as Alpine.js’s <code>@click</code>. <code>app</code>: check that app’s handlers when it starts, as <code>configure(app=...)</code> does (<code>check_order=False</code> turns the check off).</p>
 </dd>
 <dt><a href="../reference/robyn.template.html#chameleon_rs.robyn.template" class="doc-function doc-label doc-label-function">robyn.template()</a></dt>
 <dd>
-<p>Decorates a Robyn route handler (sync or async) to render a template with what it</p>
+<p>Decorates a Robyn route handler (sync or async) to render a template with what it returns: bare (<code>@template</code>), <code>@template()</code> or <code>@template('home/index.pt', content_type=..., status_code=...)</code>. Place it below the route decorator. See the module docs.</p>
 </dd>
 <dt><a href="../reference/robyn.render.html#chameleon_rs.robyn.render" class="doc-function doc-label doc-label-function">robyn.render()</a></dt>
 <dd>
-<p>Renders a template (path relative to the template folder) to a <code>str</code> (no response):</p>
+<p>Renders a template (path relative to the template folder) to a <code>str</code> (no response): for emails, middleware, error handlers.</p>
 </dd>
 <dt><a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="doc-function doc-label doc-label-async">robyn.render_async()</a></dt>
 <dd>
-<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable</p>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
 </dd>
 <dt><a href="../reference/robyn.response.html#chameleon_rs.robyn.response" class="doc-function doc-label doc-label-function">robyn.response()</a></dt>
 <dd>
-<p>Renders a template into a <code>robyn.Response</code> with ``Content-Type: {content_type};</p>
+<p>Renders a template into a <code>robyn.Response</code> with <code>Content-Type: {content_type}; charset=utf-8</code>. (As in chameleon-robyn, every other keyword goes to the model.)</p>
 </dd>
 <dt><a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="doc-function doc-label doc-label-async">robyn.response_async()</a></dt>
 <dd>
@@ -1246,11 +546,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/robyn.not_found.html#chameleon_rs.robyn.not_found" class="doc-function doc-label doc-label-function">robyn.not_found()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> handler with a 404 page: <code>template_file</code></p>
+<p>Ends the current <code>@template</code> handler with a 404 page: <code>template_file</code> (<code>errors/404.pt</code> by default; <code>four04template_file=</code> is chameleon-robyn’s name for it) rendered as <code>text/html</code> with <code>message</code> (<code>'The URL resulted in a 404 response.'</code>) and <code>template_data</code>.</p>
 </dd>
 <dt><a href="../reference/robyn.error.html#chameleon_rs.robyn.error" class="doc-function doc-label doc-label-function">robyn.error()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> handler with an error page: <code>template_file</code> rendered as</p>
+<p>Ends the current <code>@template</code> handler with an error page: <code>template_file</code> rendered as <code>text/html</code> with <code>message</code> (<code>'The URL resulted in an error.'</code>), <code>template_data</code> and <code>status_code</code>.</p>
 </dd>
 <dt><a href="../reference/robyn.generic_error.html#chameleon_rs.robyn.generic_error" class="doc-function doc-label doc-label-function">robyn.generic_error()</a></dt>
 <dd>
@@ -1258,47 +558,47 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/robyn.clear.html#chameleon_rs.robyn.clear" class="doc-function doc-label doc-label-function">robyn.clear()</a></dt>
 <dd>
-<p>Forgets the handlers’ process-wide configuration, so a later <code>configure()</code> /</p>
+<p>Forgets the handlers’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/robyn.check_views.html#chameleon_rs.robyn.check_views" class="doc-function doc-label doc-label-function">robyn.check_views()</a></dt>
 <dd>
-<p>Raises <code>chameleon_rs.web.DecoratorOrderError</code> if a route of <code>app</code> (a Robyn app, with</p>
+<p>Raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a> if a route of <code>app</code> (a Robyn app, with the routes of the SubRouters it includes, or a SubRouter) calls a handler that <code>@template</code> wrapped after the route registered it. Runs by itself when the app starts, for an app given to <code>configure(app=...)</code>.</p>
 </dd>
 <dt><a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="doc-class doc-label doc-label-class">robyn.ChameleonTemplate</a></dt>
 <dd>
-<p>Chameleon templates through Robyn’s <code>TemplateInterface</code>, as its <code>JinjaTemplate</code>:</p>
+<p>Chameleon templates through Robyn’s <code>TemplateInterface</code>, as its <code>JinjaTemplate</code>: owns its own loader and needs no <code>global_init()</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="litestar" class="level2 doc-group">
-<h2 class="doc-group">Litestar</h2>
+<h2 class="doc-group anchored" data-anchor-id="litestar">Litestar</h2>
 <div class="doc-description">
 <p>Litestar’s template engine interface for chameleon-rs, and the decorator API. Imports Litestar only when imported itself.</p>
 </div>
 <dl>
 <dt><a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="doc-class doc-label doc-label-class">litestar.ChameleonEngine</a></dt>
 <dd>
-<p>Litestar’s <code>TemplateEngineProtocol</code> for chameleon-rs templates:</p>
+<p>Litestar’s <code>TemplateEngineProtocol</code> for chameleon-rs templates: <code>TemplateConfig(engine=ChameleonEngine, directory='templates')</code>.</p>
 </dd>
 <dt><a href="../reference/litestar.ChameleonTemplate.html#chameleon_rs.litestar.ChameleonTemplate" class="doc-class doc-label doc-label-class">litestar.ChameleonTemplate</a></dt>
 <dd>
-<p>A page template as Litestar’s <code>TemplateProtocol</code>: <code>render(**context)</code> renders it with</p>
+<p>A page template as Litestar’s <code>TemplateProtocol</code>: <code>render(**context)</code> renders it with the engine’s template callables bound to the context.</p>
 </dd>
 <dt><a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="doc-class doc-label doc-label-class">litestar.Template</a></dt>
 <dd>
-<p>Litestar’s <code>Template</code> response, served as <code>text/html</code> when Litestar cannot guess the</p>
+<p>Litestar’s <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response, served as <code>text/html</code> when the template’s name doesn’t say otherwise (<code>.pt</code>, which Litestar serves as <code>text/plain</code>, or as whatever the system’s MIME table calls it). An explicit <code>media_type</code> (here or on the route handler) wins, and names Litestar can guess (<code>.html</code>, <code>.xml</code>, <code>.txt</code>) keep their type.</p>
 </dd>
 <dt><a href="../reference/litestar.configure.html#chameleon_rs.litestar.configure" class="doc-function doc-label doc-label-function">litestar.configure()</a></dt>
 <dd>
-<p>Configures where templates live and how they load, for the whole process (the same as</p>
+<p>Configures where templates live and how they load, for the whole process (the same as <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a>: for handlers, <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine()</a> without a directory and <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>). Settings left out keep their current values.</p>
 </dd>
 <dt><a href="../reference/litestar.global_init.html#chameleon_rs.litestar.global_init" class="doc-function doc-label doc-label-function">litestar.global_init()</a></dt>
 <dd>
-<p>The other integrations’ setup call, for Litestar: configures the handlers’ templates only</p>
+<p>The other integrations’ setup call, for Litestar: configures the handlers’ templates only (partials keep their own folder). With <code>cache_init</code> (the default) a call after the handlers’ folder is configured does nothing. <code>app</code>: check that app’s handlers when it starts, as <code>configure(app=...)</code> does.</p>
 </dd>
-<dt><a href="litestar.template.qmd#chameleon_rs.litestar.template" class="doc-function doc-label doc-label-function">litestar.template()</a></dt>
+<dt><a href="../reference/litestar.template-function.html#chameleon_rs.litestar.template" class="doc-function doc-label doc-label-function">litestar.template()</a></dt>
 <dd>
-<p>Decorates a Litestar route handler function (sync or async; a <code>Controller</code> method too)</p>
+<p>Decorates a Litestar route handler function (sync or async; a <code>Controller</code> method too) to render a template with what it returns: bare (<code>@template</code>), <code>@template()</code> or <code>@template('home/index.pt', content_type=..., status_code=...)</code>. Place it below the route decorator. <code>status_code=None</code> (the default): the route’s, as for any Litestar response without one (200, 201 for <code>@post</code>, or <code>@get(..., status_code=...)</code>). The template also gets <code>request</code>, <code>csrf_input</code>, <code>url_for</code>, <code>csrf_token</code> and <code>url_for_static_asset</code>. See the module docs.</p>
 </dd>
 <dt><a href="../reference/litestar.render.html#chameleon_rs.litestar.render" class="doc-function doc-label doc-label-function">litestar.render()</a></dt>
 <dd>
@@ -1306,11 +606,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.render_async.html#chameleon_rs.litestar.render_async" class="doc-function doc-label doc-label-async">litestar.render_async()</a></dt>
 <dd>
-<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable</p>
+<p><code>render</code> as a coroutine: the template’s <code>render_async</code>, which awaits awaitable values where the template uses them (see <a href="../reference/chameleon_rs.PageTemplate.render_async.html" class="gdls-link gdls-code">PageTemplate.render_async</a>).</p>
 </dd>
 <dt><a href="../reference/litestar.response.html#chameleon_rs.litestar.response" class="doc-function doc-label doc-label-function">litestar.response()</a></dt>
 <dd>
-<p>Renders a template into a <code>litestar.Response</code> (every keyword but <code>content_type</code> and</p>
+<p>Renders a template into a <code>litestar.Response</code> (every keyword but <code>content_type</code> and <code>status_code</code> goes to the model, <code>mimetype</code> too, unlike in <code>@template</code>). <code>status_code=None</code>: the route’s (200, 201 for <code>@post</code>).</p>
 </dd>
 <dt><a href="../reference/litestar.response_async.html#chameleon_rs.litestar.response_async" class="doc-function doc-label doc-label-async">litestar.response_async()</a></dt>
 <dd>
@@ -1318,11 +618,11 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.not_found.html#chameleon_rs.litestar.not_found" class="doc-function doc-label doc-label-function">litestar.not_found()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> handler with a 404 page: <code>template_file</code> rendered with</p>
+<p>Ends the current <code>@template</code> handler with a 404 page: <code>template_file</code> rendered with <code>template_data</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/litestar.error.html#chameleon_rs.litestar.error" class="doc-function doc-label doc-label-function">litestar.error()</a></dt>
 <dd>
-<p>Ends the current <code>@template</code> handler with an error page: <code>template_file</code> rendered</p>
+<p>Ends the current <code>@template</code> handler with an error page: <code>template_file</code> rendered with <code>template_data</code> and <code>status_code</code>, as <code>text/html</code>.</p>
 </dd>
 <dt><a href="../reference/litestar.generic_error.html#chameleon_rs.litestar.generic_error" class="doc-function doc-label doc-label-function">litestar.generic_error()</a></dt>
 <dd>
@@ -1330,16 +630,16 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/litestar.clear.html#chameleon_rs.litestar.clear" class="doc-function doc-label doc-label-function">litestar.clear()</a></dt>
 <dd>
-<p>Forgets the handlers’ process-wide configuration, so a later <code>configure()</code> /</p>
+<p>Forgets the handlers’ process-wide folder and settings, so a later <code>global_init()</code> takes effect. The partials’ folder and the settings <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> makes for every template stay: <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> resets everything, between tests for example.</p>
 </dd>
 <dt><a href="../reference/litestar.check_views.html#chameleon_rs.litestar.check_views" class="doc-function doc-label doc-label-function">litestar.check_views()</a></dt>
 <dd>
-<p>Raises <code>chameleon_rs.web.DecoratorOrderError</code> if a route of <code>app</code> (a Litestar app or</p>
+<p>Raises <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">chameleon_rs.web.DecoratorOrderError</a> if a route of <code>app</code> (a Litestar app or a <code>Router</code>, controllers included) calls a handler function that <code>@template</code> wrapped without going through the wrapper. Runs by itself when the app starts, for an app given to <code>configure(app=...)</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="errors-and-web-helpers" class="level2 doc-group">
-<h2 class="doc-group">Errors and web helpers</h2>
+<h2 class="doc-group anchored" data-anchor-id="errors-and-web-helpers">Errors and web helpers</h2>
 <div class="doc-description">
 <p>Exceptions, and the pieces shared by the framework integrations.</p>
 </div>
@@ -1350,47 +650,91 @@ ul.task-list li input[type="checkbox"] {
 </dd>
 <dt><a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="doc-class doc-label doc-label-exception">web.TemplateError</a></dt>
 <dd>
-<p>A template integration was configured or used incorrectly: no template folder</p>
+<p>A template integration was configured or used incorrectly: no template folder configured, a folder that does not exist, a view returning something that is not a model or a response. (Not a template compile error: that is <a href="../reference/TemplateError.html#chameleon_rs.TemplateError" class="gdls-link gdls-code">chameleon_rs.TemplateError</a>.)</p>
 </dd>
-<dt><a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="doc-class doc-label doc-label-class">web.ErrorPage</a></dt>
+<dt><a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="doc-class doc-label doc-label-exception">web.ErrorPage</a></dt>
 <dd>
-<p>Raised inside a decorated view to answer with an error page: the decorator renders</p>
+<p>Raised inside a decorated view to answer with an error page: the decorator renders <code>template_file</code> with <code>template_data</code> and <code>status_code</code>.</p>
 </dd>
-<dt><a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="doc-class doc-label doc-label-class">web.NotFound</a></dt>
+<dt><a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="doc-class doc-label doc-label-exception">web.NotFound</a></dt>
 <dd>
-<p>Raised by <code>not_found()</code>: the decorator renders <code>template_file</code> (<code>errors/404.pt</code></p>
+<p>Raised by <code>not_found()</code>: the decorator renders <code>template_file</code> (<code>errors/404.pt</code> by default) with status 404.</p>
 </dd>
 <dt><a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="doc-class doc-label doc-label-exception">web.TemplateNotFound</a></dt>
 <dd>
-<p>No template of that name, or a name reaching outside the template folder: raised by</p>
+<p>No template of that name, or a name reaching outside the template folder: raised by <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">chameleon_rs.starlette.Templates</a> (the <code>Jinja2Templates</code> drop-in) and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">chameleon_rs.robyn.ChameleonTemplate</a> (the <code>JinjaTemplate</code> drop-in), with the message <code>Template not found: {name}.</code>; code moving from Jinja catches it where it caught <code>jinja2.TemplateNotFound</code>. A <code>ValueError</code> (as Chameleon’s loader raises) and a <code>LookupError</code>. <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> and the decorator APIs raise Chameleon’s plain <code>ValueError</code>.</p>
 </dd>
-<dt><a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="doc-class doc-label doc-label-class">web.DecoratorOrderError</a></dt>
+<dt><a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="doc-class doc-label doc-label-exception">web.DecoratorOrderError</a></dt>
 <dd>
-<p>A view was registered with its framework before <code>@template</code> wrapped it (<code>@template</code></p>
+<p>A view was registered with its framework before <code>@template</code> wrapped it (<code>@template</code> written above <code>@app.get</code> / <code>@app.route</code> / <code>@router.get</code>), so the route calls the bare view and the template never renders. Raised when the app starts (or on its first request), for apps given to <code>configure(app=...)</code> or <code>global_init(..., app=...)</code>, and by <code>check_views(app)</code>.</p>
 </dd>
-<dt><a href="../reference/web.model_of.html#chameleon_rs.web.model_of" class="doc-function doc-label doc-label-function">web.model_of()</a></dt>
+<dt><a href="../reference/partials.PartialsException.html#chameleon_rs.partials.PartialsException" class="doc-class doc-label doc-label-exception">partials.PartialsException</a></dt>
 <dd>
-<p>The template model a view returned: a <code>dict</code> as is; any other <code>Mapping</code> as a</p>
+<p>Raised when partials are configured or used incorrectly: registering a folder that does not exist, or rendering a partial from Python before any folder is configured. Errors from the templates themselves (<code>ValueError</code> for a missing file) propagate unchanged.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonException.html#chameleon_rs.flask.FlaskChameleonException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonException</a></dt>
+<dd>
+<p>Base exception for all chameleon-flask errors.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonNotFoundException.html#chameleon_rs.flask.FlaskChameleonNotFoundException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and status 404.</p>
+</dd>
+<dt><a href="../reference/flask.FlaskChameleonGenericException.html#chameleon_rs.flask.FlaskChameleonGenericException" class="doc-class doc-label doc-label-exception">flask.FlaskChameleonGenericException</a></dt>
+<dd>
+<p>Raised by <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and <code>status_code</code>.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonException.html#chameleon_rs.fastapi.FastAPIChameleonException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonException</a></dt>
+<dd>
+<p>Base class for every error raised by fastapi-chameleon.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonNotFoundException.html#chameleon_rs.fastapi.FastAPIChameleonNotFoundException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and status 404.</p>
+</dd>
+<dt><a href="../reference/fastapi.FastAPIChameleonGenericException.html#chameleon_rs.fastapi.FastAPIChameleonGenericException" class="doc-class doc-label doc-label-exception">fastapi.FastAPIChameleonGenericException</a></dt>
+<dd>
+<p>Raised by <code>generic_error()</code> / <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>template_data</code>) and <code>status_code</code>.</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynException.html#chameleon_rs.robyn.ChameleonRobynException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynException</a></dt>
+<dd>
+<p>Base exception for all chameleon-robyn errors (bad configuration, invalid return types, etc.).</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynNotFoundException.html#chameleon_rs.robyn.ChameleonRobynNotFoundException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynNotFoundException</a></dt>
+<dd>
+<p>Raised by <code>not_found()</code>: the <code>@template</code> decorator renders <code>template_file</code> with a 404 status, passing <code>message</code> (and <code>template_data</code>) to the template.</p>
+</dd>
+<dt><a href="../reference/robyn.ChameleonRobynGenericException.html#chameleon_rs.robyn.ChameleonRobynGenericException" class="doc-class doc-label doc-label-exception">robyn.ChameleonRobynGenericException</a></dt>
+<dd>
+<p>Raised by <code>error()</code>: the <code>@template</code> decorator renders <code>template_file</code> (with <code>message</code> and <code>template_data</code>) and <code>status_code</code>.</p>
 </dd>
 </dl>
 </section>
 <section id="compatibility" class="level2 doc-group">
-<h2 class="doc-group">Compatibility</h2>
+<h2 class="doc-group anchored" data-anchor-id="compatibility">Compatibility</h2>
 <div class="doc-description">
 <p>Make <code>import chameleon</code> resolve to chameleon-rs, or check both engines side by side.</p>
 </div>
 <dl>
 <dt><a href="../reference/compat.install.html#chameleon_rs.compat.install" class="doc-function doc-label doc-label-function">compat.install()</a></dt>
 <dd>
-<p>Makes <code>import chameleon</code> (and its submodules) resolve to chameleon-rs and, with</p>
+<p>Makes <code>import chameleon</code> (and its submodules) resolve to chameleon-rs and, with <code>integrations</code> (the default), <code>import chameleon_partials</code> / <code>import chameleon_flask</code> / <code>import fastapi_chameleon</code> / <code>import chameleon_robyn</code> to the built-ins (see the module docs). Modules already imported under these names are replaced, with a <code>RuntimeWarning</code> naming them (code that imported them keeps its references). Idempotent; returns the module that <code>import chameleon</code> now gives.</p>
+</dd>
+<dt><a href="../reference/compat.installed.html#chameleon_rs.compat.installed" class="doc-function doc-label doc-label-function">compat.installed()</a></dt>
+<dd>
+<p>Whether <code>import chameleon</code> currently gives chameleon-rs.</p>
 </dd>
 <dt><a href="../reference/shadow.install.html#chameleon_rs.shadow.install" class="doc-function doc-label doc-label-function">shadow.install()</a></dt>
 <dd>
-<p>Starts shadow mode: from now on, a <code>sample_rate</code> share of the outermost renders of</p>
+<p>Starts shadow mode: from now on, a <code>sample_rate</code> share of the outermost renders of stock Chameleon page templates also renders with chameleon-rs (doubling their latency: keep it well below 1 on real traffic), and the application gets the outcome (output or exception) of the <code>serve</code> engine. Differences go to <code>report</code> (default: a capped warning on the <code>chameleon_rs.shadow</code> logger, once per distinct difference per <code>log_interval</code> seconds). Calling it again replaces the settings.</p>
 </dd>
 <dt><a href="../reference/shadow.uninstall.html#chameleon_rs.shadow.uninstall" class="doc-function doc-label doc-label-function">shadow.uninstall()</a></dt>
 <dd>
 <p>Stops shadow mode, restoring stock Chameleon’s <code>render</code> methods.</p>
+</dd>
+<dt><a href="../reference/shadow.installed.html#chameleon_rs.shadow.installed" class="doc-function doc-label doc-label-function">shadow.installed()</a></dt>
+<dd>
+
 </dd>
 <dt><a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference" class="doc-class doc-label doc-label-dataclass">shadow.ShadowDifference</a></dt>
 <dd>
@@ -1819,27 +1163,36 @@ ul.task-list li input[type="checkbox"] {
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
+<script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

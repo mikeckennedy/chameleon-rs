@@ -1,59 +1,48 @@
-## litestar.ChameleonTemplate
+# litestar.ChameleonTemplate
 
-
-A page template as Litestar's `TemplateProtocol`: `render(**context)` renders it with
-
+A page template as Litestar's `TemplateProtocol`: `render(**context)` renders it with the engine's template callables bound to the context.
 
 Usage
 
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L175-L195)
+
 ``` python
-litestar.ChameleonTemplate()
+litestar.ChameleonTemplate(
+    template,
+    template_callables,
+)
 ```
-
-
-the engine's template callables bound to the context.
-
 
 ## Methods
 
 | Name | Description |
 |----|----|
-| [render()](#render) | The page, rendered with `kwargs` as the context (Litestar passes no positional |
-| [render_async()](#render_async) | [render](flask.render.md#chameleon_rs.flask.render) as a coroutine: the template's [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async) (awaitable values are |
+| [render()](#chameleon_rs.litestar.ChameleonTemplate.render) | The page, rendered with `kwargs` as the context (Litestar passes no positional arguments). |
+| [render_async()](#chameleon_rs.litestar.ChameleonTemplate.render_async) | `render` as a coroutine: the template's `render_async` (awaitable values are awaited where the template uses them). Litestar's [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response never calls it; it is for code rendering a template itself. |
 
-------------------------------------------------------------------------
+### render()
 
-
-#### render()
-
-
-The page, rendered with `kwargs` as the context (Litestar passes no positional
-
+The page, rendered with `kwargs` as the context (Litestar passes no positional arguments).
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L183-L189)
 
 ``` python
-render(*args, **kwargs)
+render(
+    *args,
+    **kwargs,
+)
 ```
 
+### render_async()
 
-arguments).
-
-
-------------------------------------------------------------------------
-
-
-#### render_async()
-
-
-[render](flask.render.md#chameleon_rs.flask.render) as a coroutine: the template's [render_async](robyn.render_async.md#chameleon_rs.robyn.render_async) (awaitable values are
-
+`render` as a coroutine: the template's `render_async` (awaitable values are awaited where the template uses them). Litestar's [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Template) response never calls it; it is for code rendering a template itself.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L191-L195)
 
 ``` python
 render_async(**kwargs)
 ```
-
-
-awaited where the template uses them). Litestar's [Template](litestar.Template.md#chameleon_rs.litestar.Template) response never calls it; it is for code rendering a template itself.

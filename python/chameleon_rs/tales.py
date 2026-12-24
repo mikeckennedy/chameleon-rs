@@ -42,7 +42,7 @@ re_continuation = re.compile(r'\\\s*$', re.MULTILINE)
 # Chameleon's base class for TALES expression types, vendored for custom types that subclass
 # it (z3c.pt does): a subclass's `translate(expression, target)` returns statements for one
 # pipe alternative; `__call__` chains the alternatives with `try`/`except`, which the AST
-# bridge (D11) compiles.
+# bridge compiles.
 
 
 def resolve_global(value):
@@ -163,7 +163,7 @@ class TalesExpr:
         raise NotImplementedError('Must be implemented by a subclass.')
 
 
-class _NativeExpr:
+class NativeExpr:
     """A type compiled natively that Chameleon also compiles by delegating to the engine.
     Calling an instance (a custom type delegating to it, or a subclass) asks the engine for
     the same expression under this type's usual prefix."""
@@ -178,9 +178,8 @@ class _NativeExpr:
 
 
 # The types below compile natively when a template names them. Their methods are Chameleon's,
-# for the code that calls them from Python instead: a subclass (z3c.pt's `PythonExpr` calls
-# `translate`, its `ExistsExpr` prefixes `nocall:`) or a custom type that delegates to one.
-# Those calls go through the AST bridge.
+# for a subclass (z3c.pt has some) or a custom type that calls them from Python, through the
+# AST bridge.
 
 
 class PythonExpr(TalesExpr):
@@ -227,7 +226,7 @@ class PythonExpr(TalesExpr):
         return [ast.Assign(targets=[target], value=result)]
 
 
-class StringExpr(_NativeExpr):
+class StringExpr(NativeExpr):
     """Text with ``${expression}`` and ``$name`` substitutions (``$$`` is a dollar)."""
 
     prefix = 'string'
@@ -345,7 +344,7 @@ class StructureExpr:
         )
 
 
-class ProxyExpr(_NativeExpr):
+class ProxyExpr(NativeExpr):
     """An interpolated string (braces optional) passed to the function bound to ``name``,
     with TALES pipes: ``load:`` is ``partial(ProxyExpr, '__loader', ignore_prefix=False)``."""
 
@@ -355,7 +354,7 @@ class ProxyExpr(_NativeExpr):
         self.ignore_prefix = ignore_prefix
 
 
-_SIMPLE: dict[type, tuple[Any, ...]] = {
+SIMPLE_SPECS: dict[type, tuple[Any, ...]] = {
     PythonExpr: ('python',),
     NotExpr: ('not',),
     ExistsExpr: ('exists',),
@@ -364,28 +363,28 @@ _SIMPLE: dict[type, tuple[Any, ...]] = {
 }
 
 # Chameleon's own classes (a template class may name them when chameleon is importable).
-_CHAMELEON = {'PythonExpr', 'StringExpr', 'NotExpr', 'ExistsExpr', 'ImportExpr', 'StructureExpr', 'ProxyExpr'}
+CHAMELEON_TYPES = {'PythonExpr', 'StringExpr', 'NotExpr', 'ExistsExpr', 'ImportExpr', 'StructureExpr', 'ProxyExpr'}
 
 
-def _ours(cls: Any) -> Any:
+def our_class(cls: Any) -> Any:
     """Our class for Chameleon's own ``cls`` (the very class: one that only names itself after
     it is another class, kept on the bridge), else ``cls``."""
-    if isinstance(cls, type) and cls.__module__ == 'chameleon.tales' and cls.__qualname__ in _CHAMELEON:
+    if isinstance(cls, type) and cls.__module__ == 'chameleon.tales' and cls.__qualname__ in CHAMELEON_TYPES:
         tales = sys.modules.get('chameleon.tales')
         if tales is not None and getattr(tales, cls.__qualname__, None) is cls:
             return globals()[cls.__qualname__]
     return cls
 
 
-def _spec(factory: Any) -> tuple[Any, ...]:
-    cls = _ours(factory)
-    if cls in _SIMPLE:
-        return _SIMPLE[cls]
+def native_spec(factory: Any) -> tuple[Any, ...]:
+    cls = our_class(factory)
+    if cls in SIMPLE_SPECS:
+        return SIMPLE_SPECS[cls]
     if cls is StringExpr:
         return ('string', False)
     # Exactly a partial: a subclass may change what calling it does.
     if type(factory) is functools.partial:
-        func = _ours(factory.func)
+        func = our_class(factory.func)
         keywords = factory.keywords or {}
         if func is StringExpr and not factory.args and set(keywords) <= {'braces_required'}:
             return ('string', bool(keywords.get('braces_required', False)))
@@ -405,7 +404,7 @@ def native_types(
         from chameleon_rs import _settings
 
         markdown_profiles = _settings.markdown_profiles
-    specs = [(prefix, _spec(factory)) for prefix, factory in expression_types.items()]
+    specs = [(prefix, native_spec(factory)) for prefix, factory in expression_types.items()]
     specs.extend(
         (prefix, ('markdown', profile))
         for prefix, profile in markdown_profiles.items()
@@ -433,7 +432,6 @@ class ExpressionParser:
         try:
             factory = self.factories[prefix]
         except KeyError as exc:
-            # An error of the expression since Chameleon's #460 (it was a `LookupError`).
             raise ExpressionError(f'Unknown expression type: {exc!s}.', source) from None
 
         return factory(expression)

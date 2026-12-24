@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/migrating.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With…">
 
-<title>Migrating from the helper libraries – chameleon-rs | chameleon-rs</title>
+<title>Migrating from the helper libraries | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -81,10 +84,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -114,26 +117,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/migrating.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/migrating.html">
+<link rel="alternate" type="text/markdown" href="migrating.md">
 
 
-  <meta name="description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With...">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Migrating from the helper libraries – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With...">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/migrating.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Migrating from the helper libraries – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With...">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Migrating from the helper libraries | chameleon-rs">
+<meta property="og:description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With…">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Migrating from the helper libraries | chameleon-rs">
+<meta name="twitter:description" content="chameleon-rs builds in what chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn provide, and has its own Litestar engine. With…">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -148,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -179,15 +190,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -335,6 +345,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -455,7 +471,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>has_registered_extensions = False</code> in test teardown</td>
-<td><a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="gdls-link gdls-code">chameleon_rs.partials.clear()</a></td>
+<td><a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a>, which resets every setting</td>
 </tr>
 </tbody>
 </table>
@@ -497,12 +513,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.flask <span class="im">as</span> chameleon</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder, auto_reload<span class="op">=</span>dev_mode)</span></code></pre></div>
-<p>Views, <code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response</a> and <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found</a> stay the same. To leave existing call sites as they are, import it <code>as chameleon_flask</code> instead. New in chameleon-rs:</p>
+<p>Views, <code>@template</code>, <code>render</code>, <code>response</code> and <code>not_found</code> stay the same. To leave existing call sites as they are, import it <code>as chameleon_flask</code> instead. New in chameleon-rs:</p>
 <ul>
 <li><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> also sets the partials folder, so you need only one setup call.</li>
 <li><code>error(template_file, status_code=500, **data)</code> renders any error page.</li>
 <li>Views can return mappings, dataclasses and Pydantic models, not only <code>dict</code>.</li>
-<li><code>configure(..., app=app)</code> gives one app its own configuration.</li>
+<li><code>configure(app=app)</code> checks the decorator order, and with a folder too it gives that app its own configuration.</li>
 </ul>
 <p>See <a href="../user-guide/flask.html">Flask and Quart</a>.</p>
 </section>
@@ -511,11 +527,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> fastapi_chameleon</span></code></pre></div>
 <p>becomes</p>
 <div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.fastapi <span class="im">as</span> chameleon</span></code></pre></div>
-<p>Import it <code>as fastapi_chameleon</code> to leave existing call sites as they are, or keep <code>import fastapi_chameleon</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<a href="../reference/flask.global_init.html#chameleon_rs.flask.global_init" class="gdls-link gdls-code">global_init</a>, <code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response</a>, <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found</a>, <a href="../reference/robyn.generic_error.html#chameleon_rs.robyn.generic_error" class="gdls-link gdls-code">generic_error</a>, <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">clear</a>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
+<p>Import it <code>as fastapi_chameleon</code> to leave existing call sites as they are, or keep <code>import fastapi_chameleon</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code>generic_error</code>, <code class="gd-no-link">clear</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
 <ul>
-<li>Async views render with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a>: an awaitable model value is awaited where the template uses it.</li>
+<li>Async views render with <code>render_async</code>: an awaitable model value is awaited where the template uses it.</li>
 <li><code>configure(..., app=app)</code> (or <code>global_init(..., app=app)</code>) checks at startup that every <code>@template</code> sits below its route decorator.</li>
-<li><a href="../reference/flask.error.html#chameleon_rs.flask.error" class="gdls-link gdls-code">error()</a>, <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a>, <a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="gdls-link gdls-code">response_async()</a>, and <code>status_code=</code> on <code>@template</code>.</li>
+<li><code>error()</code>, <code>render_async()</code>, <code>response_async()</code>, and <code>status_code=</code> on <code>@template</code>.</li>
 </ul>
 <p>See <a href="../user-guide/fastapi.html">FastAPI</a>.</p>
 </section>
@@ -524,11 +540,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_robyn</span></code></pre></div>
 <p>becomes</p>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.robyn <span class="im">as</span> chameleon</span></code></pre></div>
-<p>Import it <code>as chameleon_robyn</code> to leave existing call sites as they are, or keep <code>import chameleon_robyn</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<a href="../reference/flask.global_init.html#chameleon_rs.flask.global_init" class="gdls-link gdls-code">global_init</a>, <code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response</a>, <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found</a>, <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">clear</a>, <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate" class="gdls-link gdls-code">ChameleonTemplate</a>, <code>__response_callback__</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
+<p>Import it <code>as chameleon_robyn</code> to leave existing call sites as they are, or keep <code>import chameleon_robyn</code> unchanged with <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a>. Every name keeps working (<code>global_init</code>, <code>@template</code>, <code>render</code>, <code>response</code>, <code>not_found</code>, <code class="gd-no-link">clear</code>, <code>ChameleonTemplate</code>, <code>__response_callback__</code>, the exception classes), and its test suite passes unmodified on the built-in. Differences:</p>
 <ul>
-<li>Async handlers render with <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a>: an awaitable model value is awaited where the template uses it.</li>
+<li>Async handlers render with <code>render_async</code>: an awaitable model value is awaited where the template uses it.</li>
 <li><code>configure(..., app=app)</code> (or <code>global_init(..., app=app)</code>) checks in <code>app.start()</code> (and when Robyn’s test client is built) that every <code>@template</code> sits below its route decorator.</li>
-<li><a href="../reference/flask.error.html#chameleon_rs.flask.error" class="gdls-link gdls-code">error()</a>, <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a>, <a href="../reference/robyn.response_async.html#chameleon_rs.robyn.response_async" class="gdls-link gdls-code">response_async()</a>, data for <a href="../reference/flask.not_found.html#chameleon_rs.flask.not_found" class="gdls-link gdls-code">not_found()</a>, and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate.render_template_async" class="gdls-link gdls-code">ChameleonTemplate.render_template_async()</a>.</li>
+<li><code>error()</code>, <code>render_async()</code>, <code>response_async()</code>, data for <code>not_found()</code>, and <a href="../reference/robyn.ChameleonTemplate.html#chameleon_rs.robyn.ChameleonTemplate.render_template_async" class="gdls-link gdls-code">ChameleonTemplate.render_template_async()</a>.</li>
 </ul>
 <p>See <a href="../user-guide/robyn.html">Robyn</a>.</p>
 </section>
@@ -544,7 +560,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="timing-renders" class="level1">
 <h1>Timing renders</h1>
-<p>Instrumentation that replaces <a href="../reference/PageTemplate.render.html#chameleon_rs.PageTemplate.render" class="gdls-link gdls-code">PageTemplate.render</a> to time every render (common in apps that log slow templates) changes how async renders run on chameleon-rs. <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a> honours a <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a> that differs from the built-in one, because a subclass’s override may add defaults or post-process the output, and a monkeypatched <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a> looks exactly like that override. So with the patch in place, every <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a>, including those of async <code>@template</code> views, calls your <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a> synchronously, and awaitable model values are not awaited.</p>
+<p>Instrumentation that replaces <a href="../reference/chameleon_rs.PageTemplate.render.html" class="gdls-link gdls-code">PageTemplate.render</a> to time every render (common in apps that log slow templates) changes how async renders run on chameleon-rs. <code>render_async()</code> honours a <code>render()</code> that differs from the built-in one, because a subclass’s override may add defaults or post-process the output, and a monkeypatched <code>render</code> looks exactly like that override. So with the patch in place, every <code>render_async()</code>, including those of async <code>@template</code> views, calls your <code>render</code> synchronously, and awaitable model values are not awaited.</p>
 <div class="sourceCode" id="cb11"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Makes every render_async() render synchronously:</span></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>original <span class="op">=</span> PageTemplate.render</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -556,20 +572,20 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>        log_render(<span class="va">self</span>.filename, time.perf_counter() <span class="op">-</span> start)</span>
 <span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>PageTemplate.render <span class="op">=</span> timed_render</span></code></pre></div>
-<p>Wrapping <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> as well doesn’t help: the original <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async</a> still sees the replaced <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>. Instead:</p>
+<p>Wrapping <code>render_async</code> as well doesn’t help: the original <code>render_async</code> still sees the replaced <code>render</code>. Instead:</p>
 <ul>
 <li><strong>Time the request or the view</strong>, in middleware or around the call that renders. The template’s share is then the view’s time minus its data loading.</li>
 <li><strong>Use a sampling profiler</strong> such as py-spy for a breakdown by template and helper, with no code change.</li>
 <li><strong>Keep the patch only in apps that render synchronously.</strong> There it changes nothing but the timing.</li>
 </ul>
-<p>The same applies to a subclass that overrides <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render()</a>: its <a href="../reference/robyn.render_async.html#chameleon_rs.robyn.render_async" class="gdls-link gdls-code">render_async()</a> renders synchronously through the override. See <a href="../user-guide/compatibility.html#render_async-and-a-replaced-render">Compatibility</a>.</p>
+<p>The same applies to a subclass that overrides <code>render()</code>: its <code>render_async()</code> renders synchronously through the override. See <a href="../user-guide/compatibility.html#render_async-and-a-replaced-render">Compatibility</a>.</p>
 </section>
 <section id="pitfalls" class="level1">
 <h1>Pitfalls</h1>
 <ul>
 <li><strong>Install the alias first.</strong> <a href="../reference/compat.install.html#chameleon_rs.compat.install" class="gdls-link gdls-code">chameleon_rs.compat.install()</a> must run before the first <code>import chameleon</code>, including imports inside your framework integration. Put it in the entry point itself, above every other import.</li>
-<li><strong>A patched <a href="../reference/PageTemplate.render.html#chameleon_rs.PageTemplate.render" class="gdls-link gdls-code">PageTemplate.render</a> makes async renders synchronous.</strong> See <a href="#timing-renders">Timing renders</a>.</li>
-<li><strong>Don’t mix shadow mode with the alias.</strong> Shadow mode needs stock Chameleon as <a href="../reference/shadow.ShadowDifference.html#chameleon_rs.shadow.ShadowDifference.chameleon" class="gdls-link gdls-code">chameleon</a>.</li>
+<li><strong>A patched <a href="../reference/chameleon_rs.PageTemplate.render.html" class="gdls-link gdls-code">PageTemplate.render</a> makes async renders synchronous.</strong> See <a href="#timing-renders">Timing renders</a>.</li>
+<li><strong>Don’t mix shadow mode with the alias.</strong> Shadow mode needs stock Chameleon as <code class="gd-no-link">chameleon</code>.</li>
 <li><strong><code>template.source</code> isn’t Python.</strong> Code that read the generated module (rare, mostly debugging tools) gets a program dump instead. See <a href="../user-guide/compatibility.html#known-differences">Compatibility</a>.</li>
 </ul>
 
@@ -1003,28 +1019,36 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

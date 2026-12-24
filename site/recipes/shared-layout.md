@@ -13,7 +13,7 @@ The layout, `shared/_layout.pt` (the underscore marks it as not a page of its ow
   <tal:head metal:define-slot="head"></tal:head>
 </head>
 <body>
-  <nav>[Home](/) <span tal:condition="user">Hi, ${user}</span></nav>
+  <nav><a href="/">Home</a> <span tal:condition="user">Hi, ${user}</span></nav>
   <main metal:define-slot="content"></main>
   <tal:scripts metal:define-slot="scripts"></tal:scripts>
 </body>
@@ -32,14 +32,12 @@ A page, `home/index.pt`, loads the layout relative to itself with `load:` and fi
 </html>
 ```
 
-
 ``` python
 from chameleon_rs import PageTemplateLoader
 
 templates = PageTemplateLoader([template_folder])
 print(templates['home/index.pt'](user='Ada'))
 ```
-
 
     <!DOCTYPE html>
     <html lang="en">
@@ -49,7 +47,7 @@ print(templates['home/index.pt'](user='Ada'))
       
     </head>
     <body>
-      <nav>[Home](/) <span>Hi, Ada</span></nav>
+      <nav><a href="/">Home</a> <span>Hi, Ada</span></nav>
       <main>
         <h1>Welcome</h1>
       </main>
@@ -57,10 +55,9 @@ print(templates['home/index.pt'](user='Ada'))
     </body>
     </html>
 
-
 A few things to note:
 
 - A slot the page doesn't fill keeps the layout's default content: `head` stays empty here.
-- The layout sees the page's variables (`user` here), so pass layout data such as the signed-in user in every view's model, or add it in one place in your framework.
+- The layout sees the page's variables (`user` here), so pass per-request layout data such as the signed-in user in every view's model. Names that are the same for every request, such as a cache-busting helper or the site name, go in one place: `chameleon_rs.configure(builtins={'cache_id': build_cache_id})`. See [Names in every template](../user-guide/configuration.md#names-in-every-template).
 - `tal:` and `metal:` elements (`<tal:title>`) render only their content. They're handy for slots that shouldn't add a tag.
 - The layout is compiled once and cached by the loader, like any template.

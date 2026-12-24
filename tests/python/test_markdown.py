@@ -1,6 +1,4 @@
-"""The `markdown:` expression type (Phase 11b): `configure(markdown=...)`, each profile option,
-the escaping default, fallbacks and empty values, macros, `render_async`, the cache, and
-concurrent renders. The CommonMark and GFM spec examples run in Rust
+"""The `markdown:` expression type. The CommonMark and GFM spec examples run in Rust
 (`crates/chameleon-core/tests/markdown_spec.rs`)."""
 
 from __future__ import annotations
@@ -87,13 +85,13 @@ def test_in_an_attribute_the_result_is_escaped(source: str) -> None:
     # an event handler (`onmouseover=...`) to the element.
     x = '[a](onmouseover=alert(1)//)'
     out = md(source, {'md': {'inline': True}}, x=x, d={'alt': chameleon_rs.utils.MarkdownMarkup('<a href="x">')})
-    tags = _tags(out)
+    tags = tags_of(out)
     assert [name for name, _ in tags] == ['img'], out
     assert [name for name, _ in tags[0][1]] == ['alt'], out
     assert '<a href=' in (tags[0][1][0][1] or ''), out
 
 
-def _tags(html: str) -> list[tuple[str, list[tuple[str, Optional[str]]]]]:
+def tags_of(html: str) -> list[tuple[str, list[tuple[str, Optional[str]]]]]:
     from html.parser import HTMLParser
 
     found: list[tuple[str, list[tuple[str, Optional[str]]]]] = []
@@ -184,8 +182,7 @@ def test_render_async() -> None:
 
 
 def test_render_async_awaits_the_text() -> None:
-    # An awaitable `markdown:` value is awaited, then converted (as `structure:`'s, D9): its
-    # repr was once converted instead, and the coroutine never ran.
+    # An awaitable value is awaited, then converted, as `structure:`'s is: not its repr.
     chameleon_rs.configure(markdown=True)
 
     async def body() -> str:
@@ -324,6 +321,24 @@ def test_invalid_settings(markdown: Any, error: type[Exception], message: str) -
         chameleon_rs.configure(markdown=markdown)
 
 
+def test_markdown_longer_than_the_profiles_limit_is_refused() -> None:
+    chameleon_rs.configure(markdown={'markdown': True, 'md-short': {'max_length': 10}, 'md-any': {'max_length': None}})
+    try:
+        page = PageTemplate('${markdown: t}')
+        assert page(t='*hi*') == '<p><em>hi</em></p>\n'
+        # The default limit: 100,000 characters converts, one more is refused.
+        assert page(t='x' * 100_000) == '<p>' + 'x' * 100_000 + '</p>\n'
+        with pytest.raises(ValueError, match='max_length of 100000'):
+            page(t='x' * 100_001)
+        with pytest.raises(ValueError, match='max_length of 10'):
+            PageTemplate('${md-short: t}')(t='x' * 11)
+        assert len(PageTemplate('${md-any: t}')(t='x' * 1_000_001)) > 1_000_000
+        with pytest.raises(TypeError, match='max_length'):
+            chameleon_rs.configure(markdown={'markdown': {'max_length': -1}})
+    finally:
+        chameleon_rs._settings.clear()
+
+
 def test_an_invalid_call_changes_nothing(tmp_path: Any) -> None:
     chameleon_rs.configure(template_folder=str(tmp_path), markdown={'md': True})
     with pytest.raises(ValueError):
@@ -441,7 +456,7 @@ def test_the_cache_limits_bytes() -> None:
 
 
 def test_the_cache_counts_the_html_strs_real_size() -> None:
-    # One astral character makes the whole `str` 4 bytes a character: counting its UTF-8 let
+    # One astral character makes the whole `str` 4 bytes a character: counting its UTF-8 would let
     # the cache hold up to 4 times its byte limit.
     import sys
 

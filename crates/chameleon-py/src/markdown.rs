@@ -1,11 +1,11 @@
-//! The `markdown:` expression type (Phase 11b): [`MarkdownProfile`], one configured prefix,
-//! and the conversion a render runs, through a process-wide LRU cache.
+//! The `markdown:` expression type: [`MarkdownProfile`], one configured prefix, and the
+//! conversion a render runs, through a process-wide LRU cache.
 //!
 //! A profile is built once, by `chameleon_rs.configure(markdown=...)`, and compiled into each
 //! template that uses its prefix: a render never reads settings. The cache is keyed by the
-//! profile and an `FxHash` of the text's UTF-8 (Python's own `SipHash` costs about 1 µs for 5 KB on
-//! a string seen for the first time, as Markdown loaded per request is); a hit then compares
-//! the text itself, so a hash collision can only cost a miss.
+//! profile and an `FxHash` of the text's UTF-8 (Python's own `SipHash` costs about 1 µs for
+//! 5 KB on a string seen for the first time, as Markdown loaded per request is); a hit then
+//! compares the text itself, so a hash collision can only cost a miss.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -117,14 +117,13 @@ impl MarkdownProfile {
 static MARKUP: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 
 fn markup<'py>(py: Python<'py>, html: &str) -> PyResult<Bound<'py, PyAny>> {
-    let class = MARKUP
-        .get_or_try_init(py, || Ok::<_, PyErr>(py.import("chameleon_rs.utils")?.getattr("MarkdownMarkup")?.unbind()))?;
-    class.bind(py).call1((html,))
+    MARKUP.import(py, "chameleon_rs.utils", "MarkdownMarkup")?.call1((html,))
 }
 
-/// A `markdown:` value as markup (`MarkdownMarkup`, which attribute values escape): `None` and `''` render nothing, the `default` marker passes
-/// through (the element keeps its own content), other non-strings go through `str()`, and
-/// strings convert (cached). Lone surrogates, which UTF-8 can't hold, become U+FFFD.
+/// A `markdown:` value as markup (`MarkdownMarkup`, which attribute values escape): `None` and
+/// `''` render nothing, the `default` marker passes through (the element keeps its own
+/// content), other non-strings go through `str()`, and strings convert (cached). Lone
+/// surrogates, which UTF-8 can't hold, become U+FFFD.
 pub(crate) fn to_markup<'py>(
     profile: &MarkdownProfile,
     value: &Bound<'py, PyAny>,
@@ -284,8 +283,7 @@ impl Cache {
     }
 }
 
-/// Sets the cache's size (`0` turns it off) and empties it (`configure(markdown=...)` and
-/// `configure(markdown_cache=...)` call it; profiles of an earlier configuration are gone).
+/// Sets the cache's size (`0` turns it off) and empties it.
 #[pyfunction]
 pub(crate) fn set_markdown_cache(py: Python<'_>, size: usize) {
     let old = {

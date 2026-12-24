@@ -3,8 +3,8 @@
 // src/chameleon/template.py (`BaseTemplate.render`'s error handler, `PageTemplate.render`'s
 // defaults), modified: a partial renders as a native frame writing into the caller's output.
 
-//! Built-in partials (D10): `render_partial(path, **kwargs)` written as a whole emitted
-//! expression runs the partial's program as a native frame of the caller's render.
+//! Built-in partials: `render_partial(path, **kwargs)` written as a whole emitted expression
+//! runs the partial's program as a native frame of the caller's render.
 //!
 //! A partial is a render of its own in `chameleon_partials` (a `page.render(...)` call), so a
 //! native partial frame starts a *unit*: its template's builtins, its render defaults (those
@@ -13,14 +13,13 @@
 //! formats it, then continues in the caller.
 //!
 //! Resolution (which template a path names) and preparation (compiling, the defaults) are
-//! Python (`chameleon_rs.partials`), done at most once per call site and template per render;
-//! later calls in the same render reuse them.
+//! Python (`chameleon_rs.partials`). Within a render, a call site resolves again only when its
+//! path or function changes.
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use pyo3::exceptions::PyRecursionError;
 use pyo3::intern;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
@@ -29,35 +28,19 @@ use pyo3::{PyTraverseError, PyVisit};
 
 use chameleon_core::{Call, Step};
 
-use crate::expr::{Cx, Expr, Model, eval};
-use crate::program::{Program, new_repeat_dict};
+use crate::awaiting::{is_awaitable, plainly_not_awaitable};
+use crate::coroutines::{await_once, close_unstarted};
+use crate::eval::eval;
+use crate::expr::Expr;
+use crate::objects::is_type;
+use crate::program::{Program, completed_econtext, formatted_error};
+use crate::render::{Cx, Model};
+use crate::repeat::RepeatDict;
 use crate::scope::Scope;
 
 static RENDERER_TYPE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static TARGET: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 static PREPARE: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
-static RENDER_ERROR: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
-
-/// `chameleon_rs.partials.PartialRenderer`, for an exact type check by address.
-fn renderer_type(py: Python<'_>) -> PyResult<*mut pyo3::ffi::PyTypeObject> {
-    let class = RENDERER_TYPE.get_or_try_init(py, || {
-        Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.partials"))?.getattr("PartialRenderer")?.unbind())
-    })?;
-    Ok(class.as_ptr().cast())
-}
-
-fn partials_attr<'py>(
-    py: Python<'py>,
-    cell: &'static PyOnceLock<Py<PyAny>>,
-    name: &str,
-) -> PyResult<Bound<'py, PyAny>> {
-    Ok(cell
-        .get_or_try_init(py, || {
-            Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.partials"))?.getattr(name)?.unbind())
-        })?
-        .bind(py)
-        .clone())
-}
 
 /// A template prepared for native partial frames in this render: what `page.render(encoding=
 /// 'utf-8', ...)` would use.
@@ -105,15 +88,12 @@ pub(crate) struct Unit<'py> {
     scope: Bound<'py, Scope>,
     /// How many keys the scope started with (its model): an error message lists them first.
     initial: usize,
-    /// What `chameleon_partials` adds to the model as `render_partial` when the scope does not
-    /// hold it (a partial that never reads its scope as a whole is not given it: its builtin of
-    /// the same name is the same object).
     added: Added<'py>,
     pub(crate) rcontext: OnceCell<Bound<'py, PyDict>>,
 }
 
 impl<'py> Unit<'py> {
-    /// What the model gets as `render_partial` when it lacks one (see [`Unit::added`]).
+    /// The object [`Added`] stands for.
     fn added(&self) -> Option<&Bound<'py, PyAny>> {
         match &self.added {
             Added::Nothing => None,
@@ -123,11 +103,12 @@ impl<'py> Unit<'py> {
     }
 }
 
-/// The `render_partial` a partial's model gets (see [`Unit::added`]).
+/// What `chameleon_partials` adds to a partial's model as `render_partial`.
 enum Added<'py> {
     /// The model has its own.
     Nothing,
-    /// The partial template's builtin.
+    /// The partial template's builtin. Only a program that needs its whole scope gets it there:
+    /// for the others the builtin of the same name is the same object.
     Own,
     /// The function called (`chameleon_partials`' own).
     Func(Bound<'py, PyAny>),
@@ -142,7 +123,7 @@ struct SiteEntry<'py> {
     target: Option<Rc<Target<'py>>>,
 }
 
-/// The render-wide partial state (part of [`crate::expr::RenderCtx`]).
+/// The render-wide partial state (part of [`crate::render::RenderCtx`]).
 #[derive(Default)]
 pub(crate) struct Partials<'py> {
     /// The units of the partial frames on the stack, innermost last.
@@ -253,7 +234,7 @@ impl<'py> Partials<'py> {
             }
         }
         let py = func.py();
-        let template = partials_attr(py, &TARGET, "_target")?.call1((func, path))?;
+        let template = TARGET.import(py, "chameleon_rs.partials", "target_template")?.call1((func, path))?;
         let target = if template.is_none() { None } else { self.prepare(&template)? };
         let mut sites = self.sites.borrow_mut();
         if let Some(entry) = sites.iter_mut().find(|e| e.site == site && e.func.is(func)) {
@@ -265,7 +246,7 @@ impl<'py> Partials<'py> {
         Ok(target)
     }
 
-    /// `chameleon_rs.partials._prepare(template)`, once per template per render (so
+    /// `chameleon_rs.partials.prepare(template)`, once per template per render (so
     /// `auto_reload` checks a file at most once per render).
     fn prepare(&self, template: &Bound<'py, PyAny>) -> PyResult<Option<Rc<Target<'py>>>> {
         let key = template.as_ptr() as usize;
@@ -273,7 +254,7 @@ impl<'py> Partials<'py> {
             return Ok(Some(Rc::clone(target)));
         }
         let py = template.py();
-        let prepared = partials_attr(py, &PREPARE, "_prepare")?.call1((template,))?;
+        let prepared = PREPARE.import(py, "chameleon_rs.partials", "prepare")?.call1((template,))?;
         if prepared.is_none() {
             return Ok(None);
         }
@@ -314,7 +295,7 @@ pub(crate) fn partial_step(
             None => return Ok(Step::Ready(eval(call, cx)?.unbind())),
         },
     };
-    let builtin = func.get_type_ptr() == renderer_type(py)?;
+    let builtin = is_type(&func, RENDERER_TYPE.import(py, "chameleon_rs.partials", "PartialRenderer")?);
     if !builtin && !func.is_instance_of::<pyo3::types::PyFunction>() {
         return Ok(Step::Ready(eval(call, cx)?.unbind()));
     }
@@ -322,7 +303,7 @@ pub(crate) fn partial_step(
     // would be a different value under the same name.
     let req = cx.render.req.as_ref();
     if req.is_some() && kwargs.iter().any(|(key, _)| key.bind(py) == "req") {
-        return Err(req_refused());
+        return Err(crate::view::req_refused());
     }
     // Python's order: the function, the path, the keyword arguments, then the call.
     let path = eval(path, cx)?;
@@ -338,24 +319,21 @@ pub(crate) fn partial_step(
         let value = match eval(value, cx) {
             Ok(value) => value,
             Err(e) => {
-                // The arguments before it are dropped unawaited, as for a partial not found.
-                crate::awaitable::close_unstarted(py, &scope);
+                close_unstarted(py, &scope);
                 return Err(e);
             }
         };
         if fan_out && !awaits {
-            awaits = crate::awaitable::is_awaitable(&value)?;
+            awaits = is_awaitable(&value)?;
         }
-        maybe_coroutine = maybe_coroutine || !crate::awaitable::plainly_not_awaitable(&value);
+        maybe_coroutine = maybe_coroutine || !plainly_not_awaitable(&value);
         locals.set_item(key.bind(py), value)?;
     }
     let site_key = std::ptr::from_ref(site) as usize;
     let target = match cx.render.partials.target(site_key, &func, &path) {
         Ok(target) => target,
         Err(e) => {
-            // Not found (or failed to load): the arguments the partial would have awaited
-            // are dropped unawaited, which Python warns about.
-            crate::awaitable::close_unstarted(py, &scope);
+            close_unstarted(py, &scope);
             return Err(e);
         }
     };
@@ -397,7 +375,7 @@ pub(crate) fn partial_step(
         // Then a fresh `repeat`.
         let repeat = intern!(py, "repeat");
         if !locals.contains(repeat)? {
-            locals.set_item(repeat, new_repeat_dict(py)?)?;
+            locals.set_item(repeat, RepeatDict::empty(py)?)?;
         }
     }
     let call = Call {
@@ -413,80 +391,17 @@ pub(crate) fn partial_step(
     Ok(Step::Call(call))
 }
 
-/// `render_partial(..., req=...)` in a render that has a request (see
-/// [`crate::expr::RenderCtx::req`]).
-pub(crate) fn req_refused() -> PyErr {
-    pyo3::exceptions::PyTypeError::new_err(
-        "render_partial() got req=: every partial of this render already sees the request as `req`; \
-         pass the value under another name",
-    )
+/// The error a failed partial raises to its caller: formatted as the partial's own render formats
+/// it, with the partial's errors, `rcontext` and `econtext` (as `chameleon_partials`' render would
+/// have it, see [`completed_econtext`]).
+pub(crate) fn partial_error(unit: &Unit<'_>, error: PyErr) -> PyErr {
+    let target = &unit.target;
+    formatted_error(error, unit.rcontext.get(), &target.builtins, || {
+        completed_econtext(unit.scope.as_super(), unit.initial, unit.added(), &target.defaults).map(Bound::into_any)
+    })
 }
 
-/// Wraps each coroutine among a partial's arguments so that it is awaited where the partial
-/// first uses it, and that result is its value from then on (`chameleon_rs._async._Once`).
-/// One coroutine passed under two keywords (`a=v, b=v`) is one value: a wrapper each awaited
-/// it twice. One the partial never uses is closed when its wrapper is collected (`_Once.__del__`),
-/// not when the partial returns: a helper may have kept the wrapper to await later.
-fn await_once<'py>(py: Python<'py>, kwargs: &[(Py<PyString>, Expr)], locals: &Bound<'py, PyDict>) -> PyResult<()> {
-    let mut wrapped: Vec<(Bound<'py, PyAny>, Bound<'py, PyAny>)> = Vec::new();
-    for (key, _) in kwargs {
-        let key = key.bind(py);
-        let Some(value) = locals.get_item(key)? else { continue };
-        // A `@concurrent` call's coroutine too: a partial awaits it in place.
-        let value = if crate::deferred::is_concurrent_call(&value)? && value.getattr(intern!(py, "convert"))?.is_none()
-        {
-            value.getattr(intern!(py, "awaitable"))?
-        } else {
-            value
-        };
-        if !crate::awaitable::is_coroutine(&value)? {
-            continue;
-        }
-        let once = if let Some((_, once)) = wrapped.iter().find(|(coroutine, _)| coroutine.is(&value)) {
-            once.clone()
-        } else {
-            let once = crate::awaitable::once(py)?.call1((&value,))?;
-            wrapped.push((value, once.clone()));
-            once
-        };
-        locals.set_item(key, once)?;
-    }
-    Ok(())
-}
-
-/// The error a failed partial raises to its caller: `BaseTemplate.render`'s handler, with the
-/// partial's errors, `econtext` and `rcontext` (see [`crate::program`]'s `render_error`).
-pub(crate) fn partial_error<'py>(unit: &Unit<'py>, error: PyErr) -> PyErr {
-    let py = unit.scope.py();
-    if error.is_instance_of::<PyRecursionError>(py) {
-        return error;
-    }
-    let Some(rcontext) = unit.rcontext.get() else { return error };
-    let errors = match rcontext.get_item(intern!(py, "__error__")) {
-        Ok(Some(errors)) if errors.is_truthy().unwrap_or(false) => errors,
-        _ => return error,
-    };
-    let formatted = (|| -> PyResult<Bound<'py, PyAny>> {
-        let econtext = error_econtext(unit)?;
-        let render_error = RENDER_ERROR.get_or_try_init(py, || {
-            Ok::<_, PyErr>(py.import(intern!(py, "chameleon_rs.exc"))?.getattr(intern!(py, "render_error"))?.unbind())
-        })?;
-        render_error.bind(py).call1((error.value(py), errors, econtext, rcontext, &unit.target.builtins))
-    })();
-    match formatted {
-        Ok(exc) => PyErr::from_value(exc),
-        // As for a page (`program::render_error`): the error unformatted.
-        Err(_) => error,
-    }
-}
-
-/// The partial's `econtext` as `chameleon_partials`' render would have it: the model, then the
-/// render defaults and `repeat` it lacks, then what the template defined.
-fn error_econtext<'py>(unit: &Unit<'py>) -> PyResult<Bound<'py, PyDict>> {
-    crate::program::completed_econtext(unit.scope.as_super(), unit.initial, unit.added(), &unit.target.defaults)
-}
-
-/// [`Target`] without the GIL lifetime, kept by a suspended render (Phase 11).
+/// [`Target`] without the GIL lifetime, kept by a suspended render.
 pub(crate) struct SavedTarget {
     template: Py<PyAny>,
     program: Py<Program>,

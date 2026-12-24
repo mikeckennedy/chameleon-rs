@@ -143,7 +143,7 @@ fn too_large(py: Python<'_>, body: &str) -> PyResult<()> {
 }
 
 /// `[(text, reads, writes), ...]`: each expression site of `body` in tree order with the
-/// names it reads and writes (D9), as the resolve table records them; `reads` and `writes`
+/// names it reads and writes, as the resolve table records them; `reads` and `writes`
 /// are `None` when the expression is dynamic (it uses `econtext`, a custom type, ...). The
 /// keywords are `Program`'s options (`PageTemplate`'s expression types).
 #[pyfunction]
@@ -171,9 +171,8 @@ pub(crate) fn free_variables(
 }
 
 /// `(fast, fallback)`: how many of the compiled expressions of `body` run entirely on the
-/// native fast path, and how many contain a fallback function or a custom type (D4's
-/// coverage). `load` adds file templates' `load:` type. Compiles only (no lowering), so
-/// templates with features the VM does not run yet are counted too.
+/// native fast path, and how many contain a fallback function or a custom type. `load` adds
+/// file templates' `load:` type. Compiles the expressions only (no lowering).
 #[pyfunction]
 #[pyo3(signature = (body, load = false, **options))]
 pub(crate) fn fast_path_coverage(

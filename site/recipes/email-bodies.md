@@ -2,7 +2,6 @@
 
 An email needs an HTML body and a plain-text one. Render both from templates, with [PageTemplate](../reference/PageTemplate.md#chameleon_rs.PageTemplate) for HTML and [PageTextTemplate](../reference/PageTextTemplate.md#chameleon_rs.PageTextTemplate) for text. A text template uses the same `${...}` expressions but doesn't escape HTML or parse tags.
 
-
 ``` python
 from chameleon_rs import PageTemplate, PageTextTemplate
 
@@ -29,18 +28,16 @@ print(html_body(user='Ada', order=Order()))
 print(text_body(user='Ada', order=Order()))
 ```
 
-
     <p>Hi Ada,</p>
     <p>Your order <strong>#1042</strong> has shipped:</p>
-    <ul><li>Rust & Python mug</li>
-    <li>Sticker <3</li></ul>
+    <ul><li>Rust &amp; Python mug</li>
+    <li>Sticker &lt;3</li></ul>
 
     Hi Ada,
 
     Your order #1042 has shipped:
     - Rust & Python mug
     - Sticker <3
-
 
 The HTML body escapes `&` and `<`, and the text body leaves them alone.
 

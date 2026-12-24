@@ -1,10 +1,10 @@
-## shadow.ShadowDifference
-
+# shadow.ShadowDifference
 
 One render whose outcome differs between the engines.
 
-
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/shadow.py#L93-L106)
 
 ``` python
 shadow.ShadowDifference(
@@ -16,9 +16,7 @@ shadow.ShadowDifference(
 )
 ```
 
-
 ## Parameter Attributes
-
 
 `filename: str`  
 

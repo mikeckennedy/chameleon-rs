@@ -8,7 +8,6 @@ CHAMELEON_RS_FUZZ_EXAMPLES raises the example count (default 300).
 from __future__ import annotations
 
 import os
-import re
 from typing import Any, Optional
 
 import chameleon
@@ -16,6 +15,7 @@ import chameleon_rs
 import chameleon_rs.exc
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
+from outcomes import canon_ids
 
 EXAMPLES = int(os.environ.get('CHAMELEON_RS_FUZZ_EXAMPLES', '300'))
 
@@ -26,7 +26,7 @@ class Html:
 
 
 class Model:
-    """An application object (Phase 10 fast paths): `__getattr__` for unknown names, a
+    """An application object, for the attribute fast paths: `__getattr__` for unknown names, a
     property, a method, a property returning markup, a mapping fallback."""
 
     def __getattr__(self, name: str) -> str:
@@ -202,15 +202,6 @@ def node(depth: int) -> Any:
     return st.one_of(text, element(depth), switch(depth), guarded(depth))
 
 
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-BACKUP = re.compile(r'__backup_(\w+?)_\d+')
-
-
-def canon(text: str) -> str:
-    text = BACKUP.sub(r'__backup_\1_?', ADDRESS.sub('0x?', text))
-    return text.replace('chameleon_rs.', 'chameleon.')
-
-
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(body=st.lists(node(2), min_size=1, max_size=3).map(''.join))
 def test_generated_templates_render_like_chameleon(body: str) -> None:
@@ -227,30 +218,26 @@ def test_generated_templates_render_like_chameleon(body: str) -> None:
         names = {c.__name__ for c in type(want).__mro__}
         assert type(got).__name__ in names, (body, want, got)
         if not isinstance(want, chameleon.exc.TemplateError):
-            # Render errors: the whole formatted message (compile errors' formatting is
-            # Phase 7's).
-            assert canon(str(got)) == canon(str(want)), body
+            # Render errors: the whole formatted message. Compile errors: only the type.
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body
 
 
-# -- The same bodies as partials (Phase 9) -----------------------------------------------
+# -- The same bodies as partials ---------------------------------------------------------
 
 PARTIALS_DIR = __import__('tempfile').mkdtemp(prefix='chameleon-rs-fuzz-')
-_partial_count = __import__('itertools').count()
+partial_count = __import__('itertools').count()
 
 
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(body=st.lists(node(2), min_size=1, max_size=3).map(''.join), in_loop=st.booleans())
 def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: bool) -> None:
-    # The body rendered as a partial (native frame) by chameleon_rs, and through
-    # chameleon_partials by Chameleon, with every variable passed as a keyword; once, or
-    # twice in a loop around the call.
     import chameleon_partials
     import chameleon_rs._settings
 
-    name = f'p{next(_partial_count)}.pt'
+    name = f'p{next(partial_count)}.pt'
     with open(os.path.join(PARTIALS_DIR, name), 'w') as f:
         f.write(body)
     call = '${render_partial("%s", %s)}' % (name, ', '.join(f'{k}={k}' for k in VARIABLES))  # noqa: UP031
@@ -274,13 +261,13 @@ def test_generated_partials_render_like_chameleon_partials(body: str, in_loop: b
         names = {c.__name__ for c in type(want).__mro__}
         assert type(got).__name__ in names, (body, want, got)
         if not isinstance(want, chameleon.exc.TemplateError):
-            assert canon(str(got)) == canon(str(want)), body
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body
 
 
-# -- Macros, slots and i18n (Phase 6b) ---------------------------------------------------
+# -- Macros, slots and i18n --------------------------------------------------------------
 
 
 def translate(
@@ -303,12 +290,12 @@ def translate(
     return f'[{msgid!r}|{domain}|{context}|{target_language}|{items}|{default!r}]'
 
 
-def _shorter(msgid: Any, **kwargs: Any) -> Any:
+def shorter(msgid: Any, **kwargs: Any) -> Any:
     text = translate(msgid, **kwargs)
     if not isinstance(text, str):
         return text
     # (The engines' module names in reprs differ in length: cut the normalized text.)
-    text = canon(text)
+    text = canon_ids(text)
     return text[: len(text) // 3]
 
 
@@ -317,14 +304,14 @@ TRANSLATIONS: dict[str, Any] = {
     # Results shorter than the message (the output shrinks), empty, and multi-byte (a mark
     # left inside them would split a character).
     'empty': lambda msgid, **kwargs: '',
-    'short': _shorter,
-    'non-ascii': lambda msgid, **kwargs: 'é€😀' * (len(canon(str(msgid))) % 4),
+    'short': shorter,
+    'non-ascii': lambda msgid, **kwargs: 'é€😀' * (len(canon_ids(str(msgid))) % 4),
 }
 
 
 class EqualTranslator:
-    """Translators that all compare equal: each render gets a new one (the render defaults
-    cached by Phase 10 must not be reused by equality)."""
+    """Translators that all compare equal. Each render gets a new one: the cached render defaults
+    must not be reused by equality."""
 
     def __init__(self, tag: str) -> None:
         self.tag = tag
@@ -394,7 +381,7 @@ def use_macro(draw: Any, depth: int) -> str:
         slot = draw(st.sampled_from(['s1', 's2']))
         again = draw(st.sampled_from(['', ' metal:define-slot="s2"', ' i18n:translate=""', ' tal:define="x 7"']))
         inner = draw(i18n_node(depth - 1, 'translate' in again)) if depth > 0 else '${x}'
-        # A slot defined inside the fill body, or a macro called from it (Phase 8).
+        # A slot defined inside the fill body, or a macro called from it.
         inner += draw(
             st.sampled_from(['', '<e metal:define-slot="s1">d</e>', f'<z metal:use-macro="{draw(MACRO_EXPR)}"/>'])
         )
@@ -418,7 +405,7 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
     """A node of the macro and i18n templates. `safe`: inside a translation, where nothing
     has a `tal:on-error` (Chameleon's one fallback register per function, set inside a
     translation stream and used by a handler outside it, deletes from the outer stream by the
-    inner stream's item count, which chameleon_rs does not model: architecture.md, Phase 6b)."""
+    inner stream's item count, which chameleon_rs does not model)."""
     text = st.sampled_from(
         [
             'a',
@@ -429,8 +416,8 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
             ' Hello  world ',
             '${1/z}',
             '${v}',
-            # Phase 10: scope aliases (a body writing through one must not see its write when
-            # it would run on a copy), application objects, message values.
+            # Scope aliases (a body writing through one must not see its write when it would run
+            # on a copy), application objects, message values.
             '<?python econtext["ctx"] = econtext ?>',
             '<i tal:define="global ctx econtext"/>',
             "${ctx.__setitem__('x', 'w') | 0}[${x}]",
@@ -439,7 +426,7 @@ def i18n_node(depth: int, safe: bool = False) -> Any:
     )
     if safe:
         return st.one_of(text, i18n_element(depth, True), translation(depth))
-    # A macro whose slot is defined inside a translation (Phase 8: slot bodies and macro streams).
+    # A macro whose slot is defined inside a translation.
     translated_slot = st.sampled_from(
         [
             '<p metal:define-macro="mt2" i18n:translate="">F<s metal:define-slot="s1"/>G ${x}</p>',
@@ -490,7 +477,7 @@ def test_generated_macro_and_i18n_templates_render_like_chameleon(
         # A recursion error's message, and where it stops, depend on the interpreter's stack
         # depth here (Hypothesis's frames vary between calls).
         if not isinstance(want, (chameleon.exc.TemplateError, RecursionError)) and 'recursion' not in str(want):
-            assert canon(str(got)) == canon(str(want)), body
+            assert canon_ids(str(got)) == canon_ids(str(want)), body
         return
     assert not isinstance(got, Exception), (body, want, got)
-    assert canon(got) == canon(want), body
+    assert canon_ids(got) == canon_ids(want), body

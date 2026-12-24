@@ -105,8 +105,7 @@ STRUCTURE_POSITIONS = [
 @pytest.mark.parametrize('value', sorted(STRUCTURE_VALUES))
 @pytest.mark.parametrize('position', STRUCTURE_POSITIONS)
 def test_structure_values(value: str, position: str) -> None:
-    """`structure:` wraps the value in `Markup`, whose `__html__` chameleon_rs evaluates
-    natively (Phase 10): same output as Chameleon wherever the value lands."""
+    """`structure:` wraps the value in `Markup`, whose `__html__` chameleon_rs evaluates natively."""
     kw = {'h': STRUCTURE_VALUES[value]}
     want = outcome(chameleon, position, kw)
     got = outcome(chameleon_rs, position, kw)

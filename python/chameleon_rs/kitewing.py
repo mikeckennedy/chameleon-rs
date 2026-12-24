@@ -21,12 +21,17 @@ What Kitewing asks of an engine, and how this one does it:
 
 - ``start(names, dev=...)`` compiles each name, then every template it names by a literal path
   (``render_partial('...')`` and ``load: ...``) and theirs, so a missing partial or layout stops
-  the start. A repeat compiles nothing again; ``dev=True`` turns reloading on for good.
+  the start, also one that a ``|`` fallback or a false condition would have covered. A repeat
+  compiles nothing again; ``dev=True`` turns reloading on for good.
 - ``render_page`` and ``render_page_async`` return UTF-8 ``bytes``, made from the render's
   buffer without building a ``str`` (lone surrogates: ``UnicodeEncodeError``).
 - The request is the template variable ``req`` in the page, its macros and every partial it
   renders; ``render_partial(..., req=...)`` raises ``TypeError``, and a model key ``req`` raises
-  ``ValueError``.
+  ``ValueError``. A render started inside another without a request (``render('mail.pt')`` in a
+  page's helper) has no ``req``. Two limits, both for ``render_partial`` called as Python and not
+  written as ``${render_partial(...)}``: a ``@concurrent`` helper runs in a task of its own, where
+  the partial has no ``req``; and a synchronous render that switches greenlets (gevent) can see
+  the other greenlet's request.
 - The model is never written to (the render's scope is a copy of it) and nothing keeps it, nor
   the request, after the render. A render error is the exception: as Chameleon's, its formatted
   message keeps the render's variables (the request among them) as long as it is kept.
@@ -118,7 +123,7 @@ class KitewingTemplate(PageTemplateFile):
 
 
 # At most this many names are remembered by `Templates.page` (then they start over), as the
-# other framework modules bound theirs (`_views._NAMES_LIMIT`).
+# other framework modules bound theirs (`_views.NAMES_LIMIT`).
 NAMES_LIMIT = 1024
 
 
@@ -176,20 +181,24 @@ class Templates:
         self._compiles: dict[str, int] = {}
         # Held while `start` compiles (two threads starting at once compile each name once).
         # Never across an `await`: no method here awaits.
-        self._lock = threading.RLock()
+        self.lock = threading.RLock()
         # Held while a compile is counted: its own, since a template counts its compile under
-        # its own compile lock, which `start` (holding `_lock`) may be waiting for.
-        self._count_lock = threading.Lock()
+        # its own compile lock, which `start` (holding `lock`) may be waiting for.
+        self.count_lock = threading.Lock()
         # name -> template, the render's hot path (`page`).
-        self._pages: dict[str, KitewingTemplate] = {}
+        self.pages: dict[str, KitewingTemplate] = {}
         # file -> its one template (`shared`).
-        self._files: dict[Any, Any] = {}
+        self.files: dict[Any, Any] = {}
         config: dict[str, Any] = {'_rs_owner': self}
         if not restricted_namespace:
             config['restricted_namespace'] = False
         if strict_tags:
             config['strict_tags'] = True
         self._loader = OwnedLoader(self._folder, **config)
+
+    def __deepcopy__(self, memo: dict[int, Any]) -> Templates:
+        # A deep copy of a template it loaded, or of a model holding one, belongs to it too.
+        return self
 
     def __repr__(self) -> str:
         return f'<chameleon_rs.kitewing.Templates {self._folder!r}>'
@@ -237,7 +246,7 @@ class Templates:
     @property
     def compiles(self) -> dict[str, int]:
         """How many times each template was compiled, by its path in the folder (a copy)."""
-        with self._count_lock:
+        with self.count_lock:
             return dict(self._compiles)
 
     # What `chameleon_rs.partials` reads of an owner (`template_folder`, `loader`).
@@ -258,9 +267,9 @@ class Templates:
         ``dev``: reloading on, for good."""
         if dev:
             self._reloading = True
-        with self._lock:
+        with self.lock:
             for name in names:
-                self._compile_tree(self.page(name))
+                self.compile_tree(self.page(name))
 
     def render_page(self, name: str, model: dict[str, Any], req: Any, options: Mapping[str, Any]) -> bytes:
         """A ``def`` view's page, synchronously, as UTF-8 ``bytes``."""
@@ -276,20 +285,20 @@ class Templates:
     def render(self, name: str, model: Optional[Mapping[str, Any]] = None) -> str:
         """``name`` rendered with ``model``, outside a request (no ``req``), synchronously: an
         awaitable value raises ``TypeError``."""
-        return _native.render_view(self.page(name), _as_dict(model), refuse_awaitables=True)  # type: ignore[no-any-return]
+        return _native.render_view(self.page(name), as_dict(model), refuse_awaitables=True)  # type: ignore[no-any-return]
 
     async def render_async(self, name: str, model: Optional[Mapping[str, Any]] = None) -> str:
         """``name`` rendered with ``model``, outside a request (no ``req``), awaiting awaitable
         values."""
         return await _native.render_view(  # type: ignore[no-any-return]
-            self.page(name), _as_dict(model), run_async=True, concurrent=self._concurrent
+            self.page(name), as_dict(model), run_async=True, concurrent=self._concurrent
         )
 
     # --- Loading ----------------------------------------------------------------------------------
 
     def page(self, name: str) -> Any:
         """The template ``name`` names in the folder (loaded, compiled when first rendered)."""
-        found = self._pages.get(name)
+        found = self.pages.get(name)
         if found is not None and not self._reloading:
             return found
         if not isinstance(name, str):
@@ -299,9 +308,9 @@ class Templates:
             msg = f'Template not found: {name.strip()}.'
             raise ValueError(msg)
         found = self._loader.load(view_spelling(self._loader, name))
-        if len(self._pages) >= NAMES_LIMIT:
-            self._pages.clear()
-        self._pages[name] = found
+        if len(self.pages) >= NAMES_LIMIT:
+            self.pages.clear()
+        self.pages[name] = found
         return found
 
     def shared(self, template: Any) -> Any:
@@ -310,7 +319,7 @@ class Templates:
         filename = getattr(template, 'filename', None)
         if not isinstance(filename, str) or getattr(template, 'package_name', None) is not None:
             return template
-        return self._files.setdefault((type(template), filename), template)
+        return self.files.setdefault((type(template), filename), template)
 
     def compiled(self, template: Any) -> None:
         """Counts a compile of ``template`` (``compiles``)."""
@@ -320,10 +329,10 @@ class Templates:
         except ValueError:
             relative = filename
         key = filename if relative.startswith('..') else relative.replace(os.sep, '/')
-        with self._count_lock:
+        with self.count_lock:
             self._compiles[key] = self._compiles.get(key, 0) + 1
 
-    def _compile_tree(self, root: Any) -> None:
+    def compile_tree(self, root: Any) -> None:
         from chameleon_rs.partials import resolve
 
         pending = [root]
@@ -342,7 +351,7 @@ class Templates:
                     pending.append(current._loader(path))
 
 
-def _as_dict(model: Optional[Mapping[str, Any]]) -> dict[str, Any]:
+def as_dict(model: Optional[Mapping[str, Any]]) -> dict[str, Any]:
     if model is None:
         return {}
     # A dict as it is (the render copies it into its scope), any other mapping copied.

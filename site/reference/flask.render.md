@@ -1,10 +1,10 @@
-## flask.render()
-
+# flask.render()
 
 Renders a template (path relative to the template folder) to a `str`.
 
-
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L299-L304)
 
 ``` python
 flask.render(
@@ -13,5 +13,4 @@ flask.render(
 )
 ```
 
-
-Raises `FlaskChameleonException` if nothing is configured.
+Raises [FlaskChameleonException](../reference/flask.FlaskChameleonException.md#chameleon_rs.flask.FlaskChameleonException) if nothing is configured.

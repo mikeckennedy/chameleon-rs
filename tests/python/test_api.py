@@ -1,16 +1,14 @@
-"""Phase 7, the Python API: Chameleon's configuration surface, compile-error messages, the
-loader, thread-safe cooking and `auto_reload`, `CHAMELEON_*` settings, `ExpressionEvaluator`,
-the native-backed `tokenize` / `parser` modules, and macros, each compared with the reference
-Chameleon where it has an observable result."""
+"""The Python API: Chameleon's configuration surface, compile-error messages, the loader,
+thread-safe cooking and `auto_reload`, `CHAMELEON_*` settings, `ExpressionEvaluator`, the
+native-backed `tokenize` / `parser` modules, and macros, each compared with the reference Chameleon
+where it has an observable result."""
 
 from __future__ import annotations
 
+import ast
 import functools
 import os
 import re
-import subprocess
-import sys
-import textwrap
 import threading
 import time
 from collections import OrderedDict
@@ -36,9 +34,10 @@ import chameleon_rs.tokenize
 import chameleon_rs.utils
 import pytest
 from chameleon_rs import exc
+from fresh_python import run_python
+from outcomes import canon
 
 INPUTS = Path(__file__).parents[1] / 'upstream' / 'chameleon_tests' / 'inputs'
-ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
 
 
 def outcome(func: Any) -> tuple[str, ...]:
@@ -46,7 +45,7 @@ def outcome(func: Any) -> tuple[str, ...]:
         value = func()
     except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
         # (A nested error's message names its class with the module: ours or Chameleon's.)
-        return ('raise', type(e).__name__, ADDRESS.sub('0x?', str(e)).replace('chameleon_rs.', 'chameleon.'))
+        return ('raise', type(e).__name__, canon(str(e)))
     return ('ok', value if isinstance(value, str | bytes | tuple) else type(value).__name__)
 
 
@@ -114,8 +113,8 @@ def test_template_error_api() -> None:
 
 
 def test_lone_surrogates_in_the_source_render() -> None:
-    # Chameleon renders them; chameleon-rs maps them through a private-use block (Phase 8;
-    # every position is compared with Chameleon in test_surrogates.py).
+    # Chameleon renders them; chameleon-rs maps them through a private-use block (every position is
+    # compared with Chameleon in test_surrogates.py).
     body = '<p>ab\ud800c ${x}</p>'
     assert chameleon_rs.PageTemplate(body)(x='a\udc80') == chameleon.PageTemplate(body)(x='a\udc80')
 
@@ -157,6 +156,40 @@ def test_custom_default_marker(source: str) -> None:
     assert outcome(render(chameleon_rs)) == want
 
 
+@pytest.mark.parametrize('value', [len, 'zz', None])
+@pytest.mark.parametrize(
+    'source',
+    [
+        '<p tal:content="m">d</p>',
+        '<p tal:content="structure m">d</p>',
+        '<p i18n:translate="" tal:content="m">d</p>',
+        '<p tal:replace="m">x</p>',
+        '<p tal:replace="default">x</p>',
+        '<p tal:content="default is m">x</p>',
+        '<p tal:define="v m" tal:content="v">d</p>',
+        '<p title="t" tal:attributes="title m">x</p>',
+        '<p title="t" tal:attributes="title default">x</p>',
+        '<p title="t" i18n:attributes="title" tal:attributes="title m">x</p>',
+        '<p title="a${m}">x</p>',
+        '<input checked="checked" tal:attributes="checked m"/>',
+        '<p tal:switch="1"><b tal:case="default">x</b></p>',
+        '<p>${m}</p>',
+        '<p>${default}</p>',
+    ],
+)
+def test_default_marker_nodes_that_name_a_value(value: Any, source: str) -> None:
+    def render(engine: Any) -> Any:
+        marker = engine.astutil.Builtin('len') if value is len else ast.Constant(value)
+        return lambda: engine.PageTemplate(source, default_marker=marker)(m=value)
+
+    assert outcome(render(chameleon_rs)) == outcome(render(chameleon))
+
+
+def test_no_default_marker_is_the_usual_one() -> None:
+    template = chameleon_rs.PageTemplate('<p tal:content="m">d</p><p tal:content="default">d</p>', default_marker=None)
+    assert template(m=None) == '<p></p><p>d</p>'
+
+
 def test_default_marker_attribute() -> None:
     template = chameleon_rs.PageTemplate('<p/>')
     assert template.default_marker.value is chameleon_rs.tales.DEFAULT_MARKER
@@ -189,7 +222,7 @@ def test_custom_tokenizer_errors_point_into_its_tokens() -> None:
 
 
 def test_html5_boolean_attributes() -> None:
-    """The opt-in HTML5 set: Chameleon's 12 plus z3c.pt's 20 (#11)."""
+    """The opt-in HTML5 set: Chameleon's 12 plus z3c.pt's 20."""
     html5 = chameleon_rs.template.HTML5_BOOLEAN_ATTRIBUTES
     assert len(html5) == 32
     assert html5 >= set(chameleon_rs.template.BOOLEAN_HTML_ATTRIBUTES)
@@ -245,7 +278,7 @@ def test_debug_keep_source_and_keep_body() -> None:
     assert not hasattr(plain, 'body')
     kept = chameleon_rs.PageTemplate('<p>${x}</p>', keep_source=True, keep_body=True)
     assert kept.body == '<p>${x}</p>'
-    assert 'x' in kept.source  # a dump of the program (D11)
+    assert 'x' in kept.source  # a dump of the program
 
 
 def test_digest() -> None:
@@ -557,14 +590,6 @@ def test_many_threads_compile_a_file_template_once(tmp_path: Path) -> None:
 # --- CHAMELEON_* environment settings -------------------------------------------------------
 
 
-def run_python(code: str, **env: str) -> subprocess.CompletedProcess[str]:
-    environ = {k: v for k, v in os.environ.items() if not k.upper().startswith('CHAMELEON_')}
-    environ.update(env)
-    return subprocess.run(
-        [sys.executable, '-c', textwrap.dedent(code)], capture_output=True, text=True, env=environ, check=False
-    )
-
-
 def test_environment_settings(tmp_path: Path) -> None:
     broken = tmp_path / 'broken.pt'
     broken.write_text('<p tal:content="1 +">x</p>')
@@ -592,6 +617,25 @@ def test_environment_settings(tmp_path: Path) -> None:
     assert 'ValueError: Cache directory does not exist' in missing.stderr
     unknown = run_python('import logging; logging.basicConfig(); import chameleon_rs', CHAMELEON_FOO='1')
     assert 'unknown environment variable set: "CHAMELEON_FOO"' in unknown.stderr
+
+
+def test_a_cache_directory_is_never_executed(tmp_path: Path) -> None:
+    # `CHAMELEON_CACHE` makes templates carry Chameleon's `ModuleLoader` (its tests check
+    # that), but chameleon-rs compiles natively and never loads a module from the directory: a
+    # file planted there must not run.
+    cache = tmp_path / 'cache'
+    cache.mkdir()
+    for name in ('__init__.py', 'hello.py', 'f00000.py'):
+        (cache / name).write_text('raise SystemExit("executed")\n')
+    (tmp_path / 'hello.pt').write_text('<p>${1}</p>')
+    code = f"""
+        from chameleon_rs import PageTemplate, PageTemplateFile
+        print(PageTemplateFile({str(tmp_path / 'hello.pt')!r})(), PageTemplate('<i/>', debug=True)())
+    """
+    result = run_python(code, CHAMELEON_CACHE=str(cache), CHAMELEON_DEBUG='1')
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ['<p>1</p>', '<i/>']
+    assert sorted(p.name for p in cache.iterdir()) == ['__init__.py', 'f00000.py', 'hello.py']
 
 
 # --- ExpressionEvaluator -------------------------------------------------------------------
@@ -642,7 +686,6 @@ def test_expression_evaluator_curries() -> None:
 
 
 def test_expression_evaluator_without_builtins() -> None:
-    # Chameleon's `zip(*builtins.items())` failed to unpack an empty mapping (`ValueError`).
     parser = chameleon_rs.tales.ExpressionParser({'python': chameleon_rs.tales.PythonExpr}, 'python')
     evaluator = chameleon_rs.compiler.ExpressionEvaluator(
         functools.partial(chameleon_rs.compiler.ExpressionEngine, parser), {}
@@ -794,7 +837,8 @@ COMPAT = """
         PageTemplate('<p tal:content="1 +">x</p>')
     except ExpressionError as e:
         print(type(e).__module__, e.offset)
-    for name in ('chameleon.nodes', 'chameleon.zpt.program', 'chameleon._native', 'chameleon._rewrite', 'chameleon.compat'):
+    for name in ('chameleon.nodes', 'chameleon.zpt.program', 'chameleon._native', 'chameleon._rewrite', 'chameleon.compat',
+                 'chameleon.shadow', 'chameleon.flask'):
         try:
             __import__(name)
         except ModuleNotFoundError as e:
@@ -846,6 +890,39 @@ def test_compat_install_replaces_stock_chameleon() -> None:
         print(alias.__name__, PageTemplate is not stock, PageTemplate.__module__)
     """)
     assert result.stdout == '1 RuntimeWarning True\nchameleon_rs True chameleon_rs.template\n', result.stderr
+
+
+def test_compat_install_without_integrations_undoes_an_earlier_install() -> None:
+    pytest.importorskip('flask')
+    result = run_python("""
+        import warnings
+        from chameleon_rs import compat
+        warnings.simplefilter('error')
+
+        compat.install()
+        import chameleon_partials, chameleon_flask.engine
+        print(chameleon_partials.__name__, chameleon_flask.engine.__name__)
+
+        compat.install(integrations=False)
+        import sys
+        print(sorted(name for name in sys.modules if name.split('.')[0] in compat.INTEGRATIONS))
+        import chameleon, chameleon_partials as original
+        print(chameleon.__name__, original.__name__, original is not chameleon_partials)
+        compat.install(integrations=False)  # the original stays
+        print(sys.modules['chameleon_partials'] is original)
+
+        warnings.simplefilter('ignore')  # it names the original package it replaces
+        compat.install()
+        import chameleon_partials as again
+        print(again.__name__)
+    """)
+    assert result.stdout.splitlines() == [
+        'chameleon_rs.partials chameleon_rs.flask',
+        '[]',
+        'chameleon_rs chameleon_partials True',
+        'True',
+        'chameleon_rs.partials',
+    ], result.stderr
 
 
 def test_no_runtime_dependencies() -> None:
@@ -1043,3 +1120,61 @@ def test_concurrent_loads_share_one_template(tmp_path: Path) -> None:
     for t in threads:
         t.join()
     assert len({id(t) for t in found}) == 1
+
+
+def test_clear_resets_everything(tmp_path: Path) -> None:
+    (tmp_path / 'p.pt').write_text('<b>${site}</b>')
+    chameleon_rs.configure(
+        template_folder=str(tmp_path),
+        strict_tags=True,
+        builtins={'site': 'S'},
+        partial_search='registered',
+        markdown=True,
+        markdown_cache=5,
+    )
+    assert chameleon_rs.render_partial('p.pt').html_text == '<b>S</b>'
+    chameleon_rs.clear()
+    settings = chameleon_rs._settings
+    assert settings.partials is None
+    assert set(settings.views.values()) == {None}
+    assert (settings.search_mode, settings.markdown_profiles) == (settings.DEFAULT_SEARCH, {})
+    assert settings.markdown_cache_size == settings.DEFAULT_MARKDOWN_CACHE
+    with pytest.raises(chameleon_rs.web.TemplateError):
+        chameleon_rs.configure(auto_reload=True)
+
+
+def test_configure_keeps_folders_set_apart(tmp_path: Path) -> None:
+    flask = pytest.importorskip('chameleon_rs.flask')
+    fastapi = pytest.importorskip('chameleon_rs.fastapi')
+    views, partials = tmp_path / 'views', tmp_path / 'partials'
+    for folder in (views, partials):
+        folder.mkdir()
+        (folder / 'p.pt').write_text(f'{folder.name} ${{site}}')
+    settings = chameleon_rs._settings
+
+    def slot(name: str) -> Any:
+        return settings.partials if name == 'partials' else settings.views[name]
+
+    def folders() -> tuple[str, str]:
+        return Path(slot('flask').template_folder).name, Path(slot('partials').template_folder).name
+
+    chameleon_rs.clear()
+    flask.global_init(str(views))
+    chameleon_rs.partials.register_extensions(str(partials))
+    # A setting that names no folder moves neither, whichever `configure()` it is.
+    chameleon_rs.configure(builtins={'site': 'S'})
+    assert folders() == ('views', 'partials')
+    flask.configure(auto_reload=True)
+    assert folders() == ('views', 'partials')
+    assert slot('flask').auto_reload and slot('partials').auto_reload
+    assert flask.render('p.pt') == 'views S'
+    assert chameleon_rs.render_partial('p.pt').html_text == 'partials S'
+    # What wasn't configured starts from the partials' folder.
+    assert Path(slot('fastapi').template_folder).name == 'partials'
+    fastapi.configure(str(views))
+    chameleon_rs.configure(strict_tags=True)
+    assert slot('partials').loader is slot('fastapi').loader
+    # With a folder, everything moves to it.
+    chameleon_rs.configure(str(partials))
+    assert folders() == ('partials', 'partials')
+    chameleon_rs.clear()

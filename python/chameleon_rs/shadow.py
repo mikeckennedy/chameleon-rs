@@ -1,5 +1,5 @@
-"""Shadow mode (plan.md, Phase 8): render every template with both engines and report any
-difference, for staging an application on real traffic before switching it over.
+"""Shadow mode: render every template with both engines and report any difference, for staging
+an application on real traffic before switching it over.
 
 Opt-in and only for staging: nothing here runs unless :func:`install` is called, and then
 every sampled render happens twice. It needs stock Chameleon importable as ``chameleon``
@@ -84,10 +84,10 @@ TWIN_SETTINGS = (
     'tokenizer',
 )
 
-_ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
-_DIFF_LINE = 200
-_DIFF_BYTES = 4096
-_FATAL = (KeyboardInterrupt, SystemExit)
+ADDRESS = re.compile(r'0x[0-9a-fA-F]+')
+DIFF_LINE = 200
+DIFF_BYTES = 4096
+FATAL = (KeyboardInterrupt, SystemExit)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -106,7 +106,7 @@ class ShadowDifference:
     most 4 KB."""
 
 
-class _Installed:
+class Installation:
     def __init__(self, serve: str, sample_rate: float, report: Callable[[ShadowDifference], None]) -> None:
         import chameleon
         import chameleon.zpt.template as stock
@@ -130,11 +130,13 @@ class _Installed:
             cls.render = self.wrap(cls)  # ty: ignore[unresolved-attribute]
         base = sys.modules['chameleon.template'].BaseTemplate
         self.cook = base.__dict__['cook']
-        bodies, cook = self.bodies, self.cook
+        bodies, twins, cook = self.bodies, self.twins, self.cook
 
         def remember_body(template: Any, body: str) -> None:
             cook(template, body)
             bodies[template] = body
+            if not isinstance(template, stock.PageTemplateFile):
+                twins.pop(template, None)  # `write()`: the twin has the old source
 
         remember_body.__wrapped__ = cook  # ty: ignore[unresolved-attribute]
         base.cook = remember_body
@@ -175,7 +177,7 @@ class _Installed:
         shadow = self
 
         def render(self: Any, *args: Any, **kw: Any) -> Any:
-            state = _STATE.get()
+            state = ENGINE_IN_USE.get()
             if state == 'rust':
                 # A stock template rendered while a twin renders (a partial): its twin.
                 twin = shadow.twin(self)
@@ -186,7 +188,7 @@ class _Installed:
                 return original(self, *args, **kw)
             try:
                 twin = shadow.twin(self)
-            except _FATAL:
+            except FATAL:
                 raise
             except BaseException as e:  # noqa: BLE001 - reported; Chameleon serves the template
                 shadow.report_difference(self, {'chameleon': (True, ''), 'rust': (False, e)}, served='chameleon')
@@ -202,25 +204,25 @@ class _Installed:
         self, template: Any, twin: Any, original: Callable[..., Any], args: tuple[Any, ...], kw: dict[str, Any]
     ) -> Any:
         def run(engine: str) -> tuple[bool, Any]:
-            token = _STATE.set(engine)
+            token = ENGINE_IN_USE.set(engine)
             try:
                 if engine == 'chameleon':
                     return True, original(template, *args, **kw)
                 return True, twin.render(*args, **self.twin_arguments(kw))
-            except _FATAL:
+            except FATAL:
                 raise
             except BaseException as e:  # noqa: BLE001 - a Rust panic is a BaseException too
                 return False, e
             finally:
-                _STATE.reset(token)
+                ENGINE_IN_USE.reset(token)
 
         other = 'rust' if self.serve == 'chameleon' else 'chameleon'
         outcomes = {self.serve: run(self.serve)}
         try:
             outcomes[other] = run(other)
-            if _summary(outcomes['chameleon']) != _summary(outcomes['rust']):
+            if comparable(outcomes['chameleon']) != comparable(outcomes['rust']):
                 self.report_difference(template, outcomes)
-        except _FATAL:
+        except FATAL:
             raise
         except BaseException:  # the shadow never breaks the request
             log.exception('chameleon_rs.shadow: comparing %s failed', getattr(template, 'filename', '<string>'))
@@ -233,55 +235,55 @@ class _Installed:
         self, template: Any, outcomes: dict[str, tuple[bool, Any]], served: Optional[str] = None
     ) -> None:
         try:
-            texts = {engine: _text(outcome) for engine, outcome in outcomes.items()}
+            texts = {engine: outcome_text(outcome) for engine, outcome in outcomes.items()}
             difference = ShadowDifference(
                 filename=str(getattr(template, 'filename', '<string>')),
                 served=served or self.serve,
                 chameleon=texts['chameleon'],
                 rust=texts['rust'],
-                diff=_diff(texts['chameleon'], texts['rust']),
+                diff=short_diff(texts['chameleon'], texts['rust']),
             )
             self.report(difference)
-        except _FATAL:
+        except FATAL:
             raise
         except BaseException:  # a report must never break the render
             log.exception('chameleon_rs.shadow: reporting a difference failed')
 
 
-_STATE: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar('chameleon_rs_shadow', default=None)
-_installed: Optional[_Installed] = None
-_install_lock = threading.Lock()
+ENGINE_IN_USE: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar('chameleon_rs_shadow', default=None)
+installation: Optional[Installation] = None
+install_lock = threading.Lock()
 
 
-def _message(error: BaseException) -> str:
+def error_message(error: BaseException) -> str:
     try:
         return str(error)
     except BaseException as e:  # an exception whose str() fails
-        if isinstance(e, _FATAL):
+        if isinstance(e, FATAL):
             raise
         return f'<str() failed: {type(e).__name__}>'
 
 
-def _text(outcome: tuple[bool, Any]) -> str:
+def outcome_text(outcome: tuple[bool, Any]) -> str:
     ok, value = outcome
     if ok:
         return value.decode('utf-8', 'surrogatepass') if isinstance(value, bytes) else str(value)
-    return f'{type(value).__name__}: {_message(value)}'
+    return f'{type(value).__name__}: {error_message(value)}'
 
 
-def _summary(outcome: tuple[bool, Any]) -> tuple[bool, Any]:
+def comparable(outcome: tuple[bool, Any]) -> tuple[bool, Any]:
     ok, value = outcome
     if ok:
         return True, value
-    message = _ADDRESS.sub('0x?', _message(value)).replace('chameleon_rs.', 'chameleon.')
+    message = ADDRESS.sub('0x?', error_message(value)).replace('chameleon_rs.', 'chameleon.')
     return False, (type(value).__name__, message)
 
 
-def _diff(first: str, second: str) -> str:
+def short_diff(first: str, second: str) -> str:
     """A unified diff, lines split after each ``>`` and cut at 200 characters, at most 4 KB."""
     before, after = [
         [
-            line if len(line) <= _DIFF_LINE else line[:_DIFF_LINE] + '...\n'
+            line if len(line) <= DIFF_LINE else line[:DIFF_LINE] + '...\n'
             for line in t.replace('>', '>\n').splitlines(True)
         ]
         for t in (first, second)
@@ -290,19 +292,19 @@ def _diff(first: str, second: str) -> str:
     size = 0
     for line in difflib.unified_diff(before, after, 'chameleon', 'chameleon-rs', n=1):
         size += len(line)
-        if size > _DIFF_BYTES:
+        if size > DIFF_BYTES:
             out.append('... (diff cut at 4 KB)\n')
             break
         out.append(line)
     return ''.join(out)
 
 
-def _digest(text: str) -> str:
+def digest(text: str) -> str:
     data = text.encode('utf-8', 'surrogatepass')
     return f'{len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}'
 
 
-class _Logger:
+class DifferenceLogger:
     """The default report: a warning per distinct difference (file and diff) at most once per
     ``interval`` seconds, with the count of repeats in between."""
 
@@ -326,8 +328,8 @@ class _Logger:
             'chameleon_rs.shadow: %s renders differently (serving %s; chameleon %s, chameleon-rs %s%s):\n%s',
             difference.filename,
             difference.served,
-            _digest(difference.chameleon),
-            _digest(difference.rust),
+            digest(difference.chameleon),
+            digest(difference.rust),
             f'; {suppressed} more since the last report' if suppressed else '',
             difference.diff,
         )
@@ -346,25 +348,25 @@ def install(
     exception) of the ``serve`` engine. Differences go to ``report`` (default: a capped warning
     on the ``chameleon_rs.shadow`` logger, once per distinct difference per ``log_interval``
     seconds). Calling it again replaces the settings."""
-    global _installed
+    global installation
     if serve not in ('chameleon', 'rust'):
         raise ValueError("serve must be 'chameleon' or 'rust'")
     if not 0.0 <= sample_rate <= 1.0:
         raise ValueError('sample_rate must be between 0 and 1')
-    with _install_lock:
-        if _installed is not None:
-            _installed.remove()
-        _installed = _Installed(serve, sample_rate, report or _Logger(log_interval))
+    with install_lock:
+        if installation is not None:
+            installation.remove()
+        installation = Installation(serve, sample_rate, report or DifferenceLogger(log_interval))
 
 
 def uninstall() -> None:
     """Stops shadow mode, restoring stock Chameleon's ``render`` methods."""
-    global _installed
-    with _install_lock:
-        if _installed is not None:
-            _installed.remove()
-            _installed = None
+    global installation
+    with install_lock:
+        if installation is not None:
+            installation.remove()
+            installation = None
 
 
 def installed() -> bool:
-    return _installed is not None
+    return installation is not None

@@ -1,9 +1,12 @@
-# Great Docs configuration for chameleon-rs (docs/docs-site-plan.md).
+# Great Docs configuration for chameleon-rs.
 # See https://posit-dev.github.io/great-docs/user-guide/configuration.html
 #
-# Build with `make docs` (needs the extension built: `make build`), preview with
-# `make docs-serve`. The site is mirrored into site/ (committed), not docs/, which holds the
-# design documents.
+# Build with `make docs`, preview with `make docs-serve`. The site is mirrored into site/
+# (committed), not docs/, which holds the design documents.
+#
+# The sources (index.qmd, user_guide/, language/, recipes/, assets/, skill_extra_body.md) are in docs-source/.
+# Great Docs looks for them beside this file, so scripts/great_docs_build.py points it there: the paths below are
+# relative to docs-source/, and `dir: recipes` is docs-source/recipes, published at recipes/.
 
 display_name: chameleon-rs
 
@@ -22,14 +25,13 @@ hero:
   logo_height: 220px
 
 social_cards:
-  # Absolute: with a relative path, great-docs 0.13.0 points og:image at the site root, where
+  # Absolute: with a relative path, great-docs (still in 0.18.0) points og:image at the site root, where
   # the image is never published (404).
   image: https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png
 
 # The distribution is chameleon-rs; the import name can't be inferred from it.
 module: chameleon_rs
 
-# Docstrings are prose today; the docstring pass (plan §6 step 2) moves them to Google style.
 parser: google
 
 # Static analysis. Runtime introspection reports a cyclic alias for `render_partial` (an
@@ -62,7 +64,7 @@ pypi: true
 mcp:
   enabled: false
 
-# The design notes and build artifacts are not site content.
+# The compiled extension is not part of the reference.
 exclude:
   - _native
 
@@ -91,6 +93,7 @@ user_guide:
       - pyramid.qmd
   - section: "Background"
     contents:
+      - stability.qmd
       - compatibility.qmd
       - security.qmd
       - performance.qmd
@@ -118,12 +121,12 @@ skill:
     - "markdown: expressions exist only after chameleon_rs.configure(markdown=True) (or a dict of profiles), called before the templates that use them compile."
     - "Pyramid and Zope (z3c.pt, Products.PageTemplates) have no chameleon_rs module: pyramid_chameleon and z3c.pt run unchanged after chameleon_rs.compat.install() at the top of the entry point."
   best_practices:
-    - "Call chameleon_rs.configure(template_folder=..., auto_reload=dev_mode, strict_tags=True) once at startup, before the first render (or set CHAMELEON_STRICT_TAGS=1 in development and CI to catch unclosed tags and attribute typos like tal:deifne)."
+    - "Call chameleon_rs.configure(template_folder=..., auto_reload=dev_mode, strict_tags=True) once at startup, before the first render (or set CHAMELEON_STRICT_TAGS=1 in development and CI to catch unclosed tags)."
     - "Pass strict_names=True to configure() (or set CHAMELEON_STRICT_NAMES=1) if a template name passed to @template, render or response could come from request data."
     - "To switch an existing app, add `import chameleon_rs.compat; chameleon_rs.compat.install()` as the first lines of the entry point, and leave the rest of the code unchanged."
     - "Prefer ${render_partial('shared/card.pt', item=item)} as a whole expression: it renders as a native frame of the page, with no Python call."
     - "Build template folder paths relative to your code with Path(__file__).parent / 'templates' (pathlib.Path works wherever a path string does)."
-    - "In tests, reset with chameleon_rs.partials.clear() (or chameleon_rs.flask.clear(), chameleon_rs.fastapi.clear(), chameleon_rs.starlette.clear(), chameleon_rs.robyn.clear(), chameleon_rs.litestar.clear()) between configurations."
+    - "In tests, call chameleon_rs.clear() between configurations: it resets every setting. Each module's own clear() forgets only that module's folder."
     - "Put @template below the route decorator (@app.get, @router.get, @app.route, Litestar's @get); pass app= to configure() so a misordered view fails at startup with DecoratorOrderError."
     - "With Litestar, return chameleon_rs.litestar.Template (not litestar.response.Template) for .pt templates: Litestar guesses the media type from the suffix and serves .pt as text/plain."
   decision_table:
@@ -133,7 +136,7 @@ skill:
       use: "chameleon_rs.PageTemplate(source)(**model)"
     - need: "Load templates by name from folders"
       use: "chameleon_rs.PageTemplateLoader(folder)['page.pt'](**model)"
-    - need: "Catch unclosed tags and misspelled TAL/METAL/i18n attributes at compile time"
+    - need: "Catch unclosed tags that carry TAL/METAL/i18n attributes at compile time"
       use: "chameleon_rs.configure(..., strict_tags=True), PageTemplate(..., strict_tags=True), or CHAMELEON_STRICT_TAGS=1"
     - need: "Reject template names that could escape the template folder"
       use: "chameleon_rs.configure(..., strict_names=True) or CHAMELEON_STRICT_NAMES=1"
@@ -144,7 +147,7 @@ skill:
     - need: "Serve HTMX: a full page on first load, one fragment on an HTMX request"
       use: "Put the fragment in its own template, include it with ${render_partial(...)}; the view returns response('fragment.pt', ...) when the HX-Request header is set (and HX-History-Restore-Request is not), or @template('fragment.pt') on an HTMX-only route"
     - need: "Render Chameleon templates from Flask or Quart views"
-      use: "chameleon_rs.flask: configure(folder), then @template('page.pt') on the view"
+      use: "chameleon_rs.flask: configure(folder), then configure(app=app) for the decorator-order check, and @template('page.pt') below the route decorator"
     - need: "Render Chameleon templates from FastAPI views"
       use: "chameleon_rs.fastapi: configure(folder, app=app), then @template('page.pt') below @app.get"
     - need: "Replace Starlette's Jinja2Templates"
@@ -155,6 +158,8 @@ skill:
       use: "await template.render_async(**model); in the framework integrations, an async def view with @template does this"
     - need: "Run several slow async helpers of one page at the same time"
       use: "@chameleon_rs.concurrent on the helper, called as a whole ${helper(...)}; or PageTemplate(..., concurrent=True) / @template(..., concurrent=True) for partials with awaitable arguments"
+    - need: "Make a helper or value available in every template without passing it from each view"
+      use: "chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id}) (Jinja's env.globals); a model key of the same name wins"
     - need: "Convert Markdown to HTML in a template"
       use: "chameleon_rs.configure(markdown=True), then ${markdown: post.body}; profiles such as {'md-trusted': {'raw_html': 'allow'}} for different content"
     - need: "Render Chameleon templates from Pyramid or Zope / Plone (z3c.pt, Products.PageTemplates)"
@@ -164,9 +169,8 @@ skill:
     - need: "Render Chameleon templates from async Litestar handlers without blocking the loop"
       use: "chameleon_rs.litestar: configure(folder, app=app), then @template('page.pt') below @get"
 
-# Umami analytics, merged into Quarto's format.html.include-in-header so it lands in the
-# <head> of every page. Same website id as the partials docs: both live under
-# mkennedy.codes/docs/.
+# Umami analytics, in the <head> of every page. Same website id as the partials docs: both live
+# under mkennedy.codes/docs/.
 include_in_header:
   - text: |
       <script async src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
@@ -200,6 +204,10 @@ reference:
       desc: "Process-wide settings for templates loaded by name, partials and Markdown."
       contents:
         - configure
+        - clear
+        - MarkdownSetting
+        - MarkdownOptions
+        - MarkdownExtensions
         - core_version
     - title: Async
       desc: "Opt-in concurrency for render_async. See also PageTemplate.render_async."
@@ -212,9 +220,7 @@ reference:
         - partials.register_extensions
         - partials.extend_model
         - partials.clear
-        - partials.PartialRenderer
         - partials.HTML
-        - partials.PartialsException
     - title: Flask and Quart
       desc: "chameleon-flask's API, built in. Imports Flask only when imported itself."
       contents:
@@ -222,9 +228,12 @@ reference:
         - flask.global_init
         - flask.template
         - flask.render
+        - flask.render_async
         - flask.response
+        - flask.response_async
         - flask.not_found
         - flask.error
+        - flask.generic_error
         - flask.clear
         - flask.check_views
     - title: FastAPI
@@ -303,11 +312,22 @@ reference:
         - web.NotFound
         - web.TemplateNotFound
         - web.DecoratorOrderError
-        - web.model_of
+        - partials.PartialsException
+        - flask.FlaskChameleonException
+        - flask.FlaskChameleonNotFoundException
+        - flask.FlaskChameleonGenericException
+        - fastapi.FastAPIChameleonException
+        - fastapi.FastAPIChameleonNotFoundException
+        - fastapi.FastAPIChameleonGenericException
+        - robyn.ChameleonRobynException
+        - robyn.ChameleonRobynNotFoundException
+        - robyn.ChameleonRobynGenericException
     - title: Compatibility
       desc: "Make `import chameleon` resolve to chameleon-rs, or check both engines side by side."
       contents:
         - compat.install
+        - compat.installed
         - shadow.install
         - shadow.uninstall
+        - shadow.installed
         - shadow.ShadowDifference

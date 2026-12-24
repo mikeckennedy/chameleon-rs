@@ -9,14 +9,13 @@ chameleon-rs uses Chameleon's template language unchanged. This reference can be
 | Page | What it covers |
 |----|----|
 | [Basics (TAL)](tal.md) | The statements that define variables, test conditions, repeat, replace and omit elements, and set attributes. |
-| [Expressions (TALES)](expressions.md) | The expression types (`python`, `string`, `exists`, `not`, `import`, [load](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader.load), `structure`) and the built-in names. |
+| [Expressions (TALES)](expressions.md) | The expression types (`python`, `string`, `exists`, `not`, `import`, `load`, `structure`) and the built-in names. |
 | [Macros (METAL)](macros.md) | Defining, using and extending macros, and filling their slots. |
 | [Translation (I18N)](i18n.md) | The `i18n` namespace, translation functions and message extraction. |
 | [Inline syntax](syntax.md) | The `${...}` operator, `<?python ?>` code blocks and markup comments. |
 | [Extensions and differences](extensions.md) | What Chameleon adds to the page templates language, and how it differs from Zope's. |
 
-
-# Syntax
+## Syntax
 
 You can safely [skip this section](tal.md) if you're familiar with how template languages work or just want to learn by example.
 
@@ -53,7 +52,7 @@ Thankfully, sane namespace prefix defaults are in place to let us skip most of t
 
 Note how `tal` is used without an explicit namespace declaration. Chameleon sets up defaults for `metal` and `i18n` as well.
 
-> **Note: Note**
+> **Note**
 >
 > Default prefixes are a special feature of Chameleon.
 
@@ -65,8 +64,7 @@ from chameleon_rs import PageTemplate
 template = PageTemplate('<p data-tal-content="text">...</p>', enable_data_attributes=True)
 ```
 
-
-# chameleon-rs and this reference
+## chameleon-rs and this reference
 
 Every statement, expression type and built-in name described here behaves in chameleon-rs as it does in Chameleon; the examples on these pages were rendered with both engines to check. The engine underneath is different, which shows in three places, none of them in the template language itself:
 

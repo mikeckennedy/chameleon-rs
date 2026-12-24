@@ -1,14 +1,11 @@
-## fastapi.clear()
+# fastapi.clear()
 
-
-Forgets the views' process-wide configuration, so a later [configure()](configure.md#chameleon_rs.configure) /
-
+Forgets the views' process-wide folder and settings, so a later `global_init()` takes effect. The partials' folder and the settings [chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) makes for every template stay: [chameleon_rs.clear()](../reference/clear.md#chameleon_rs.clear) resets everything, between tests for example.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/fastapi.py#L193-L197)
 
 ``` python
 fastapi.clear()
 ```
-
-
-[global_init()](flask.global_init.md#chameleon_rs.flask.global_init) starts afresh. Mostly useful in tests.

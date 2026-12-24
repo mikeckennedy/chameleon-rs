@@ -1,13 +1,6 @@
-"""Level 2 (plan.md): every upstream fixture (`tests/upstream/chameleon_tests/inputs`) rendered
-by Chameleon and by chameleon_rs, as Chameleon's own `test_pt_files` / `test_txt_files` feed
-them (non-strict mode, the same keyword arguments, translate function and target languages),
-compared byte for byte (stricter than the upstream suite's doctest-style comparison with the
-expected output files).
-
-Fixtures that need a feature of a later phase are listed in `LATER` with the feature
-chameleon_rs reports as unsupported; the list is strict: a listed fixture must still raise
-`UnsupportedError` (so it is removed when it starts rendering), and any other fixture must
-render identically.
+"""Every upstream fixture (`tests/upstream/chameleon_tests/inputs`) rendered by Chameleon and by
+chameleon_rs, as Chameleon's own `test_pt_files` / `test_txt_files` feed them, and compared byte for
+byte: stricter than the upstream suite's doctest-style comparison with the expected output files.
 """
 
 from __future__ import annotations
@@ -34,10 +27,6 @@ ROOT = upstream.ROOT
 
 INPUTS = os.path.join(ROOT, 'inputs')
 OUTPUTS = os.path.join(ROOT, 'outputs')
-
-# Every fixture renders since Phase 6b (macros, slots, i18n), including those that load
-# other templates with `load:` and the `load` keyword (the file loader of Phase 5).
-LATER: dict[str, str] = {}
 
 
 def fixtures() -> list[tuple[str, Optional[str]]]:
@@ -99,17 +88,7 @@ def render(engine: str, filename: str, language: Optional[str]) -> Any:
 
 @pytest.mark.parametrize(('filename', 'language'), fixtures(), ids=lambda v: str(v))
 def test_fixture_renders_like_chameleon(filename: str, language: Optional[str]) -> None:
-    if filename in LATER:
-        with pytest.raises(chameleon_rs.exc.UnsupportedError) as unsupported:
-            render('chameleon_rs', filename, language)
-        assert str(unsupported.value).startswith(LATER[filename]), unsupported.value
-        pytest.skip(f'later phase: {LATER[filename]}')
     want = render('chameleon', filename, language)
     got = render('chameleon_rs', filename, language)
     assert type(got) is type(want)
     assert got == want
-
-
-def test_the_skip_list_names_real_fixtures() -> None:
-    names = {f for f, _ in fixtures()}
-    assert set(LATER) <= names

@@ -1,10 +1,8 @@
 """`chameleon_rs.starlette`: `Templates`, Starlette's `Jinja2Templates` for chameleon-rs, and
 the decorator API shared with `chameleon_rs.flask` / `.fastapi`.
 
-`Templates` is compared with Starlette's own `Jinja2Templates` where the behaviour does not
-depend on the engine (status, headers, media type, background tasks, the debug event, context
-processors, `url_for`), on equivalent templates, through Starlette's test client; its HTML is
-compared with stock Chameleon's for the same template and variables."""
+`Templates` is compared with Starlette's own `Jinja2Templates`, on equivalent templates, where the
+behaviour does not depend on the engine; its HTML with stock Chameleon's."""
 
 from __future__ import annotations
 
@@ -32,7 +30,7 @@ from starlette.background import BackgroundTask
 from starlette.endpoints import HTTPEndpoint
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
-from starlette.routing import Host, Mount, Route, Router
+from starlette.routing import Host, Mount, Route, Router, WebSocketRoute
 from starlette.templating import Jinja2Templates
 
 with warnings.catch_warnings():
@@ -570,6 +568,39 @@ def test_check_covers_mount_host_router_and_endpoint_classes(folder: Path) -> No
     ours.check_views(app, ignore=list(raw.values()))
 
 
+def test_check_covers_websockets_and_views_that_take_no_weak_reference(folder: Path) -> None:
+    class View:
+        __slots__ = ()
+
+        async def __call__(self, request: Request) -> Any:
+            return {'a': 1}
+
+    async def socket(websocket: Any) -> Any:
+        return {'a': 1}
+
+    view = View()
+    wrapped = [ours.template('home/index.pt')(f) for f in (view, socket)]
+    app = Starlette(routes=[Route('/view', view), WebSocketRoute('/socket', socket)])
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError) as info:
+        ours.check_views(app)
+    assert '(route ANY /view)' in str(info.value)
+    assert '(route WEBSOCKET /socket)' in str(info.value)
+    ours.check_views(Starlette(routes=[Route('/view', wrapped[0]), WebSocketRoute('/socket', wrapped[1])]))
+
+
+def test_an_app_configured_after_its_first_request_is_checked_at_the_next(folder: Path) -> None:
+    async def detail(request: Request) -> Any:
+        return JSONResponse({'a': 2})
+
+    app = Starlette(routes=[Route('/detail', detail)])
+    client = TestClient(app)
+    assert client.get('/detail').json() == {'a': 2}
+    ours.configure(app=app)
+    ours.template('home/index.pt')(detail)
+    with pytest.raises(chameleon_rs.web.DecoratorOrderError):
+        client.get('/detail')
+
+
 def test_correct_order_and_endpoint_classes_start(folder: Path) -> None:
     app = endpoints_app()
     ours.configure(app=app)
@@ -625,7 +656,7 @@ def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:
         assert client.get('/').text == '<h1>Hello hi -!</h1>'
 
 
-# --- Review fixes: names outside the folder, TemplateNotFound, globals, error pages ----------
+# --- Names outside the folder, TemplateNotFound, globals, error pages ------------------------
 
 
 def blank_request() -> Request:
@@ -685,8 +716,8 @@ def test_names_with_surrounding_whitespace_are_not_found_as_in_jinja(
 
 
 def test_decorator_render_keeps_the_original_libraries_lookup(folder: Path) -> None:
-    # Owner's rule: render()/@template/render_partial resolve names as chameleon-flask,
-    # fastapi-chameleon and chameleon_partials do (no guard): names must not come from requests.
+    # On purpose: render() and @template resolve names as chameleon-flask and fastapi-chameleon do,
+    # with no guard, so a name must not come from a request.
     (folder.parent / 'outside.pt').write_text('<p>outside</p>')
     assert ours.render('../outside.pt') == '<p>outside</p>'
 
@@ -707,7 +738,7 @@ def test_missing_template_is_template_not_found(folder: Path) -> None:
 
 
 def test_only_templates_raise_template_not_found(folder: Path) -> None:
-    # Everything else raises Chameleon's plain ValueError, with its message, as before.
+    # Everything else raises Chameleon's plain ValueError, with its message.
     import chameleon
 
     with pytest.raises(ValueError, match='nope') as stock:
@@ -795,7 +826,7 @@ def test_check_walks_through_middleware(folder: Path) -> None:
 # --- Typing (checked by ty, not run) --------------------------------------------------------
 
 
-def _typing_checks() -> None:
+def typing_checks() -> None:
     @ours.template('home/index.pt')
     def view(request: Request) -> dict[str, Any]:
         return {'a': 1}
@@ -823,7 +854,7 @@ SPELLINGS = ['home/index.pt', './home/index.pt', 'home//index.pt', './/home/./in
 
 
 def test_every_spelling_of_a_name_is_one_template(folder: Path) -> None:
-    # Security: each spelling once compiled and cached its own copy (memory without bound).
+    # Security: a copy compiled and cached per spelling would be memory without bound.
     templates = ours.Templates(directory=folder)
     assert len({id(templates.get_template(name)) for name in SPELLINGS}) == 1
     assert len(templates.loader.registry) == 1

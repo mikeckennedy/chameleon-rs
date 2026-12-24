@@ -22,7 +22,6 @@ ${render_partial('todos/list.pt', todos=todos)}
 
 The views render the page on `GET` and only the fragment on `POST`:
 
-
 ``` python
 import flask
 
@@ -50,12 +49,10 @@ client = app.test_client()
 print(client.post('/todos', data={'title': 'Ship it'}).text)
 ```
 
-
     <ul id="todos">
       <li>Write docs</li>
       <li>Ship it</li>
     </ul>
-
 
 [chameleon_rs.render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) returns an [HTML](../reference/partials.HTML.md#chameleon_rs.partials.HTML) object. Its `html_text` is the markup. Because the fragment is one template file, the page and the HTMX response can't drift apart.
 

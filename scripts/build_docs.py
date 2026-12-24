@@ -1,39 +1,34 @@
 #!/usr/bin/env python3
 # Copied from chameleon_partials (https://github.com/mikeckennedy/chameleon_partials,
 # scripts/build_docs.py), modified: the site is mirrored into site/, not docs/.
-"""Build the docs and mirror the static site into the committed repo-root site/ folder.
+"""Build the docs and mirror the static site into the committed site/ folder, which nginx serves.
 
-Great Docs renders the site to ``great-docs/_site/``, an ephemeral, git-ignored build
-directory that is regenerated on every build. For git-push static hosting we keep a
-committed copy of the site at the repo root in ``site/`` (which nginx serves at the
-subpath; ``docs/`` holds the design documents). This script runs the build, mirrors
-``_site/`` into ``site/`` (full replace), then applies two small post-processing fixes (see
-``_postprocess`` below).
+The sources are in ``docs-source/``, with ``great-docs.yml`` at the repo root. Great Docs renders the
+site to ``great-docs/_site/``, which is git-ignored and regenerated on every build.
 
-Run it with the project's virtualenv interpreter, after ``make build`` (Great Docs imports
-chameleon_rs), e.g.::
+Run it with the project's virtualenv interpreter, after ``make build`` (the examples in the
+pages import chameleon_rs), e.g.::
 
-    venv/bin/python scripts/build_docs.py
+    venv/bin/python scripts/build_docs.py            # --check: build only, leave site/ alone
 """
 
 from __future__ import annotations
 
-import json
+import argparse
+import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-_SCRIPTS = Path(__file__).resolve().parent
-PKG_DIR = _SCRIPTS.parent  # dir holding pyproject.toml + great-docs.yml
-REPO_ROOT = PKG_DIR  # the package lives at the git root (single-tier)
+SCRIPTS = Path(__file__).resolve().parent
+PKG_DIR = SCRIPTS.parent  # dir holding pyproject.toml + great-docs.yml
 SITE = PKG_DIR / 'great-docs' / '_site'
-DEST = REPO_ROOT / 'site'
+DEST = PKG_DIR / 'site'
 
 
-def _site_url() -> str:
-    """Read ``site_url`` from great-docs.yml so the canonical base never drifts from config."""
+def site_url() -> str:
     cfg = PKG_DIR / 'great-docs.yml'
     if not cfg.is_file():
         return ''
@@ -41,8 +36,8 @@ def _site_url() -> str:
     return m.group(1).strip() if m else ''
 
 
-def _md_title(md_file: Path, fallback: str) -> str:
-    """Extract the first ``# Heading`` from a rendered ``.md`` page in ``site/``."""
+def md_title(md_file: Path, fallback: str) -> str:
+    """The first ``# Heading`` of a rendered ``.md`` page."""
     if md_file.is_file():
         for line in md_file.read_text(encoding='utf-8').splitlines():
             if line.startswith('# '):
@@ -50,12 +45,8 @@ def _md_title(md_file: Path, fallback: str) -> str:
     return fallback
 
 
-def _append_llms_sections(dest: Path, base: str) -> None:
-    """Append User Guide, Language Reference, Recipes and skill links to ``llms.txt``.
-
-    great-docs 0.13.0 generates ``llms.txt`` before adding the User Guide and custom
-    sections to ``_quarto.yml``, so ``llms.txt`` only lists ``### API Reference``.
-    """
+def append_llms_sections(dest: Path, base: str) -> None:
+    """Add the pages Great Docs (0.18.0) leaves out of ``llms.txt``: it lists only ``### API Reference``."""
     llms = dest / 'llms.txt'
     quarto_yml = PKG_DIR / 'great-docs' / '_quarto.yml'
     if not llms.is_file() or not quarto_yml.is_file():
@@ -70,19 +61,19 @@ def _append_llms_sections(dest: Path, base: str) -> None:
     ug_match = re.search(r'(?ms)^\s*-\s+id:\s+user-guide\b(.*?)(?=^\s*-\s+id:|\Z)', qtext)
     if ug_match:
         extra.extend(['### User Guide', ''])
-        for token in re.finditer(
-            r'^\s*-\s+section:\s*(.+?)\s*$|^\s*-\s+(user-guide/\S+?)\.qmd\s*$',
+        for sec, title, rel in re.findall(
+            r'^\s*-\s+section:\s*(.+?)\s*$|^\s*-\s+text:\s*(.+?)\s*\n\s*href:\s*(user-guide/\S+?)\.qmd\s*$',
             ug_match.group(1),
             re.MULTILINE,
         ):
-            sec, rel = token.group(1), token.group(2)
             if sec:
                 if extra[-1] != '':
                     extra.append('')
-                extra.extend([f'#### {sec.strip()}', ''])
-            elif rel:
-                title = _md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
-                extra.append(f'- [{title}]({base}{rel}.html)')
+                extra.extend([f'#### {sec}', ''])
+            else:
+                extra.append(f'- [{title.strip(chr(34) + chr(39))}]({base}{rel}.html)')
+        if not any('user-guide/' in line for line in extra):
+            raise SystemExit('llms.txt: no User Guide pages found in _quarto.yml: has its format changed?')
         extra.append('')
 
     for sec_id, heading in (('language', 'Language Reference'), ('recipes', 'Recipes')):
@@ -96,7 +87,7 @@ def _append_llms_sections(dest: Path, base: str) -> None:
         for rel in re.findall(rf'href:\s*({sec_id}/\S+?)\.qmd\b', sec_match.group(1)):
             if rel.endswith('/index'):
                 continue
-            title = _md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
+            title = md_title(dest / f'{rel}.md', rel.rsplit('/', 1)[-1])
             extra.append(f'- [{title}]({base}{rel}.html)')
         extra.append('')
 
@@ -119,81 +110,74 @@ def _append_llms_sections(dest: Path, base: str) -> None:
     print('  llms.txt: appended User Guide, Language Reference, Recipes and skill links')
 
 
-def _postprocess(dest: Path) -> None:
-    """Work around great-docs 0.13.0 issues in the mirrored site.
+def strip_link_markers(dest: Path) -> None:
+    """Take ``{.gd-no-link}`` out of ``llms-full.txt``: Great Docs (0.18.0) copies the guide there as written."""
+    full = dest / 'llms-full.txt'
+    if full.is_file():
+        full.write_text(full.read_text(encoding='utf-8').replace('{.gd-no-link}', ''), encoding='utf-8')
 
-    All steps fix generated files, so they must run on every build (a hand-edit to site/ would be
-    overwritten). Each step is guarded and idempotent.
 
-    1. Prune dead entries from search.json. great-docs indexes a "skill" page as
-       ``skill.html`` but only emits ``skill.md`` / ``skills.html``, so those search results
-       404. We drop any entry whose target file does not exist under site/.
-    2. Inject ``<link rel="canonical">``. great-docs' canonical-injection guard
-       false-positives on a JS string containing ``rel="canonical"`` and so emits no real
-       canonical element. We add one per page, taking the exact URL from sitemap.xml so it
-       matches the sitemap (and skipping any page that already has a canonical link, which
-       keeps this forward-compatible once great-docs fixes the bug).
-    3. Append User Guide, Language Reference, Recipes and skill links to ``llms.txt``.
-    """
-    # 1) Prune search.json entries that point at missing files.
-    search = dest / 'search.json'
-    if search.is_file():
-        try:
-            entries = json.loads(search.read_text(encoding='utf-8'))
-            kept = [
-                e for e in entries if not (href := str(e.get('href', '')).split('#', 1)[0]) or (dest / href).exists()
-            ]
-            dropped = len(entries) - len(kept)
-            if dropped:
-                search.write_text(json.dumps(kept), encoding='utf-8')
-                print(f'  search.json: pruned {dropped} dead entr{"y" if dropped == 1 else "ies"}')
-        except (ValueError, OSError) as exc:  # pragma: no cover - defensive
-            print(f'  search.json prune skipped: {exc}', file=sys.stderr)
+def postprocess(dest: Path) -> None:
+    """Finish the mirrored site: ``llms.txt`` and ``llms-full.txt``, and redirects from old addresses."""
+    append_llms_sections(dest, site_url())
+    strip_link_markers(dest)
 
-    # 2) Inject canonical links derived from sitemap.xml.
-    base = _site_url()
-    sitemap = dest / 'sitemap.xml'
-    if base and sitemap.is_file():
-        injected = 0
-        for loc in re.findall(r'<loc>([^<]+)</loc>', sitemap.read_text(encoding='utf-8')):
-            if not loc.startswith(base):
-                continue
-            rel = loc[len(base) :]
-            if rel == '' or rel.endswith('/'):
-                rel += 'index.html'
-            page = dest / rel
-            if not page.is_file():
-                continue
-            html = page.read_text(encoding='utf-8')
-            if re.search(r'<link[^>]*\brel="canonical"', html):
-                continue
-            new = html.replace('<head>', f'<head>\n<link rel="canonical" href="{loc}">', 1)
-            if new != html:
-                page.write_text(new, encoding='utf-8')
-                injected += 1
-        if injected:
-            print(f'  canonical: injected <link rel=canonical> into {injected} page(s)')
-
-    # 3) Append User Guide, Language Reference, Recipes and skill links to llms.txt.
-    _append_llms_sections(dest, base)
+    # Published links use the names Great Docs gave a class's member pages up to 0.13,
+    # `PageTemplate.render.html`; they are now `chameleon_rs.PageTemplate.render.html`.
+    redirects = 0
+    for page in (dest / 'reference').glob('chameleon_rs.*.html'):
+        old = page.with_name(page.name.removeprefix('chameleon_rs.'))
+        if old.exists():
+            continue
+        old.write_text(
+            f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><title>Moved</title>\n'
+            f'<link rel="canonical" href="{site_url()}reference/{page.name}">\n'
+            f'<meta http-equiv="refresh" content="0; url={page.name}">\n'
+            f'</head><body><p>This page is now <a href="{page.name}">{page.name}</a>.</p></body></html>\n',
+            encoding='utf-8',
+        )
+        redirects += 1
+    print(f'  reference: {redirects} redirects from old addresses')
 
 
 def main() -> int:
-    # Prefer the great-docs installed alongside the running interpreter (the project venv),
-    # falling back to whatever is on PATH.
-    great_docs = Path(sys.executable).with_name('great-docs')
-    cmd = [str(great_docs) if great_docs.exists() else 'great-docs', 'build']
-    if subprocess.run(cmd, cwd=PKG_DIR, check=False).returncode != 0:
+    parser = argparse.ArgumentParser(description='Builds the documentation site into site/.')
+    parser.add_argument('--check', action='store_true', help='only build it; leave site/ as it is')
+    check_only = parser.parse_args().check
+    # Great Docs runs in its own environment: it reads the package's source without importing it
+    # (`dynamic: false`). The pages' examples run on this interpreter.
+    env = {**os.environ, 'QUARTO_PYTHON': sys.executable}
+    build = ['uvx', '--from', 'great-docs@latest', 'python', str(SCRIPTS / 'great_docs_build.py')]
+    # Great Docs (0.18.0) refuses to overwrite a site it finds no ownership marker in, such as its own last one here.
+    shutil.rmtree(SITE, ignore_errors=True)
+    if subprocess.run(build, cwd=PKG_DIR, env=env, check=False).returncode != 0:
         return 1
 
-    if not SITE.is_dir():
-        print(f'build output missing: {SITE}', file=sys.stderr)
+    # A guide page too: a later Great Docs that ignored docs-source/ would still build the API reference.
+    if not (SITE / 'user-guide' / 'getting-started.html').is_file():
+        print(f'build output missing, or without the pages of docs-source/: {SITE}', file=sys.stderr)
         return 1
+
+    # Great Docs (0.18.0) still reports success without these. It happened when the extension was built only for
+    # another Python than the one Great Docs runs on; some API descriptions were missing from the pages too.
+    missing = [name for name in ('llms.txt', 'llms-full.txt') if not (SITE / name).is_file()]
+    if missing:
+        print(
+            f'build output without {" and ".join(missing)}: {SITE}\n'
+            f'Is chameleon_rs built for the Python that Great Docs runs on? This one is {sys.version.split()[0]}; '
+            '`uvx --from great-docs@latest python -V` prints the other.',
+            file=sys.stderr,
+        )
+        return 1
+
+    if check_only:
+        print(f'Built {SITE}; site/ left as it is')
+        return 0
 
     if DEST.exists():
         shutil.rmtree(DEST)
     shutil.copytree(SITE, DEST)
-    _postprocess(DEST)
+    postprocess(DEST)
     print(f'Mirrored -> {DEST} ({sum(1 for p in DEST.rglob("*") if p.is_file())} files)')
     return 0
 

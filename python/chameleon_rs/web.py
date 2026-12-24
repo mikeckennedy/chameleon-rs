@@ -1,15 +1,15 @@
-"""Shared pieces of the web framework integrations (``chameleon_rs.flask``,
-``chameleon_rs.fastapi``, ``chameleon_rs.starlette``, ``chameleon_rs.robyn``): the exceptions
-every integration raises, and the conversion of a view's return value to a template model.
-Imports only the standard library.
+"""Shared pieces of the web framework integrations: the exceptions every integration raises,
+and the conversion of a view's return value to a template model. Imports only the standard
+library.
 
-Each integration's old exception names (``FlaskChameleonException``, ...) are subclasses of
+The original libraries' exception names (``FlaskChameleonException``, ...) are subclasses of
 these, so ``except chameleon_rs.web.TemplateError`` catches all of them and old ``except``
 clauses keep working.
 """
 
 from __future__ import annotations
 
+import copyreg
 import dataclasses
 from collections.abc import Mapping
 from typing import Any, Optional
@@ -38,6 +38,11 @@ class ErrorPage(TemplateError):
         self.message: Optional[str] = message
         self.template_data: Optional[Mapping[str, Any]] = template_data
 
+    def __reduce__(self) -> tuple[Any, ...]:
+        # An exception's own `__reduce__` calls the class with `args`, here only the message. This
+        # makes the copy without `__init__`, so it suits subclasses with other parameters too.
+        return copyreg.__newobj__, (type(self), *self.args), self.__dict__  # ty: ignore[unresolved-attribute]
+
 
 class NotFound(ErrorPage):
     """Raised by ``not_found()``: the decorator renders ``template_file`` (``errors/404.pt``
@@ -58,8 +63,8 @@ class TemplateNotFound(TemplateError, ValueError, LookupError):
     ``chameleon_rs.robyn.ChameleonTemplate`` (the ``JinjaTemplate`` drop-in), with the message
     ``Template not found: {name}.``; code moving from Jinja catches it where it caught
     ``jinja2.TemplateNotFound``. A ``ValueError`` (as Chameleon's loader raises) and a
-    ``LookupError``. ``PageTemplateLoader`` and the other integrations raise Chameleon's plain
-    ``ValueError``, unchanged."""
+    ``LookupError``. ``PageTemplateLoader`` and the decorator APIs raise Chameleon's plain
+    ``ValueError``."""
 
 
 class DecoratorOrderError(TemplateError):
@@ -89,4 +94,4 @@ def model_of(value: Any) -> Optional[dict[str, Any]]:
     return None
 
 
-__all__ = ['DecoratorOrderError', 'ErrorPage', 'NotFound', 'TemplateError', 'TemplateNotFound', 'model_of']
+__all__ = ['DecoratorOrderError', 'ErrorPage', 'NotFound', 'TemplateError', 'TemplateNotFound']

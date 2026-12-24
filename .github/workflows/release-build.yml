@@ -1,0 +1,218 @@
+# Builds a release's 25 files from a commit pushed to the `release` branch and tests each one: 24 profile-guided
+# wheels (six Pythons on macOS arm64, Linux x86_64 and aarch64, Windows x64) and the sdist. Publishing is
+# release-publish.yml's job, which takes these exact files and never builds. This workflow can't get a PyPI token:
+# nothing here has id-token, and every job is read-only.
+#
+# Every wheel is tested by scripts/check_wheel.py on the machine that built it. A file is uploaded before its tests,
+# which install packages from PyPI that nothing pins, so none of those can change it; `collect` needs every job, so a
+# failed test still stops the release. No caches anywhere: a release build starts clean.
+name: release-build
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  UV_VERSION: '0.13.12'  # the newest whose checksum setup-uv v10.4.2 carries (require-checksums)
+  CARGO_TERM_COLOR: always
+  PYTHONUTF8: '1'
+
+jobs:
+  check:
+    name: check the commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # all of main's history, for the ancestry check
+          persist-credentials: false
+      - name: the commit is on main
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+            { echo "::error::$GITHUB_SHA is not on main; a release is built from main's history"; exit 1; }
+      - name: Cargo.lock matches Cargo.toml
+        run: rustup toolchain install && cargo metadata --locked --format-version 1 > /dev/null
+      - id: version
+        name: the version, and its changelog entry
+        run: |
+          version=$(python3 scripts/release_files.py version)
+          python3 scripts/release_files.py changelog "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building chameleon-rs $version from \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+
+  sdist:
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          require-checksums: true
+          enable-cache: false
+      - name: Rust (rust-toolchain.toml's channel)
+        run: rustup toolchain install && rustc --version
+      - name: maturin, hash-pinned
+        run: |
+          uv venv target/release-tools --python 3.13
+          uv pip install --python target/release-tools --require-hashes -r scripts/release-requirements.txt
+      - run: target/release-tools/bin/maturin sdist --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: build-sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      # Built into a wheel from its own files alone, which proves none is missing.
+      - run: uv python install 3.15
+      - run: uv run --no-project --python 3.15 scripts/check_wheel.py --python 3.15 dist/*.tar.gz
+
+  linux:
+    needs: check
+    name: linux ${{ matrix.arch }} (${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86_64, aarch64]
+        python: ['3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t']
+    runs-on: ${{ matrix.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+      PYTHON_VERSION: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          require-checksums: true
+          enable-cache: false
+      # Native on both runners, with every CPython under /opt/python. Only the variables the script needs go in.
+      - name: build in manylinux_2_28
+        run: |
+          docker run --rm -e GITHUB_ACTIONS -e GITHUB_STEP_SUMMARY -e CARGO_TERM_COLOR \
+            -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$GITHUB_WORKSPACE" \
+            "quay.io/pypa/manylinux_2_28_$ARCH" \
+            scripts/linux_wheel.sh "$PYTHON_VERSION" "$ARCH-unknown-linux-gnu" manylinux_2_28
+      - name: the image it ran in
+        if: success() || failure()
+        run: docker image inspect --format '{{index .RepoDigests 0}}' "quay.io/pypa/manylinux_2_28_$ARCH"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: build-linux-${{ matrix.arch }}-${{ matrix.python }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - run: uv python install "$PYTHON_VERSION"
+      - run: uv run --no-project --python "$PYTHON_VERSION" scripts/check_wheel.py dist/*.whl
+
+  native:
+    needs: check
+    name: ${{ matrix.os }} (${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2025]
+        python: ['3.12', '3.13', '3.14', '3.14t', '3.15', '3.15t']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PYTHON_VERSION: ${{ matrix.python }}
+    steps:
+      # Chameleon's fixtures are compared byte for byte: no CRLF on Windows.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          require-checksums: true
+          enable-cache: false
+      - run: uv python install "$PYTHON_VERSION" 3.13
+      - name: Rust (rust-toolchain.toml's channel)
+        run: rustup toolchain install && rustc --version
+      - name: maturin, hash-pinned
+        run: |
+          uv venv target/release-tools --python 3.13
+          uv pip install --python target/release-tools --require-hashes -r scripts/release-requirements.txt
+      - name: build
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then tools=target/release-tools/Scripts; else tools=target/release-tools/bin; fi
+          "$tools/python" scripts/pgo_wheel.py --python "$PYTHON_VERSION" --out dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: build-${{ matrix.os }}-${{ matrix.python }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - run: uv run --no-project --python "$PYTHON_VERSION" scripts/check_wheel.py dist/*.whl
+
+  collect:
+    needs: [check, sdist, linux, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          require-checksums: true
+          enable-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: build-*
+          path: built  # a folder per job
+      - name: exactly the 25 files, and their sums
+        run: |
+          python3 scripts/release_files.py collect built release SHA256SUMS "$VERSION"
+          {
+            echo "### chameleon-rs $VERSION, from \`$GITHUB_SHA\`"
+            echo
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat SHA256SUMS
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-files
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      # Beside the files, not among them: the publish step uploads everything in its directory.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-sums
+          path: SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
+      - run: uvx twine==7.0.0 check --strict release/*

@@ -8,13 +8,101 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 ## [Unreleased]
 
+### Fixed
+
+- **`copy.deepcopy()` works on templates**, as in Chameleon ([#30](https://github.com/mikeckennedy/chameleon-rs/issues/30)). It raised a `TypeError` for file templates, for templates from a string, for a loader that had loaded one, and for a model holding a template or a macro. A deep or shallow copy of a file template has a lock of its own, and one made while another thread reloads the template waits for the reload to finish. A loader can be copied while other threads load templates from it.
+
+- **Expression types of your own see what a `<?python ?>` block defined** ([#31](https://github.com/mikeckennedy/chameleon-rs/issues/31)). With a subclass of `PythonExpr`, as z3c.pt has, or any other type whose code reads names, `<?python def f(): return 5 ?>${f()}` raised `NameError: f`. So did an imported module or a class. `locals()` and `eval('f()')` in such an expression didn't have the block's names either, and a builtin that a block replaced (`len = ...`) kept its old value. All of these now work as in Chameleon.
+
+- **`ErrorPage` can be unpickled and copied** ([#33](https://github.com/mikeckennedy/chameleon-rs/issues/33)), so it survives `multiprocessing` or a task queue. Loading it raised a `TypeError` about a missing `status_code`. This covers its subclasses too, also those with constructor arguments of their own.
+
+- **Robyn: a content type that names a charset keeps it** ([#34](https://github.com/mikeckennedy/chameleon-rs/issues/34)). `content_type='text/html; charset=utf-8'` was sent as `text/html; charset=utf-8; charset=utf-8`.
+
+- **`compat.install(integrations=False)` undoes the integrations of an earlier `install()`** ([#32](https://github.com/mikeckennedy/chameleon-rs/issues/32)). `import chameleon_partials`, `chameleon_flask` and the others kept giving chameleon-rs's modules. Now they import the original packages.
+
+## [1.0.62] - 2026-12-23
+
+This is 1.0: the public API is now stable. Names, arguments and defaults stay for all of 1.x; [what that covers](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) is in the guide. chameleon-rs now follows Chameleon's `master` at `40f8403` (it was `71e32cc`), which has two more fixes. Chameleon's suite at that commit, 249 tests, passes unmodified. Free-threaded Python is now marked stable too, after a clean 8-hour soak on 3.14t.
+
 ### Security
 
-- **A value in an unquoted attribute can no longer add attributes to the tag.** With `<a href=${url}>`, a `url` of `x onmouseover=alert(1)` was written as it is, as in Chameleon, so it added an event handler. Values with any of `& < > " '` were garbled instead: `a&b` came out as `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. Such a value is now written in double quotes and escaped for them: `<a href="a&amp;b">`.
+- **A value in an unquoted attribute can no longer add attributes to the tag.** With `<a href=${url}>`, a `url` of `x onmouseover=alert(1)` was written as it is, as in Chameleon, so it added an event handler. Values with any of `& < > " '` were garbled instead: `a&b` came out as `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. Such a value is now written in double quotes and escaped for them: `<a href="a&amp;b">`. The exception is a tag inside a `<script>` or `<style>`, usually part of a string such as `"<a href=${url}>"`, which quotes would end. The value stays unquoted there, as in Chameleon, so it can still add an attribute once the script puts the string in the page. A slot or macro written outside the `<script>` whose output lands in one does get the quotes. Keep data out of scripts, as the security guide says.
+
+- **Some Markdown made the converter very slow.** The time grew with the square of the length for text such as `http://a.b<` repeated, about 110 ms at the default limit of 100,000 characters and now 3 ms. The converter (comrak) moves from 0.57 to 1.4, which fixes several such cases.
+
+- **A short Markdown text could make a very large table.** A table's rows all get as many cells as its header, and the limit on cells was the same 100,000 for any length, so 2,500 characters could make 2.5 million characters of HTML and take 33 MB. It also grew with the text's bytes, not characters, so text padded with emoji could take 180 MB. The limit is now 20 cells per character (at least 5,000, at most 100,000 or one per character); above it the text converts with tables off, as before.
+
+### Added
+
+- **`chameleon_rs.clear()`** forgets everything `configure()` set, for tests that configure more than once. Use it instead of `chameleon_rs.partials.clear()` in a test fixture: that one, and each framework module's own, forget only their module's folder, as before, and leave Markdown and the strict settings on.
 
 ### Changed
 
-- **Unquoted attributes with a computed or translated value are written in double quotes**, whatever the value: `<a href=${x}>` gives `href="ab"` where it gave `href=ab`. This covers `${...}`, `tal:attributes` over an unquoted attribute (`<a href=old tal:attributes="href x">`), boolean attributes (`checked="checked"`) and translations (`i18n:attributes`, `implicit_i18n_attributes`). Browsers read harmless values as before, but a test that compares HTML text needs updating, and so does a template that relied on one value adding several attributes (`<div class=${x}>` with `a id=b`): use a `tal:attributes` dictionary for that. Text right after the tag's last expression is kept inside the quotes: `<a href=${base}/about>` gives `href="BASE/about"`. (With another attribute after it, `/about` is dropped, as before and as in Chameleon.) If the value is `None`, that text is now dropped with the attribute. Unquoted attributes with no computed value, and those where `tal:attributes` gives `default`, are written as they are in the template.
+- **Markdown output changes in edge cases**, with the newer converter:
+  - Text with Windows line endings, which browsers send from a `<textarea>`: code blocks and raw HTML blocks now have `\n` where they had `\r\n`, and a line break in inline code is one space (it was `\r` and a space). Inline code that goes on in an indented line loses the indentation.
+  - After a strikethrough whose tildes don't match (`~~a~ *b*`), the rest of the paragraph is formatted; it was left as literal text.
+  - In a short text, a reference link with a long address works every time it is used. Before, only the first few uses became links.
+  - A `www.` or `http://` address followed by `_` is now a link, and one whose `@` is written as `&#64;` no longer is.
+  - A link inside another link's text could make nested `<a>` tags in a text with footnotes: the outer one now stays text. An address in angle brackets (`<http://a.b>`) there still nests.
+  - Footnotes: when a label is defined twice, the first definition is used, and a definition referred to only from itself, or from one that is left out, is left out too. An indented paragraph belongs to the footnote above it even when the line between them has spaces (it was a code block). `[^*b*]` with no such footnote is formatted as text.
+  - A task list item needs a plain `[x]` followed by a space, as on GitHub: `- [x]*done*` is text.
+  - `\\|` in a table row is a backslash and then a cell border.
+  - A code block that is never closed ends with a newline, as closed ones do.
+  - ` ```math ` blocks no longer have a `data-math-style` attribute; they keep `class="language-math"`.
+  - Lists nested more than about 50 deep are read as text.
+  - With `heading_ids`, a heading of only punctuation gets the id `-1`, not an empty one (the next ones `-2`, `-3`), and a heading whose id would be a footnote's (`fn-1`) gets another number.
+  - `1.` as the last thing in a text is an empty list item, and a link definition no longer takes a title from the next line when more text follows it there.
+- **Names bound in a `<?python ?>` block end with their function or slot fill**, as on Chameleon's `master` ([malthe/chameleon#464](https://github.com/malthe/chameleon/issues/464)). After `def f(a): ...`, `${a}` reads the render data's `a`; it raised `NameError`. A `def`, `class` or import in a block inside `metal:fill-slot` is that fill's own: a page that read it after the macro call now gets its own name, the render data's, or a `NameError`. Move such a block above the macro call. In a fill that binds a name the page also bound, the name is the fill's from its start, so reading it before the block is an `UnboundLocalError`.
+- **`match` and `except` in a `<?python ?>` block follow Chameleon's `master` too.** A capture named like a builtin (`case {"id": id}`) is read as `${id}` even when the render data has an `id`. A capture whose guard is false is not stored. `except ... as e` in a function with a parameter `e` leaves the render data's `e`, if there is one.
+- **Unquoted attributes with a computed or translated value are written in double quotes**, whatever the value: `<a href=${x}>` gives `href="ab"` where it gave `href=ab`. This covers `${...}`, `tal:attributes` over an unquoted attribute (`<a href=old tal:attributes="href x">`), boolean attributes (`checked="checked"`) and translations (`i18n:attributes`, `implicit_i18n_attributes`), but not a tag inside a `<script>` or `<style>`, whose values keep the old form, with `& < > " '` escaped. Browsers read harmless values as before, but a test that compares HTML text needs updating, and so does a template that relied on one value adding several attributes (`<div class=${x}>` with `a id=b`): use a `tal:attributes` dictionary for that. Text right after the tag's last expression is kept inside the quotes: `<a href=${base}/about>` gives `href="BASE/about"`. (With another attribute after it, `/about` is dropped, as before and as in Chameleon.) If the value is `None`, that text is now dropped with the attribute. Unquoted attributes with no computed value, and those where `tal:attributes` gives `default`, are written as they are in the template.
+- **`chameleon_rs.flask.configure(app=app)` with nothing else no longer gives the app a configuration of its own.** As in the other integrations, it turns on the decorator-order check, and the app's views follow the process-wide configuration, whenever that is set. It used to keep a copy in `app.extensions['chameleon_rs']`, so a later `chameleon_rs.configure()` didn't reach that app, and it raised `TemplateError` when no folder was configured yet. If you relied on the copy to give several apps their own folders (`configure(a)`, `configure(app=app_a)`, `configure(b)`, ...), pass the folder: `configure(a, app=app_a)`.
+- **`PartialRenderer` and `web.model_of` are no longer public names.** Both are internal helpers; importing them by name still works, but they may change.
+
+### Fixed
+
+- **`tal:on-error` on an element with a static attribute and a `tal:attributes` dictionary compiles.** `<p a="1" tal:on-error="string:E" tal:attributes="x">` raised `AttributeError: 'NoneType' object has no attribute '_fields'`, as Chameleon did ([malthe/chameleon#449](https://github.com/malthe/chameleon/issues/449)). The handler's element has its static attributes.
+- **On Python 3.12 and 3.13, `is` between computed constants could differ from Chameleon.** `${(1, 2) is (1, 2)}` or `${1.5 + 1.5 is 3.0}` was `False` where Chameleon and Python say `True`, because the compiler didn't recognise how those versions compile a constant.
+- **`configure()` without a folder no longer moves templates to another folder.** When the views and the partials were set up with different folders (`global_init(a)` and `register_extensions(b)`, as with the original libraries), `chameleon_rs.configure(strict_tags=True)` pointed both at `b`, and a framework module's `configure(auto_reload=True)` pointed the partials at `a`. Each now keeps its folder and its other settings.
+- **Two threads calling `configure()` or `clear()` at once** could leave some of each one's settings on a free-threaded Python, so `render_partial` could say nothing was configured. Now one or the other wins whole.
+- **With `auto_reload`, a render on another thread at the moment a changed file was being reloaded** could still give the file's old version. It waits for the new one now, as documented.
+- **A render on another thread while a `cook` override was still at work** used the half-finished template. With pyramid_chameleon, the first requests for a `page.pt#macro` renderer could get the whole page instead of the macro. A render now waits for the override, for up to 5 seconds. Chameleon has this one too.
+- **The first partials rendered by several threads at once could raise `TypeError: isinstance() arg 2 must be a type`** on a free-threaded Python, about once in 300 starts of a process.
+- **An asynchronous render dropped while it waited could stay in memory for good.** It took a page with a `<?python ?>` block, a value awaited inside a `metal:fill-slot`, and a reference cycle through the render: Python's garbage collector could not see the names the slot held.
+- **A `tal:case` in a `metal:fill-slot`, with its `tal:switch` outside the macro call, gives Chameleon's error.** Neither engine supports it (put the switch inside the fill), but ours raised `InternalError: internal error in chameleon-rs`, which `tal:on-error` can't catch. It is an `UnboundLocalError` now, and the message names the `tal:case`. As in Chameleon, a `tal:on-error` in the fill catches it only if the fill evaluated something before (with nothing before it, the error is a `KeyError` here).
+- **A `default_marker` of `None`** (`ast.Constant(None)`, so that `None` stands for the default) works as in Chameleon. It was ignored.
+- **Unpacking a dictionary with too many keys gives Python's whole message.** On Python 3.14 and later, `tal:define="(a, b) d"` with three keys now says `too many values to unpack (expected 2, got 3)`; the `got 3` was missing.
+- **Smaller races between threads:** a `filename` set while the old file was compiling was ignored; `digest()` could be wrong when first called by several threads, and stay wrong; a template's `translate`, `encoding` or `on_error_handler` changed during a render could be used later, after it was changed back; and a macro that a reload brought back could raise one `KeyError`.
+- **Shadow mode compares a string template with its new source after `write()`.** It kept using the first one.
+- **Partials reload when `register_extensions(..., auto_reload=True)` follows a `configure(builtins=...)`.** A page's partials kept their first version.
+- **`register_extensions(folder, cache_init=False)` keeps `strict_tags` and `builtins`** from an earlier `configure()`, as the integrations' `global_init()` does. It dropped them, so a partial using a configured name failed.
+- **`import chameleon.shadow` no longer gives chameleon-rs's shadow mode** after `compat.install()`. Chameleon has no such module.
+- **`chameleon_rs.litestar.Template` served `.pt` pages with the wrong content type on many Linux systems.** Debian's and Ubuntu's MIME table says `.pt` is `application/vnd.snesdev-page-table`, so a browser downloaded the page instead of showing it. Template names (`.pt`, `.cpt`, `.zpt`) are now `text/html` whatever the system, or a `mimetypes.add_type` of your own, says. Other names keep their guessed type, and a `media_type` you give still wins.
+- **A long, deeply nested expression could crash the process on Python 3.12 and 3.13 when compiled on a thread with a small stack** (up to 2 MiB). CPython's parser and compiler recurse to a fixed depth there whatever stack is left, so `ast.parse` of such an expression crashes by itself, and so does Chameleon. Such an expression now compiles on a larger stack of its own, or raises an ordinary Python error. (A custom expression type that parses Python itself is not covered.) Python 3.14 and later check the stack themselves and were not affected.
+
+## [0.4.61] - 2026-12-05
+
+Names every template can use, such as a cache-busting helper, can now be set once with `configure(builtins=...)`. An awaited render is now as fast as a synchronous one, and Markdown text has a lower default length limit.
+
+### Added
+
+- **`configure(builtins=...)`: names every template can use, set once at startup.** `chameleon_rs.configure(template_folder=..., builtins={'cache_id': build_cache_id})` makes `${cache_id('/static/css/site.css')}` work in every page the framework integrations render and in the partials those pages call, without each view returning it. This does what Jinja's `env.globals` and Flask's context processors do. A model key of the same name wins. The integrations' `configure()` take it too, and `chameleon_rs.flask.configure(app=app, builtins=...)` sets it for that app only. A new value replaces the old one whole (`{}` removes them), and templates compile again with it. Names must be Python identifiers, and `template`, `macros`, `nothing`, `econtext`, `rcontext` and names starting with `__` are refused before anything changes. The names reach templates as Chameleon's `extra_builtins` option. Until now, the only way to set that for templates loaded by name was to assign `PageTemplate.extra_builtins` for the whole process.
+
+### Security
+
+- **Markdown text has a lower default length limit: 100,000 characters, down from a million.** Converting takes a few hundred bytes of memory per character, so text of a million characters (nested quotes or brackets, say) cost about 250 MB, and a few such requests at once cost gigabytes. At 100,000 characters it costs about 25 MB. Text over a profile's `max_length` raises `ValueError`, as before. For trusted text that's longer, set the profile's `max_length` to a larger number, or `None`.
+- **The security guide says more about untrusted input.**
+  - Give text that visitors write its own Markdown profile, with a small `max_length` and `images=False`.
+  - Keep secrets out of render data, because a render error's message lists the data's strings and goes to your logs.
+  - Build render data from named fields, never by spreading a request's parameters: `?nothing=x` would make `tal:condition="nothing"` true.
+
+### Fixed
+
+- **An awaited render (`render_async`) could run its template several microseconds slower than a synchronous render, depending on the process.** The awaitable kept the template VM's state on the heap. In many processes the VM's writes to that state and its reads from its own stack falsely aliased, depending on the caller's stack depth and the address layout the process got (ASLR). Served on Linux arm64 under 3.14, a 64 KiB page cost 4.6 to 7.2 µs more under `await` than the same render driven by `send(None)`, varying from one server process to the next. The state now sits on the stack while the VM runs, as a synchronous render keeps it, and the gap to a synchronous render is gone.
+- **An exception class that keeps state in its native struct lost it when a template raised it.** A render error is re-raised as a formatted copy (made with `BaseException.__new__`, copying only `args` and `__dict__`), so an extension module's exception class with fields of its own, such as a PyO3 class holding an HTTP status, arrived without them. Such an error is now raised as it is, unformatted. Classes defined in Python, slotted ones included, are still formatted as Chameleon formats them. Chameleon makes the broken copy.
+
+### Performance
+
+- **An awaited render (`render_async`) checks its values for awaitables faster.** Every value a template produces is checked, and the check already answered from the type for `None` and the exact builtins (`str`, `int`, `bool`, `float`, `list`, `tuple`, `dict`, `bytes`). It was still a function call per value, about 1.2 µs on a served 64 KiB page. Those type compares now run inline; other types get the full check as before. A native partial whose arguments are all such builtins also skips the pass that wraps coroutine arguments.
 
 ## [0.3.60] - 2026-11-26
 
@@ -199,14 +287,14 @@ Fixes from a security and stability review: templates on filesystems without ino
 ### Fixed
 
 - **Errors inside a slot fill name the expression that failed** (malthe/chameleon#447, reported
-  by gelbi123; also #291, reported by Franco Pellegrini, and #259, reported by castilma). An
-  error in a `metal:fill-slot` body was reported at the page's `metal:use-macro`, often after
-  the macro's last expression, which had nothing to do with it: in Plone, every error in a
-  view's content pointed at `context/main_template/macros/master`. The message now leads with
-  the fill's failing expression, its file, line and source, followed by the `use-macro` that
-  led there; the macro's unrelated expression is gone. Errors outside slot fills are reported
-  as before. This changes messages Chameleon gets wrong; see "Chameleon bugs fixed" in the
-  compatibility guide.
+  by gelbi123; also malthe/chameleon#291, reported by Franco Pellegrini, and
+  malthe/chameleon#259, reported by castilma). An error in a `metal:fill-slot` body was reported
+  at the page's `metal:use-macro`, often after the macro's last expression, which had nothing to
+  do with it: in Plone, every error in a view's content pointed at
+  `context/main_template/macros/master`. The message now leads with the fill's failing
+  expression, its file, line and source, followed by the `use-macro` that led there; the macro's
+  unrelated expression is gone. Errors outside slot fills are reported as before. This changes
+  messages Chameleon gets wrong; see "Chameleon bugs fixed" in the compatibility guide.
 - **`render_async(offload=True)` lost the caller's context variables** on Python 3.12 to 3.14: the worker thread ran without the calling task's `contextvars` (a request's, a framework's current app, tracing spans). Offloaded renders now run in `asyncio.to_thread`, which copies them.
 - **A value's `__del__` that used a finished async render failed with "coroutine already executing"**: the render's state was dropped while its awaitable was still borrowed. It is now dropped after.
 - **A global changed while a macro call copied the globals back raised `InternalError`** (a value's `__del__` changing `rcontext` as the local it shadowed was replaced). It now raises Chameleon's `RuntimeError: dict mutated during update`.

@@ -8,9 +8,11 @@ This is the API documentation for the chameleon_rs library.
 Compile and render templates from strings, files and folders.
 
 
-PageTemplate(body: 'Any', **config: 'Any') -> 'None'
+PageTemplate(body: Any, **config: Any)
 
 Constructor for the page template language, rendered by the Rust VM.
+
+::: {.doc-text}
 
 Takes a string input as the only positional argument::
 
@@ -18,88 +20,58 @@ Takes a string input as the only positional argument::
 
 Output is of type ``str``. See the module docs for the configuration keywords.
 
-Every template has the builtin ``render_partial(path, **kwargs)`` (D10, see
+Every template has the builtin ``render_partial(path, **kwargs)`` (see
 ``chameleon_rs.partials``), which a render keyword or ``extra_builtins`` entry of the same
 name overrides.
+:::
 
-PageTemplateFile(filename: 'str | os.PathLike[str]', loader_class: 'type[TemplateLoader]' = <class 'chameleon_rs.loader.TemplateLoader'>, package_name: 'Optional[str]' = None, search_path: 'Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]]' = None, **config: 'Any') -> 'None'
+builtins: dict[str, Any]
 
-File-based page template loaded from ``filename`` when first used.
+The template builtins: names every expression can use (overridden by render keywords).
 
-With ``package_name``, ``filename`` is read from that package's resources.
-File templates have the ``load:`` expression type, which loads templates relative to
-this one: ``search_path`` (a path or a sequence of paths; with
-``prepend_relative_search_path``, the default, the template's own directory comes first)
-and ``loader_class`` (``TemplateLoader``), which gets the same configuration keywords.
-
-PageTextTemplate(body: 'Any', **config: 'Any') -> 'None'
-
-Text-based template class: only ``${...}`` interpolation, no markup, nothing escaped.
-
-Takes a non-XML input::
-
-  template = PageTextTemplate("Hello, ${name}.")
-
-PageTextTemplateFile(filename: 'str | os.PathLike[str]', loader_class: 'type[TemplateLoader]' = <class 'chameleon_rs.loader.TemplateLoader'>, package_name: 'Optional[str]' = None, search_path: 'Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]]' = None, **config: 'Any') -> 'None'
-
-File-based text template whose ``render()`` returns ``bytes`` (UTF-8 by default).
-
-Encoded with the template's ``encoding`` (UTF-8 by default), as Chameleon's does.
-
-TemplateLoader(search_path: 'Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]]' = None, default_extension: 'Optional[str]' = None, *, formats: 'Optional[Mapping[str, type[PageTemplateFile]]]' = None, **kwargs: 'Any') -> 'None'
-
-Loads and caches page templates from one or more directories by filename (``loader['page.pt']``).
-
-Accepts a single directory path (``str`` or ``os.PathLike``) or an iterable of paths as
-``search_path``, and passes extra keyword arguments (such as ``auto_reload`` or
-``strict_tags``) to each template it constructs.
-
-
-## PageTemplate Methods
-
-Methods for the PageTemplate class
-
-
-__getitem__(self, name: 'str') -> 'Macro'
-
-engine
+engine: Callable[[], ExpressionEngine]
 
 Chameleon's expression engine factory for this template's expression types.
+
+::: {.doc-text}
 
 Used by code that evaluates expressions dynamically, such as
 ``ExpressionEvaluator(template.engine, builtins)`` in z3c.pt for ``path()`` and
 ``exists()`` inside ``python:`` expressions. chameleon-rs compiles the template itself
 natively and doesn't use it.
+:::
 
-expression_parser
+expression_parser: ExpressionParser
 
 Chameleon's parser for this template's ``expression_types`` and ``default_expression``.
 
-builtins
-
-The template builtins: names every expression can use (overridden by render keywords).
-
-parse(self, body: 'str') -> 'Any'
-
-include
+include: MacroInclude | Callable[..., Any]
 
 The whole template as a macro (``metal:use-macro="template"``).
 
+::: {.doc-text}
+
 Chameleon's ``include(stream, econtext, rcontext, ...)``, which renders the main
 function into ``stream``.
+:::
 
-render(self, encoding: 'Optional[str]' = None, **kw: 'Any') -> 'str'
+render(self, encoding: Optional[str] = None, **kw: Any) -> str
 
 Render template to string.
+
+::: {.doc-text}
 
 If provided, the ``encoding`` argument overrides the template default value.
 Additional keyword arguments are passed as template variables; ``translate``
 overrides the template's translation function and ``target_language`` is the
 language passed to it when no ``i18n:target`` applies.
+:::
 
-render_async(self, encoding: 'Optional[str]' = None, *, offload: 'bool' = False, **kw: 'Any') -> 'str'
+render_async(self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any) -> str
 
-Render template to string, awaiting awaitable values (D9).
+Render template to string, awaiting awaitable values.
+
+::: {.doc-text}
 
 The same as ``render``, except that when an expression's final value is awaitable (a
 coroutine, a task, a future, anything ``await`` accepts), the render suspends until the
@@ -111,16 +83,68 @@ is, so ``tal:on-error`` handles it; cancellation passes through.
 Opt-in concurrency: calls of ``@chameleon_rs.concurrent`` helpers written as a whole
 ``${...}`` are awaited concurrently, and with the template setting ``concurrent=True``
 native partials called with an awaitable argument render concurrently (see
-``chameleon_rs._async``).
+``chameleon_rs.concurrent``).
 
 Experimental, opt-in: ``offload=True`` runs ``render`` (synchronous: awaitable values
 are not awaited) in the event loop's default executor, a worker thread, and awaits it.
 On a free-threaded build renders then run in parallel with the event loop and each
 other; on a GIL build it helps only renders dominated by long text, whose escaping
-releases the GIL (docs/plan.md, Phase 11 results). ``offload`` is therefore not a
-template variable here.
+releases the GIL. ``offload`` is an argument here, so it can't be a template variable.
+:::
 
-digest(self, body: 'str', names: 'Collection[str]') -> 'str'
+PageTemplateFile(filename: str | os.PathLike[str], loader_class: type[TemplateLoader] = TemplateLoader, package_name: Optional[str] = None, search_path: Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]] = None, **config: Any)
+
+File-based page template loaded from ``filename`` when first used.
+
+::: {.doc-text}
+
+With ``package_name``, ``filename`` is read from that package's resources.
+File templates have the ``load:`` expression type, which loads templates relative to
+this one: ``search_path`` (a path or a sequence of paths; with
+``prepend_relative_search_path``, the default, the template's own directory comes first)
+and ``loader_class`` (``TemplateLoader``), which gets the same configuration keywords.
+:::
+
+PageTextTemplate(body: Any, **config: Any)
+
+Text-based template class: only ``${...}`` interpolation, no markup, nothing escaped.
+
+::: {.doc-text}
+
+Takes a non-XML input::
+
+  template = PageTextTemplate("Hello, ${name}.")
+:::
+
+PageTextTemplateFile(filename: str | os.PathLike[str], loader_class: type[TemplateLoader] = TemplateLoader, package_name: Optional[str] = None, search_path: Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]] = None, **config: Any)
+
+File-based text template whose ``render()`` returns ``bytes``, as Chameleon's does.
+
+::: {.doc-text}
+
+They are encoded with the template's ``encoding``, UTF-8 by default.
+:::
+
+PageTemplateLoader(search_path: Optional[Iterable[str | os.PathLike[str]] | str | os.PathLike[str]] = None, default_extension: Optional[str] = None, *, formats: Optional[Mapping[str, type[PageTemplateFile]]] = None, **kwargs: Any)
+
+Loads and caches page templates from one or more directories by filename (``loader['page.pt']``).
+
+::: {.doc-text}
+
+Accepts a single directory path (``str`` or ``os.PathLike``) or an iterable of paths as
+``search_path``, and passes extra keyword arguments (such as ``auto_reload`` or
+``strict_tags``) to each template it constructs.
+:::
+
+load(self, filename: str | os.PathLike[str], format: Optional[str] = None) -> PageTemplateFile
+
+Load and return a template file.
+
+::: {.doc-text}
+
+The ``format`` parameter determines which class will parse the file. Valid options are
+`xml` and `text`.
+:::
 
 
 ## Configuration
@@ -128,9 +152,11 @@ digest(self, body: 'str', names: 'Collection[str]') -> 'str'
 Process-wide settings for templates loaded by name, partials and Markdown.
 
 
-configure(template_folder: 'Optional[str | os.PathLike[str]]' = None, *, auto_reload: 'Optional[bool]' = None, restricted_namespace: 'Optional[bool]' = None, strict_tags: 'Optional[bool]' = None, strict_names: 'Optional[bool]' = None, partial_search: 'Optional[str]' = None, markdown: 'Optional[MarkdownSetting]' = None, markdown_cache: 'Optional[int]' = None) -> 'Optional[Settings]'
+configure(template_folder: Optional[str | os.PathLike[str]] = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, strict_tags: Optional[bool] = None, strict_names: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, partial_search: Optional[str] = None, markdown: Optional[MarkdownSetting] = None, markdown_cache: Optional[int] = None) -> Optional[Settings]
 
 Configures chameleon-rs for the whole process (partials, framework integrations, and Markdown).
+
+::: {.doc-text}
 
 Sets where templates loaded by name live for ``render_partial`` and the framework
 integrations (``chameleon_rs.flask``, ``chameleon_rs.starlette``,
@@ -148,22 +174,49 @@ reach outside the template folder (absolute, ``..``, a backslash, a drive letter
 spec, a NUL, surrounding whitespace) with the loader's ``ValueError('Template not found:
 ...')``, as for a missing file (default: ``CHAMELEON_STRICT_NAMES``, else off: they accept
 such names, as the original libraries do).
+``builtins``: names every template loaded by name can use (pages and partials), as
+Chameleon's ``extra_builtins``: ``{'cache_id': build_cache_id}`` makes ``${cache_id(path)}``
+work without each view passing it. A model key of the same name wins. A new value replaces
+the old one whole (``{}`` removes them); templates compile again with it. Names must be
+Python identifiers, and not ``template``, ``macros``, ``nothing``, ``econtext``,
+``rcontext`` or start with ``__``.
 ``partial_search``: ``'caller'`` (the default: partials are looked for in the template
 folder, then on the calling template's search path, then in its folder and each folder above
-it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the template folder only, a path not
-there being an error). ``markdown``: the ``markdown:`` expression types, ``True`` for
-``markdown:`` with the defaults or a dict of profiles (prefix -> options, see the docs),
-``False`` for none; it applies to templates compiled afterwards. ``markdown_cache``: how many
-conversions to keep (``0``: no cache). A setting left out keeps its current value; the first
-call that sets the folder's settings must give the folder (``partial_search`` and the
-Markdown settings don't need one). Applies every time it is called (there is no
-``cache_init``).
+it, never outside its template tree) or ``'registered'`` (chameleon_partials' lookup: the
+template folder only, a path not there being an error).
+``markdown``: the ``markdown:`` expression types, ``True`` for ``markdown:`` with the
+defaults or a dict of profiles (prefix -> options, see the docs), ``False`` for none; it
+applies to templates compiled afterwards. ``markdown_cache``: how many conversions to keep
+(``0``: no cache).
+
+A setting left out keeps its current value (its own, in a module or for partials configured
+with another folder); the first call that sets the folder's settings must give the folder
+(``partial_search`` and the Markdown settings don't need one). Applies every time it is
+called (there is no ``cache_init``).
 
 Raises ``chameleon_rs.web.TemplateError`` for a missing folder, ``ValueError`` for an
-unknown ``partial_search`` or an invalid Markdown setting, ``TypeError`` for a Markdown
-setting of the wrong type (nothing changes then).
+unknown ``partial_search``, an invalid Markdown setting or an invalid or reserved builtin
+name, ``TypeError`` for a Markdown or ``builtins`` setting of the wrong type (nothing
+changes then).
+:::
 
-core_version()
+clear() -> None
+
+Forgets everything ``configure()`` set, in every framework module and for ``render_partial``: folders and their settings, ``partial_search`` and the Markdown settings, as when the process started. For tests, which can call it between two configurations. A configuration stored in one Flask or Quart app (``chameleon_rs.flask.configure(app=...)``) stays with that app.
+
+type MarkdownSetting = bool | Mapping[str, Literal[True] | MarkdownOptions]
+
+``configure(markdown=...)``: ``True`` (``markdown:`` with the defaults), ``False`` (none) or a mapping of profiles, prefix -> ``True`` (the defaults) or options.
+
+MarkdownOptions
+
+The options of a ``markdown:`` profile, as ``configure(markdown={prefix: options})`` takes them (see the docs); a key left out keeps its default.
+
+MarkdownExtensions
+
+The extensions of a ``markdown:`` profile (all on by default).
+
+core_version() -> str
 
 Version of the Rust core, for bug reports and for checking which build is loaded.
 
@@ -173,10 +226,9 @@ Version of the Rust core, for bug reports and for checking which build is loaded
 Opt-in concurrency for render_async. See also PageTemplate.render_async.
 
 
-concurrent(fn: 'Callable[P, Awaitable[Any]]') -> 'Callable[P, ConcurrentCall]'
+concurrent[**P](fn: Callable[P, Awaitable[Any]]) -> Callable[P, ConcurrentCall]
 
-Marks an async helper so that an asynchronous render awaits its calls concurrently
-(see the module docs).
+Marks an async helper so that an asynchronous render awaits its calls concurrently (see the module docs).
 
 
 ## Partials
@@ -184,50 +236,23 @@ Marks an async helper so that an asynchronous render awaits its calls concurrent
 Render one template inside another. Also chameleon_partials' API.
 
 
-render_partial(template_file: 'str', **template_data: 'Any') -> 'HTML'
+render_partial = PartialRenderer()
 
-Renders a partial template by path and returns an ``HTML`` object.
+register_extensions(template_folder: str, auto_reload: bool = False, cache_init: bool = True) -> None
 
-Used for ``chameleon_rs.render_partial`` (no calling template) and a template's own
-``render_partial`` builtin (the calling template for ``partial_search='caller'``).
-Written as a whole ``${render_partial(...)}`` expression it is not called at all: the
-partial renders as a native frame.
+chameleon_partials' setup call: configures the folder ``render_partial`` uses (only that; ``chameleon_rs.configure`` also configures the framework integrations). A second call is ignored unless ``cache_init`` is false. Raises ``PartialsException`` for a missing folder.
 
-register_extensions(template_folder: 'str', auto_reload: 'bool' = False, cache_init: 'bool' = True) -> 'None'
+extend_model(model: Optional[dict[str, Any]]) -> dict[str, Any]
 
-chameleon_partials' setup call: configures the folder ``render_partial`` uses (only
-that; ``chameleon_rs.configure`` also configures the framework integrations). A second call
-is ignored unless ``cache_init`` is false. Raises ``PartialsException`` for a missing
-folder.
+Adds ``render_partial`` to a view model (chameleon_partials' helper; not needed with the built-in, which every template has). Returns the model (a new dict for ``None``).
 
-extend_model(model: 'Optional[dict[str, Any]]') -> 'dict[str, Any]'
+clear() -> None
 
-Adds ``render_partial`` to a view model (chameleon_partials' helper; not needed with the
-built-in, which every template has). Returns the model (a new dict for ``None``).
+Forgets the folder partials use. ``chameleon_rs.clear()`` resets everything.
 
-clear() -> 'None'
+HTML(html_text: str)
 
-Forgets the folder partials use, for tests.
-
-function(template: 'Any' = None) -> 'None'
-
-Renders a partial template by path and returns an ``HTML`` object.
-
-Used for ``chameleon_rs.render_partial`` (no calling template) and a template's own
-``render_partial`` builtin (the calling template for ``partial_search='caller'``).
-Written as a whole ``${render_partial(...)}`` expression it is not called at all: the
-partial renders as a native frame.
-
-HTML(html_text: 'str') -> 'None'
-
-Rendered markup, as ``render_partial`` returns it from Python: ``__html__`` gives the
-text (``html_text``), so a template inserts it without escaping.
-
-PartialsException
-
-Raised when partials are configured or used incorrectly: registering a folder that does
-not exist, or rendering a partial from Python before any folder is configured. Errors from
-the templates themselves (``ValueError`` for a missing file) propagate unchanged.
+Rendered markup, as ``render_partial`` returns it from Python: ``__html__`` gives the text (``html_text``), so a template inserts it without escaping.
 
 
 ## Flask and Quart
@@ -235,11 +260,218 @@ the templates themselves (``ValueError`` for a missing file) propagate unchanged
 chameleon-flask's API, built in. Imports Flask only when imported itself.
 
 
+configure(template_folder: Any = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, app: Any = None, check_order: bool = True) -> None
+
+Configures where templates live and how they load: for the whole process (the same as ``chameleon_rs.configure``: for views and for ``render_partial``), or, with ``app``, for that Flask app's views only (stored in ``app.extensions['chameleon_rs']``; a ``render_partial`` called from Python code still uses the process-wide folder). Settings left out keep their current values, and with only ``app`` given nothing is stored: the app's views keep following the process-wide configuration.
+
+::: {.doc-text}
+
+With ``app``, the app also checks its views (Flask has no startup hook: before its first
+request; Quart: when it starts serving, and before its first request): a view registered by
+its route before ``@template`` wrapped it (``@template`` written above ``@app.route``) raises
+``chameleon_rs.web.DecoratorOrderError``. ``check_order=False`` turns the check off, for an
+app that routes an undecorated function on purpose while its ``@template`` wrapper is used
+elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
+Raises ``TypeError`` if ``app`` is not a Flask or Quart application.
+
+``builtins``: names every template can use without the view passing them (pages and
+partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``. With
+``app``, for that app's views only.
+
+Raises ``FlaskChameleonException`` if the folder is missing or not a directory.
+:::
+
+global_init(template_folder: str, auto_reload: bool = False, cache_init: bool = True, restricted_namespace: bool = True, *, app: Any = None, check_order: bool = True) -> None
+
+chameleon-flask's setup call: configures the views' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views before its first request, as ``configure(app=...)`` does (the settings stay process-wide; ``check_order=False`` turns the check off).
+
+template(template_file: Callable[P, Coroutine[Any, Any, Any]], /) -> Callable[P, Coroutine[Any, Any, flask.Response]]
+template(template_file: Callable[P, Any], /) -> Callable[P, flask.Response]
+template(template_file: Optional[str] = None, content_type: str = 'text/html', status_code: int = 200, *, mimetype: Optional[str] = None, concurrent: Optional[bool] = None, offload: bool = False) -> TemplateDecorator
+
+Decorates a Flask or Quart view (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. See the module docs.
+
+::: {.doc-text}
+
+``concurrent=True`` (async views): native partials called with an awaitable argument
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this view; ``False``
+turns a template's setting off, ``None``, the default, keeps it).
+``offload=True`` (async views, experimental): the page renders in a worker thread
+(``render_async(offload=True)``). Both apply to ``async def`` views only: a sync view
+renders with ``render`` and ignores them.
+
+Typing: the decorated view is typed as returning ``flask.Response`` (a coroutine of one for
+an ``async def`` view). A response the view returns itself passes through unchanged, so with
+Quart (or a bare werkzeug response) the object is that framework's response, not a
+``flask.Response``. A view counts as async when it is an ``async def`` function
+(``inspect.iscoroutinefunction``); type checkers go by its return type, so a plain
+function returning a coroutine is typed as async but runs as a sync view.
+:::
+
+render(template_file: str, **template_data: Any) -> str
+
+Renders a template (path relative to the template folder) to a ``str``.
+
+::: {.doc-text}
+
+Raises ``FlaskChameleonException`` if nothing is configured.
+:::
+
+render_async(template_file: str, **template_data: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``).
+
+response(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> flask.Response
+
+Renders a template to a ``flask.Response``. (Unlike ``@template``, ``mimetype`` is not a keyword here: as in chameleon-flask, every other keyword goes to the model.)
+
+response_async(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> flask.Response
+
+``response`` as a coroutine, rendering with ``render_async``.
+
+not_found(template_file: Optional[str] = None, *, four04template_file: Optional[str] = None, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` view with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is chameleon-flask's name for it) rendered with ``template_data``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``FlaskChameleonNotFoundException`` (a ``chameleon_rs.web.NotFound``), which the
+decorator turns into the response.
+:::
+
+error(template_file: str, status_code: int = 500, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` view with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``.
+
+generic_error(template_file: str, status_code: int, template_data: Optional[Mapping[str, Any]] = None) -> NoReturn
+
+fastapi-chameleon's name and signature for ``error()``.
+
+clear() -> None
+
+Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example.
+
+check_views(app: Any, ignore: Iterable[Any] = ()) -> None
+
+Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (blueprints included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself before the app's first request, for an app given to ``configure(app=...)``.
+
+::: {.doc-text}
+
+It cannot tell the mistake from a function routed raw on purpose whose ``@template``
+wrapper is used elsewhere (called from another view, or routed on another app): list such
+functions in ``ignore``.
+:::
+
 
 ## FastAPI
 
 fastapi-chameleon's API, built in. Imports FastAPI only when imported itself.
 
+
+configure(template_folder: Any = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, app: Any = None, check_order: bool = True) -> None
+
+Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for views and for ``render_partial``). Settings left out keep their current values.
+
+::: {.doc-text}
+
+``app``: the FastAPI (or Starlette) app checks its views when it starts (in its lifespan,
+or before its first request when no lifespan runs): a view its routes registered before
+``@template`` wrapped it (``@template`` written above ``@app.get``) raises
+``chameleon_rs.web.DecoratorOrderError``. Sub-routers and mounted apps are included. With
+only ``app`` given, the settings are left as they are. ``check_order=False`` turns the check
+off, for an app that routes an undecorated function on purpose while its ``@template``
+wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
+
+``builtins``: names every template can use without the view passing them (pages and
+partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
+
+Raises ``FastAPIChameleonException`` if the folder is missing or not a directory, and
+``TypeError`` if ``app`` is not a FastAPI or Starlette application (an ``APIRouter`` is
+checked through the app that includes it).
+:::
+
+global_init(template_folder: str, auto_reload: bool = False, cache_init: bool = True, restricted_namespace: bool = True, *, app: Any = None, check_order: bool = True) -> None
+
+fastapi-chameleon's setup call: configures the views' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views when it starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
+
+::: {.doc-text}
+
+Raises ``FastAPIChameleonException`` if the folder is missing or not a directory.
+:::
+
+template(template_file: Callable[P, Coroutine[Any, Any, Any]], /) -> Callable[P, Coroutine[Any, Any, fastapi.Response]]
+template(template_file: Callable[P, Any], /) -> Callable[P, fastapi.Response]
+template(template_file: Optional[str] = None, mimetype: str = 'text/html', status_code: int = 200, *, content_type: Optional[str] = None, concurrent: Optional[bool] = None, offload: bool = False) -> TemplateDecorator
+
+Decorates a FastAPI view (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', mimetype=..., status_code=...)``. Place it below the route decorator. See the module docs.
+
+::: {.doc-text}
+
+``concurrent=True`` (async views): native partials called with an awaitable argument
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this view; ``False``
+turns a template's setting off, ``None``, the default, keeps it).
+``offload=True`` (async views, experimental): the page renders in a worker thread
+(``render_async(offload=True)``). Both apply to ``async def`` views only: a sync view
+renders with ``render`` and ignores them.
+
+Typing: the decorated view keeps its parameters and is typed as returning
+``fastapi.Response`` (a coroutine of one for an ``async def`` view); a response the view
+returns itself passes through unchanged.
+:::
+
+render(template_file: str, **template_data: Any) -> str
+
+Renders a template (path relative to the template folder) to a ``str``.
+
+::: {.doc-text}
+
+Raises ``FastAPIChameleonException`` if nothing is configured.
+:::
+
+render_async(template_file: str, **template_data: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``).
+
+response(template_file: str, mimetype: str = 'text/html', status_code: int = 200, **template_data: Any) -> fastapi.Response
+
+Renders a template to a ``fastapi.Response``. (As in fastapi-chameleon, every keyword but ``mimetype`` and ``status_code`` goes to the model.)
+
+response_async(template_file: str, mimetype: str = 'text/html', status_code: int = 200, **template_data: Any) -> fastapi.Response
+
+``response`` as a coroutine, rendering with ``render_async``.
+
+not_found(template_file: Optional[str] = None, *, four04template_file: Optional[str] = None, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` view with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is fastapi-chameleon's name for it) rendered with ``template_data``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``FastAPIChameleonNotFoundException`` (a ``chameleon_rs.web.NotFound``), which the
+decorator turns into the response.
+:::
+
+error(template_file: str, status_code: int = 500, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` view with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``.
+
+generic_error(template_file: str, status_code: int, template_data: Optional[Mapping[str, Any]] = None) -> NoReturn
+
+fastapi-chameleon's name and signature for ``error()``.
+
+clear() -> None
+
+Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example.
+
+check_views(app: Any, ignore: Iterable[Any] = ()) -> None
+
+Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (sub-routers and mounted apps included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``.
+
+::: {.doc-text}
+
+It cannot tell the mistake from a function routed raw on purpose whose ``@template``
+wrapper is used elsewhere (called from another view, or routed on another app): list such
+functions in ``ignore``.
+:::
 
 
 ## Starlette
@@ -247,11 +479,278 @@ fastapi-chameleon's API, built in. Imports FastAPI only when imported itself.
 Jinja2Templates' API for chameleon-rs, and the decorator API. Imports Starlette only when imported itself.
 
 
+Templates(directory: Optional[str | PathLike[str] | Sequence[str | PathLike[str]]] = None, *, context_processors: Optional[list[Callable[[Request], dict[str, Any]]]] = None, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None)
+
+Starlette's ``Jinja2Templates`` for chameleon-rs templates.
+
+::: {.doc-text}
+
+``directory``: the template folder (or a list of folders, searched in order). Left out, the
+templates come from the process-wide configuration (``chameleon_rs.configure`` /
+``configure`` in this module), looked up at each render. ``context_processors``: functions
+taking the request and returning a dict added to each template's context.
+``auto_reload`` / ``restricted_namespace`` (with ``directory``): the loader's options
+(``None``: Chameleon's defaults, ``CHAMELEON_RELOAD`` for reloading).
+:::
+
+TemplateResponse(self, request: Request, name: str, context: Optional[dict[str, Any]] = None, status_code: int = 200, headers: Optional[Mapping[str, str]] = None, media_type: Optional[str] = None, background: Optional[BackgroundTask] = None) -> _TemplateResponse
+
+Renders a template to an HTML response (Starlette's ``TemplateResponse``). Renders synchronously: ``TemplateResponse_async`` is for an ``async def`` endpoint whose page waits for data.
+
+TemplateResponse_async(self, request: Request, name: str, context: Optional[dict[str, Any]] = None, status_code: int = 200, headers: Optional[Mapping[str, str]] = None, media_type: Optional[str] = None, background: Optional[BackgroundTask] = None, *, concurrent: Optional[bool] = None, offload: bool = False) -> _TemplateResponse
+
+``TemplateResponse`` rendering with ``render_async``: awaitable values in the context are awaited where the template uses them, without blocking the event loop. ``concurrent=True`` fans native partials with awaitable arguments out (``None`` keeps the template's setting); ``offload=True`` (experimental) renders in a worker thread.
+
+get_template(self, name: str) -> PageTemplateFile
+
+The page template ``name`` (relative to the template folder).
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.TemplateNotFound`` (a ``ValueError``) if no folder has it,
+or if the name could reach outside the folder (absolute, ``..``, a backslash, a drive
+letter or a package spec), as Jinja's ``FileSystemLoader`` refuses such names. (Only
+here: ``PageTemplateLoader`` and the decorator API raise Chameleon's ``ValueError``.)
+:::
+
+loader: TemplateLoader
+
+The ``TemplateLoader`` templates come from (the configured one when no directory was given).
+
+configure(template_folder: Any = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, app: Any = None, check_order: bool = True) -> None
+
+Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for views, ``Templates()`` without a directory and ``render_partial``). Settings left out keep their current values.
+
+::: {.doc-text}
+
+``app``: the Starlette app checks its views when it starts (in its lifespan, or before its
+first request when no lifespan runs): a view its routes registered before ``@template``
+wrapped it raises ``chameleon_rs.web.DecoratorOrderError``. Mounted apps and routers,
+``Host`` and ``HTTPEndpoint`` classes are included. With only ``app`` given, the settings
+are left as they are. ``check_order=False`` turns the check off, for an app that routes an
+undecorated function on purpose while its ``@template`` wrapper is used elsewhere (call
+``check_views(app, ignore=[...])`` in a test instead).
+
+``builtins``: names every template can use without the view passing them (pages and
+partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
+
+Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory, and
+``TypeError`` if ``app`` is not a Starlette application.
+:::
+
+global_init(template_folder: str, auto_reload: bool = False, cache_init: bool = True, restricted_namespace: bool = True, *, app: Any = None, check_order: bool = True) -> None
+
+fastapi-chameleon's setup call, for Starlette: configures the views' templates only (partials keep their own folder). With ``cache_init`` (the default) a call after the views' folder is configured does nothing. ``app``: check that app's views when it starts, as ``configure(app=...)`` does.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory.
+:::
+
+template(template_file: Callable[P, Coroutine[Any, Any, Any]], /) -> Callable[P, Coroutine[Any, Any, starlette.responses.Response]]
+template(template_file: Callable[P, Any], /) -> Callable[P, starlette.responses.Response]
+template(template_file: Optional[str] = None, content_type: str = 'text/html', status_code: int = 200, *, mimetype: Optional[str] = None, concurrent: Optional[bool] = None, offload: bool = False) -> TemplateDecorator
+
+Decorates a Starlette endpoint (a function, or a method of an ``HTTPEndpoint`` class; sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. The template also gets ``request`` and ``url_for``. See the module docs.
+
+::: {.doc-text}
+
+``concurrent=True`` (async endpoints): native partials called with an awaitable argument
+render concurrently (``None``, the default, keeps the template's setting).
+``offload=True`` (async endpoints, experimental): the page renders in a worker thread.
+
+Typing: the decorated endpoint keeps its parameters and is typed as returning a Starlette
+``Response`` (a coroutine of one for an ``async def`` endpoint).
+:::
+
+render(template_file: str, **template_data: Any) -> str
+
+Renders a template (path relative to the template folder) to a ``str``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.TemplateError`` if nothing is configured.
+:::
+
+render_async(template_file: str, **template_data: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``).
+
+response(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> starlette.responses.Response
+
+Renders a template to an ``HTMLResponse`` (every keyword but ``content_type`` and ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``).
+
+response_async(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> starlette.responses.Response
+
+``response`` as a coroutine, rendering with ``render_async``.
+
+not_found(template_file: str = 'errors/404.pt', **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` endpoint with a 404 page: ``template_file`` rendered with ``template_data``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.NotFound``, which the decorator turns into the response.
+:::
+
+error(template_file: str, status_code: int = 500, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` endpoint with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.ErrorPage``, which the decorator turns into the response.
+:::
+
+generic_error(template_file: str, status_code: int, template_data: Optional[Mapping[str, Any]] = None) -> NoReturn
+
+fastapi-chameleon's name and signature for ``error()``.
+
+clear() -> None
+
+Forgets the views' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example.
+
+check_views(app: Any, ignore: Iterable[Any] = ()) -> None
+
+Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Starlette app or a ``Router``; mounted apps, ``Host`` and ``HTTPEndpoint`` classes included) calls a view that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``.
+
+::: {.doc-text}
+
+It cannot tell the mistake from a function routed raw on purpose whose ``@template``
+wrapper is used elsewhere (called from another view, or routed on another app): list such
+functions in ``ignore``.
+:::
+
 
 ## Robyn
 
 chameleon-robyn's API, built in. Imports Robyn only when imported itself.
 
+
+configure(template_folder: Any = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, app: Any = None, check_order: bool = True) -> None
+
+Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for handlers and for ``render_partial``). Settings left out keep their current values.
+
+::: {.doc-text}
+
+``app``: the Robyn app checks its handlers when it starts (``app.start()``, before the
+server runs) and when a ``robyn.testing.TestClient`` is built for it: a handler its routes
+registered before ``@template`` wrapped it (``@template`` written above ``@app.get``)
+raises ``chameleon_rs.web.DecoratorOrderError``. Routes of included ``SubRouter``\s are
+covered. With only ``app`` given, the settings are left as they are. ``check_order=False``
+turns the check off, for an app that routes an undecorated function on purpose while its
+``@template`` wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test
+instead).
+
+``builtins``: names every template can use without the view passing them (pages and
+partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
+
+Raises ``ChameleonRobynException`` if the folder is missing or not a directory, and
+``TypeError`` if ``app`` is not a Robyn application (a ``SubRouter`` is checked through the
+app that includes it).
+:::
+
+global_init(template_folder: str, auto_reload: bool = False, cache_init: bool = True, restricted_namespace: bool = True, *, app: Any = None, check_order: bool = True) -> None
+
+chameleon-robyn's setup call: configures the handlers' templates only (partials keep their own folder, from ``register_extensions``). With ``cache_init`` (the default) a call after the handlers' folder is configured does nothing. ``restricted_namespace=False`` allows attributes such as Alpine.js's ``@click``. ``app``: check that app's handlers when it starts, as ``configure(app=...)`` does (``check_order=False`` turns the check off).
+
+::: {.doc-text}
+
+Raises ``ChameleonRobynException`` if the folder is missing or not a directory.
+:::
+
+template(template_file: Callable[P, Coroutine[Any, Any, Any]], /) -> Callable[P, Coroutine[Any, Any, Response]]
+template(template_file: Callable[P, Any], /) -> Callable[P, Response]
+template(template_file: Optional[str] = None, content_type: str = 'text/html', status_code: int = 200, *, mimetype: Optional[str] = None, concurrent: Optional[bool] = None, offload: bool = False) -> TemplateDecorator
+
+Decorates a Robyn route handler (sync or async) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. Place it below the route decorator. See the module docs.
+
+::: {.doc-text}
+
+``concurrent=True`` (async handlers): native partials called with an awaitable argument
+render concurrently (``PageTemplate``'s ``concurrent=`` setting, for this handler; ``False``
+turns a template's setting off, ``None``, the default, keeps it).
+``offload=True`` (async handlers, experimental): the page renders in a worker thread
+(``render_async(offload=True)``). Both apply to ``async def`` handlers only: a sync handler
+renders with ``render`` and ignores them.
+
+Typing: the decorated handler keeps its parameters and is typed as returning
+``robyn.Response`` (a coroutine of one for an ``async def`` handler); a response the
+handler returns itself passes through unchanged.
+:::
+
+render(template_file: str, **template_data: Any) -> str
+
+Renders a template (path relative to the template folder) to a ``str`` (no response): for emails, middleware, error handlers.
+
+::: {.doc-text}
+
+Raises ``ChameleonRobynException`` if nothing is configured.
+:::
+
+render_async(template_file: str, **template_data: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``).
+
+response(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> Response
+
+Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type}; charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)
+
+response_async(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> Response
+
+``response`` as a coroutine, rendering with ``render_async``.
+
+not_found(template_file: Optional[str] = None, *, four04template_file: Optional[str] = None, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` handler with a 404 page: ``template_file`` (``errors/404.pt`` by default; ``four04template_file=`` is chameleon-robyn's name for it) rendered as ``text/html`` with ``message`` (``'The URL resulted in a 404 response.'``) and ``template_data``.
+
+::: {.doc-text}
+
+Raises ``ChameleonRobynNotFoundException`` (a ``chameleon_rs.web.NotFound``), which the
+decorator turns into the response.
+:::
+
+error(template_file: str, status_code: int = 500, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` handler with an error page: ``template_file`` rendered as ``text/html`` with ``message`` (``'The URL resulted in an error.'``), ``template_data`` and ``status_code``.
+
+generic_error(template_file: str, status_code: int, template_data: Optional[Mapping[str, Any]] = None) -> NoReturn
+
+fastapi-chameleon's name and signature for ``error()``.
+
+clear() -> None
+
+Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example.
+
+check_views(app: Any, ignore: Iterable[Any] = ()) -> None
+
+Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Robyn app, with the routes of the SubRouters it includes, or a SubRouter) calls a handler that ``@template`` wrapped after the route registered it. Runs by itself when the app starts, for an app given to ``configure(app=...)``.
+
+::: {.doc-text}
+
+It cannot tell the mistake from a function routed raw on purpose whose ``@template``
+wrapper is used elsewhere (called from another handler, or routed on another app): list
+such functions in ``ignore``.
+:::
+
+ChameleonTemplate(directory: str, auto_reload: bool = False, encoding: str = 'utf-8', restricted_namespace: bool = True)
+
+Chameleon templates through Robyn's ``TemplateInterface``, as its ``JinjaTemplate``: owns its own loader and needs no ``global_init()``.
+
+::: {.doc-text}
+
+``directory``: the template folder. ``auto_reload``: recompile a template when its file
+changes (development). ``encoding``: the output encoding. ``restricted_namespace=False``
+allows Alpine.js/htmx-style attributes (``@click``, ``:class``).
+:::
+
+render_template(self, template_name: str, **kwargs: Any) -> Response
+
+Renders ``template_name`` (relative to the directory) with ``kwargs`` as its model into a 200 ``robyn.Response`` (``text/html; charset=utf-8``). A name that could reach outside the directory raises ``TemplateNotFound``, as Robyn's ``JinjaTemplate`` refuses one.
+
+render_template_async(self, template_name: str, **kwargs: Any) -> Response
+
+``render_template`` as a coroutine, rendering with ``render_async`` (awaitable values are awaited where the template uses them, without blocking the event loop).
 
 
 ## Litestar
@@ -259,65 +758,300 @@ chameleon-robyn's API, built in. Imports Robyn only when imported itself.
 Litestar's template engine interface for chameleon-rs, and the decorator API. Imports Litestar only when imported itself.
 
 
+ChameleonEngine(directory: Optional[str | os.PathLike[str] | Sequence[str | os.PathLike[str]]] = None, engine_instance: Optional[TemplateLoader] = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None)
+
+Litestar's ``TemplateEngineProtocol`` for chameleon-rs templates: ``TemplateConfig(engine=ChameleonEngine, directory='templates')``.
+
+::: {.doc-text}
+
+``directory``: the template folder (or a list of folders, searched in order).
+``engine_instance``: a ``chameleon_rs.PageTemplateLoader`` to use instead (or
+``ChameleonEngine.from_loader(loader)``). Neither: the templates come from the process-wide
+configuration (``chameleon_rs.configure`` / ``configure`` in this module), looked up at each
+render (``TemplateConfig(engine=ChameleonEngine())``). ``auto_reload`` /
+``restricted_namespace`` (with ``directory``): the loader's options (``None``: Chameleon's
+defaults, ``CHAMELEON_RELOAD`` for reloading); pass an instance to set them
+(``TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))``).
+
+Registers Litestar's ``url_for``, ``csrf_token`` and ``url_for_static_asset``, as its Jinja
+and Mako engines do.
+:::
+
+from_loader(cls, loader: TemplateLoader) -> ChameleonEngine
+
+An engine over an existing ``chameleon_rs.PageTemplateLoader`` (as Litestar's ``JinjaTemplateEngine.from_environment``).
+
+get_template(self, template_name: str) -> ChameleonTemplate
+
+The page template ``template_name`` (relative to the template folder).
+
+::: {.doc-text}
+
+Raises Litestar's ``TemplateNotFoundException`` if no folder has it, or if the name
+could reach outside the folder (absolute, ``..``, a backslash, a drive letter or a
+package spec), as Litestar's Jinja engine refuses such names.
+:::
+
+loader: TemplateLoader
+
+The ``TemplateLoader`` templates come from (the configured one when the engine was given neither a directory nor a loader).
+
+register_template_callable[**P, T](self, key: str, template_callable: TemplateCallableType[TemplateContext, P, T]) -> None
+
+Makes ``template_callable`` a variable ``key`` of every template; called from a template, it receives the template's context first (``url_for(context, name)``).
+
+render_string(self, template_string: str, context: Mapping[str, Any]) -> str
+
+Renders a template given as a string (``Template(template_str=...)``) with ``context`` and the template callables, compiled with the loader's template options (``translate``, ``restricted_namespace``, ...), as Jinja's ``from_string`` uses its environment. Compiled templates are kept for reuse (up to 128, the oldest dropped first), per loader: a later ``configure()`` (a new loader) compiles them afresh.
+
+ChameleonTemplate(template: PageTemplateFile, template_callables: Mapping[str, Callable[..., Any]])
+
+A page template as Litestar's ``TemplateProtocol``: ``render(**context)`` renders it with the engine's template callables bound to the context.
+
+render(self, *args: Any, **kwargs: Any) -> str
+
+The page, rendered with ``kwargs`` as the context (Litestar passes no positional arguments).
+
+render_async(self, **kwargs: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async`` (awaitable values are awaited where the template uses them). Litestar's ``Template`` response never calls it; it is for code rendering a template itself.
+
+Template()
+
+Litestar's ``Template`` response, served as ``text/html`` when the template's name doesn't say otherwise (``.pt``, which Litestar serves as ``text/plain``, or as whatever the system's MIME table calls it). An explicit ``media_type`` (here or on the route handler) wins, and names Litestar can guess (``.html``, ``.xml``, ``.txt``) keep their type.
+
+configure(template_folder: Any = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, builtins: Optional[Mapping[str, Any]] = None, app: Optional[Litestar] = None, check_order: bool = True) -> None
+
+Configures where templates live and how they load, for the whole process (the same as ``chameleon_rs.configure``: for handlers, ``ChameleonEngine()`` without a directory and ``render_partial``). Settings left out keep their current values.
+
+::: {.doc-text}
+
+``app``: the Litestar app checks its handlers when it starts (an ``on_startup`` hook, or
+before its first request when no lifespan runs): a handler its routes call without the
+``@template`` wrapper that wraps it raises ``chameleon_rs.web.DecoratorOrderError``. With
+only ``app`` given, the settings are left as they are. ``check_order=False`` turns the check
+off, for an app that routes an undecorated function on purpose while its ``@template``
+wrapper is used elsewhere (call ``check_views(app, ignore=[...])`` in a test instead).
+
+``builtins``: names every template can use without the view passing them (pages and
+partials), such as ``{'cache_id': build_cache_id}``; see ``chameleon_rs.configure``.
+
+Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory, and
+``TypeError`` if ``app`` is not a Litestar application.
+:::
+
+global_init(template_folder: str, auto_reload: bool = False, cache_init: bool = True, restricted_namespace: bool = True, *, app: Optional[Litestar] = None, check_order: bool = True) -> None
+
+The other integrations' setup call, for Litestar: configures the handlers' templates only (partials keep their own folder). With ``cache_init`` (the default) a call after the handlers' folder is configured does nothing. ``app``: check that app's handlers when it starts, as ``configure(app=...)`` does.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.TemplateError`` if the folder is missing or not a directory.
+:::
+
+template(template_file: Callable[P, Coroutine[Any, Any, Any]], /) -> Callable[P, Coroutine[Any, Any, Response[Any]]]
+template(template_file: Callable[P, Any], /) -> Callable[P, Response[Any]]
+template(template_file: Optional[str] = None, content_type: str = 'text/html', status_code: Optional[int] = None, *, mimetype: Optional[str] = None, concurrent: Optional[bool] = None, offload: bool = False) -> TemplateDecorator
+
+Decorates a Litestar route handler function (sync or async; a ``Controller`` method too) to render a template with what it returns: bare (``@template``), ``@template()`` or ``@template('home/index.pt', content_type=..., status_code=...)``. Place it below the route decorator. ``status_code=None`` (the default): the route's, as for any Litestar response without one (200, 201 for ``@post``, or ``@get(..., status_code=...)``). The template also gets ``request``, ``csrf_input``, ``url_for``, ``csrf_token`` and ``url_for_static_asset``. See the module docs.
+
+::: {.doc-text}
+
+``concurrent=True`` (async handlers): native partials called with an awaitable argument
+render concurrently (``None``, the default, keeps the template's setting).
+``offload=True`` (async handlers, experimental): the page renders in a worker thread.
+
+Typing: the decorated handler keeps its parameters and is typed as returning a
+``litestar.Response`` (a coroutine of one for an ``async def`` handler).
+:::
+
+render(template_file: str, **template_data: Any) -> str
+
+Renders a template (path relative to the template folder) to a ``str``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.TemplateError`` if nothing is configured.
+:::
+
+render_async(template_file: str, **template_data: Any) -> str
+
+``render`` as a coroutine: the template's ``render_async``, which awaits awaitable values where the template uses them (see ``PageTemplate.render_async``).
+
+response(template_file: str, content_type: str = 'text/html', status_code: Optional[int] = None, **template_data: Any) -> Response[str]
+
+Renders a template into a ``litestar.Response`` (every keyword but ``content_type`` and ``status_code`` goes to the model, ``mimetype`` too, unlike in ``@template``). ``status_code=None``: the route's (200, 201 for ``@post``).
+
+response_async(template_file: str, content_type: str = 'text/html', status_code: Optional[int] = None, **template_data: Any) -> Response[str]
+
+``response`` as a coroutine, rendering with ``render_async``.
+
+not_found(template_file: str = 'errors/404.pt', **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` handler with a 404 page: ``template_file`` rendered with ``template_data``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.NotFound``, which the decorator turns into the response.
+:::
+
+error(template_file: str, status_code: int = 500, **template_data: Any) -> NoReturn
+
+Ends the current ``@template`` handler with an error page: ``template_file`` rendered with ``template_data`` and ``status_code``, as ``text/html``.
+
+::: {.doc-text}
+
+Raises ``chameleon_rs.web.ErrorPage``, which the decorator turns into the response.
+:::
+
+generic_error(template_file: str, status_code: int, template_data: Optional[Mapping[str, Any]] = None) -> NoReturn
+
+fastapi-chameleon's name and signature for ``error()``.
+
+clear() -> None
+
+Forgets the handlers' process-wide folder and settings, so a later ``global_init()`` takes effect. The partials' folder and the settings ``chameleon_rs.configure`` makes for every template stay: ``chameleon_rs.clear()`` resets everything, between tests for example.
+
+check_views(app: Any, ignore: Iterable[Any] = ()) -> None
+
+Raises ``chameleon_rs.web.DecoratorOrderError`` if a route of ``app`` (a Litestar app or a ``Router``, controllers included) calls a handler function that ``@template`` wrapped without going through the wrapper. Runs by itself when the app starts, for an app given to ``configure(app=...)``.
+
+::: {.doc-text}
+
+It cannot tell the mistake from a function routed raw on purpose whose ``@template``
+wrapper is used elsewhere (called from another handler, or routed on another app): list
+such functions in ``ignore``.
+:::
+
 
 ## Errors and web helpers
 
 Exceptions, and the pieces shared by the framework integrations.
 
 
-TemplateError(msg: 'str', token: 'str' = '') -> 'None'
+TemplateError(msg: str, token: str = '')
 
 Base class for compile-time template errors (``ParseError``, ``CompilationError``, ``ExpressionError``).
+
+::: {.doc-text}
 
 Carries the error message (``args[0]``) and the offending source ``token`` (``args[1]``),
 with ``filename``, ``location`` (``(line, column)``), and ``offset`` properties.
 Render-time exceptions are mixed with ``chameleon_rs.exc.RenderError`` instead.
+:::
 
-TemplateError
+TemplateError()
 
-A template integration was configured or used incorrectly: no template folder
-configured, a folder that does not exist, a view returning something that is not a model
-or a response. (Not a template compile error: that is ``chameleon_rs.TemplateError``.)
+A template integration was configured or used incorrectly: no template folder configured, a folder that does not exist, a view returning something that is not a model or a response. (Not a template compile error: that is ``chameleon_rs.TemplateError``.)
 
-ErrorPage(template_file: 'str', status_code: 'int', message: 'Optional[str]' = None, template_data: 'Optional[Mapping[str, Any]]' = None) -> 'None'
+ErrorPage(template_file: str, status_code: int, message: Optional[str] = None, template_data: Optional[Mapping[str, Any]] = None)
 
-Raised inside a decorated view to answer with an error page: the decorator renders
-``template_file`` with ``template_data`` and ``status_code``.
+Raised inside a decorated view to answer with an error page: the decorator renders ``template_file`` with ``template_data`` and ``status_code``.
 
-NotFound(message: 'Optional[str]' = None, template_file: 'str' = 'errors/404.pt', template_data: 'Optional[Mapping[str, Any]]' = None) -> 'None'
+NotFound(message: Optional[str] = None, template_file: str = 'errors/404.pt', template_data: Optional[Mapping[str, Any]] = None)
 
-Raised by ``not_found()``: the decorator renders ``template_file`` (``errors/404.pt``
-by default) with status 404.
+Raised by ``not_found()``: the decorator renders ``template_file`` (``errors/404.pt`` by default) with status 404.
 
-TemplateNotFound
+TemplateNotFound()
 
-No template of that name, or a name reaching outside the template folder: raised by
-``chameleon_rs.starlette.Templates`` (the ``Jinja2Templates`` drop-in) and
-``chameleon_rs.robyn.ChameleonTemplate`` (the ``JinjaTemplate`` drop-in), with the message
-``Template not found: {name}.``; code moving from Jinja catches it where it caught
-``jinja2.TemplateNotFound``. A ``ValueError`` (as Chameleon's loader raises) and a
-``LookupError``. ``PageTemplateLoader`` and the other integrations raise Chameleon's plain
-``ValueError``, unchanged.
+No template of that name, or a name reaching outside the template folder: raised by ``chameleon_rs.starlette.Templates`` (the ``Jinja2Templates`` drop-in) and ``chameleon_rs.robyn.ChameleonTemplate`` (the ``JinjaTemplate`` drop-in), with the message ``Template not found: {name}.``; code moving from Jinja catches it where it caught ``jinja2.TemplateNotFound``. A ``ValueError`` (as Chameleon's loader raises) and a ``LookupError``. ``PageTemplateLoader`` and the decorator APIs raise Chameleon's plain ``ValueError``.
 
-DecoratorOrderError
+DecoratorOrderError()
 
-A view was registered with its framework before ``@template`` wrapped it (``@template``
-written above ``@app.get`` / ``@app.route`` / ``@router.get``), so the route calls the bare
-view and the template never renders. Raised when the app starts (or on its first request),
-for apps given to ``configure(app=...)`` or ``global_init(..., app=...)``, and by
-``check_views(app)``.
+A view was registered with its framework before ``@template`` wrapped it (``@template`` written above ``@app.get`` / ``@app.route`` / ``@router.get``), so the route calls the bare view and the template never renders. Raised when the app starts (or on its first request), for apps given to ``configure(app=...)`` or ``global_init(..., app=...)``, and by ``check_views(app)``.
 
-model_of(value: 'Any') -> 'Optional[dict[str, Any]]'
+PartialsException()
 
-The template model a view returned: a ``dict`` as is; any other ``Mapping`` as a
-``dict``; a dataclass instance as its fields (shallow: field values are not converted);
-an object with a callable ``model_dump()`` (Pydantic, duck-typed) as what it returns.
-``None`` for anything else.
+Raised when partials are configured or used incorrectly: registering a folder that does not exist, or rendering a partial from Python before any folder is configured. Errors from the templates themselves (``ValueError`` for a missing file) propagate unchanged.
+
+FlaskChameleonException()
+
+Base exception for all chameleon-flask errors.
+
+FlaskChameleonNotFoundException(message: Optional[str] = None, four04template_file: str = 'errors/404.pt', template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and status 404.
+
+FlaskChameleonGenericException(template_file: str, status_code: int, message: Optional[str] = None, template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``error()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and ``status_code``.
+
+FastAPIChameleonException()
+
+Base class for every error raised by fastapi-chameleon.
+
+FastAPIChameleonNotFoundException(message: Optional[str] = None, four04template_file: str = 'errors/404.pt', template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and status 404.
+
+FastAPIChameleonGenericException(template_file: str, status_code: int, message: Optional[str] = None, template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``generic_error()`` / ``error()``: the ``@template`` decorator renders ``template_file`` (with ``template_data``) and ``status_code``.
+
+ChameleonRobynException()
+
+Base exception for all chameleon-robyn errors (bad configuration, invalid return types, etc.).
+
+ChameleonRobynNotFoundException(message: Optional[str] = None, four04template_file: str = 'errors/404.pt', template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``not_found()``: the ``@template`` decorator renders ``template_file`` with a 404 status, passing ``message`` (and ``template_data``) to the template.
+
+ChameleonRobynGenericException(template_file: str, status_code: int, message: Optional[str] = None, template_data: Optional[Mapping[str, Any]] = None)
+
+Raised by ``error()``: the ``@template`` decorator renders ``template_file`` (with ``message`` and ``template_data``) and ``status_code``.
 
 
 ## Compatibility
 
 Make `import chameleon` resolve to chameleon-rs, or check both engines side by side.
+
+
+install(*, integrations: bool = True) -> ModuleType
+
+Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module that ``import chameleon`` now gives.
+
+installed() -> bool
+
+Whether ``import chameleon`` currently gives chameleon-rs.
+
+install(*, serve: str = 'chameleon', sample_rate: float = 1.0, report: Optional[Callable[[ShadowDifference], None]] = None, log_interval: float = 600.0) -> None
+
+Starts shadow mode: from now on, a ``sample_rate`` share of the outermost renders of stock Chameleon page templates also renders with chameleon-rs (doubling their latency: keep it well below 1 on real traffic), and the application gets the outcome (output or exception) of the ``serve`` engine. Differences go to ``report`` (default: a capped warning on the ``chameleon_rs.shadow`` logger, once per distinct difference per ``log_interval`` seconds). Calling it again replaces the settings.
+
+uninstall() -> None
+
+Stops shadow mode, restoring stock Chameleon's ``render`` methods.
+
+installed() -> bool
+
+ShadowDifference(filename: str, served: str, chameleon: str, rust: str, diff: str)
+
+One render whose outcome differs between the engines.
+
+## Parameter Attributes {.doc-parameter-attributes}
+
+::: {.doc-definition-items}
+<code>[filename]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
+
+:   
+
+<code>[served]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
+
+:   The engine whose outcome the application received (``'chameleon'`` or ``'rust'``).
+
+<code>[chameleon]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
+
+:   Chameleon's full output, or its exception as ``Type: message`` (may hold personal data).
+
+<code>[rust]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
+
+:   chameleon-rs's full output, or its exception (``Type: message``).
+
+<code>[diff]{.doc-parameter-name}[:]{.doc-parameter-annotation-sep} [str]{.doc-parameter-annotation}</code>
+
+:   A unified diff of the two (lines split after each ``>`` and cut at 200 characters), at
+    most 4 KB.
+:::
 
 
 
@@ -363,8 +1097,8 @@ page = PageTemplate("""
 print(page(name='World', items=['templates', 'in', 'Rust']))
 ```
 
-The template compiles once, when it's first rendered. Every later render reuses the compiled
-program, so keep template objects around (module level, or in a loader) rather than building
+The template compiles once: here when it's created, or for a file when it's first rendered. Every
+render reuses the compiled program, so keep template objects around (module level, or in a loader) rather than building
 one per request.
 
 `${...}` inserts a value with HTML escaping. To insert markup as-is, use `structure:`, or pass
@@ -625,7 +1359,7 @@ Keep in mind:
   below 1 (0.01 to 0.1).
 - The model is used twice: an iterator argument is used up by the first render, and callables
   run twice. Shadow only side-effect-free renders.
-- Templates compiled before `install()` aren't shadowed.
+- String templates compiled before `install()` aren't shadowed. File templates are.
 
 To stop, call `chameleon_rs.shadow.uninstall()`.
 
@@ -779,11 +1513,16 @@ By default, `render_partial` looks for the path in these places, in order:
 3. The calling template's own folder, then each folder above it, up to the root of its
    template tree.
 
-The root is the configured template folder (for partials or for a framework integration,
-whatever the folder is named) or the loader search path entry that holds the calling
-template. With nothing configured, it is the nearest folder named `templates` whose parent is
-a Python package, as in a Pyramid app (`myapp/templates/`, next to `myapp/__init__.py`). With
-none of these, only the template's own folder is searched.
+The root is the outermost of these folders that holds the calling template:
+
+- The configured template folder, for partials or for a framework integration, whatever the
+  folder is named.
+- A folder in the loader's search path.
+- The nearest folder named `templates` whose parent is a Python package, as in a Pyramid app
+  (`myapp/templates/`, next to `myapp/__init__.py`).
+
+So if you configure `myapp/templates/site`, partials in the rest of `myapp/templates` are found
+too. With none of these, only the template's own folder is searched.
 
 The search never leaves that tree: a path that would end up outside it, through `..` or
 because it is absolute, is not found there. The configured folder is held to the same rule,
@@ -1105,15 +1844,14 @@ Links with a `javascript:`, `vbscript:`, `file:` or `data:` URL (other than an i
 For content you trust, such as your own articles, allow raw HTML in a separate profile (see
 below). `raw_html: 'allow'` lets those URLs through as well.
 
-"Safe" here is about markup and requests, not CPU time. Some inputs are slow to convert: a
-table with thousands of columns can take seconds. If anyone can post the text, limit its
-length when you accept it, and consider turning tables off for that profile
-(`'extensions': {'table': False}`).
+"Safe" here is about markup and requests, not CPU time: that grows with the length of the text.
+If anyone can post it, limit its length when you accept it.
 
 Tables have a memory budget. Every row of a table gets as many cells as its header, so a
 short text can ask for millions of empty ones (a header of 700 columns over 700 one-cell
-rows, a few times over). Text whose tables would make more than 100,000 cells, or more cells
-than it has bytes, converts with tables off: their rows show as plain paragraphs.
+rows, a few times over). Text whose tables would make more than 20 cells per character
+converts with tables off: their rows show as plain paragraphs. (Any text may make 5,000 cells. Past
+100,000, the limit is one per character, which a table with all its cells written never reaches.)
 
 ## Profiles: one prefix per kind of content
 
@@ -1158,11 +1896,23 @@ prefix itself in `expression_types` keeps its own.
 | `heading_ids` | `False` | `True` gives headings GitHub-style ids and anchor links. A string adds a prefix to each id, such as `'doc-'` (letters, digits, `-` and `_`). |
 | `classes` | `{}` | A class attribute per element, such as `{'table': 'table is-striped', 'pre': 'code'}`. Elements: `p`, `h1`–`h6`, `blockquote`, `ul`, `ol`, `li`, `pre`, `code`, `table`, `a`, `img`, `hr`. See the notes below. |
 | `extensions` | all on | Switch GFM extensions off: `{'table': False}`. Keys: `table`, `strikethrough`, `tasklist`, `autolink`, `footnotes`. |
-| `max_length` | `1_000_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character of text, so a megabyte of Markdown from a request can cost hundreds of megabytes. `None` removes the limit, for trusted text only. |
+| `max_length` | `100_000` | The longest text converted, in characters; longer text raises `ValueError`. Converting takes a few hundred bytes of memory per character: 100,000 characters of nested quotes or brackets cost about 25 MB, a million about 250 MB. Text made to be expensive (thousands of references to one footnote) can cost 130 MB at the default limit, and 12 MB at 5,000 characters. Set a larger number for trusted long text, or `None` to remove the limit (trusted text only). |
 
 ```{python}
 chameleon_rs.configure(markdown={'markdown': {'classes': {'table': 'table is-striped', 'blockquote': 'note'}}})
 print(PageTemplate('${markdown: s}')(s='> Tip\n\n| a |\n|---|\n| 1 |'))
+```
+
+For text that visitors write (comments, profiles, posts), use a profile of its own with a
+`max_length` that fits it and `images=False`. With images on, a visitor's
+`![](https://example.com/pixel.png)` makes every reader's browser load that URL, which tells
+its owner who read the page and when. Limit the text's size where it arrives, too:
+
+```python
+chameleon_rs.configure(markdown={
+    'markdown': True,  # your own pages
+    'md-comment': {'max_length': 5_000, 'images': False},  # visitors' comments
+})
 ```
 
 Notes on `classes`:
@@ -1177,6 +1927,10 @@ Notes on `classes`:
 
 Each conversion numbers its heading ids on its own, so two `markdown:` blocks with
 `heading_ids` on one page can repeat an id. Give each block a profile with its own prefix.
+
+Footnote ids (`fn-1`, `fnref-1`) have no prefix, so two blocks on one page that both use `[^1]`
+repeat them, and a footnote link in the second goes to the first. Where a page shows several texts,
+such as comments, switch footnotes off: `'extensions': {'footnotes': False}`.
 
 For text from users, always give `heading_ids` a prefix (`'user-content-'`, as GitHub does).
 Without one, a heading such as `# csrf_token` gets `id="csrf_token"`, and an element id can
@@ -1290,6 +2044,12 @@ Only an expression's **final value** is awaited:
 | `tal:define="items episodes"` | Awaited once; `items` is the result. |
 | `${episodes.count}` | Not awaited: `.count` is looked up on the coroutine, an `AttributeError` as in a sync render. |
 | `${len(episodes)}` | Not awaited: `len()` gets the coroutine. |
+| `tal:condition="not: episodes"` | Not awaited, and a coroutine is true, so always false. |
+| `string:Latest: ${episodes}` | Not awaited: the text of the coroutine object is written. |
+| `exists: episodes` | Not awaited: true, since the name exists. |
+
+A fallback after `|`, as in `${episodes | 'none'}`, covers a missing name, not an error raised while
+awaiting. Use `tal:on-error` for that.
 
 So pass the awaitable the template needs as a whole, or `tal:define` it first and use the
 result:
@@ -1418,7 +2178,9 @@ concurrent=True)`, and `TemplateResponse_async(..., concurrent=True)` for Starle
 
 Experimental. `render_async(..., offload=True)` (or `@template(..., offload=True)`) runs the
 render in a worker thread (the event loop's default executor) and awaits it. The render is
-synchronous there, so awaitable values aren't awaited: load the data first.
+synchronous there, so awaitable values aren't awaited, and a coroutine is written as
+`<coroutine object ...>`: load the data first. (The framework modules' own `render_async()` and
+`response_async()` don't have the option: every keyword there is a template variable.)
 
 - **On free-threaded Python (3.14t, 3.15t)** renders then run in parallel with the event loop
   and with each other. chameleon-rs ships free-threaded wheels and doesn't turn the GIL back
@@ -1543,7 +2305,9 @@ Chameleon unless you ask otherwise. Turn it on in whichever way suits you:
 
 - **For the whole process:** `chameleon_rs.configure(template_folder='templates', strict_tags=True)`.
   That covers `render_partial` and every framework integration, including the frameworks'
-  own `configure()` calls made afterwards.
+  own `configure()` calls made afterwards. It doesn't cover Starlette's `Templates` or
+  Litestar's `ChameleonEngine` when you give them a directory. Leave the directory out, and they
+  use this configuration.
 - **Without changing code:** set the environment variable `CHAMELEON_STRICT_TAGS=1`. This is
   handy in development and in tests. Together with `CHAMELEON_EAGER=1`, a test that loads
   every template catches these mistakes before they ship.
@@ -1592,6 +2356,7 @@ chameleon_rs.configure(
     restricted_namespace=True,
     strict_tags=True,
     strict_names=True,
+    builtins={'cache_id': build_cache_id},
     partial_search='caller',
     markdown=True,
     markdown_cache=1024,
@@ -1605,6 +2370,7 @@ chameleon_rs.configure(
 | `restricted_namespace` | `True` | `False` allows attributes with other namespaces or prefixes, such as Alpine.js's `@click` or Vue's `v-on:click`. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | `True` makes an unclosed element carrying template attributes a `ParseError` that points at it. Recommended. See [Catching unclosed tags](strict-tags.qmd). |
 | `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, `render`, `response`, `ErrorPage`'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.qmd#template-names-from-requests). |
+| `builtins` | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
 | `partial_search` | `'caller'` | Where `render_partial` looks: `'caller'` searches the template folder, then the calling template's search path and folders. `'registered'` searches the template folder only, as chameleon_partials does. See [Partials](partials.qmd#how-a-path-is-found). |
 | `markdown` | none | The `markdown:` expression: `True` for the defaults, or a dict of profiles (prefix → options). `False` removes it. See [Markdown](markdown.qmd). |
 | `markdown_cache` | `1024` | How many Markdown conversions to keep. `0` turns the cache off. |
@@ -1612,17 +2378,22 @@ chameleon_rs.configure(
 How it behaves:
 
 - **An option you leave out keeps its current value.** So
-  `configure(partial_search='registered')` changes only the search mode.
+  `configure(partial_search='registered')` changes only the search mode. If partials and a framework
+  module were given different folders, a call without `template_folder` leaves each where it is.
 - **Every call applies.** There's no `cache_init` as in chameleon_partials,
   chameleon-flask and fastapi-chameleon, so a second call with a different folder takes effect.
 - **It's safe with threads.** Each configuration is an immutable object that's swapped in whole,
   so a render running at the same time never sees half of one. Still, call it at startup,
   not per request.
+- **`builtins` replaces the earlier names whole.** `configure(builtins={})` removes them.
 - **`partial_search` and the Markdown settings don't need a folder.** Every other option
   needs one, on the first call.
-- It returns the new settings, and raises `chameleon_rs.web.TemplateError` for a missing
-  folder, or `ValueError` for an unknown `partial_search` or an invalid Markdown setting
-  (`TypeError` for one of the wrong type). A call that raises changes nothing.
+- It returns the settings in use: an object with an attribute for each folder option, for reading
+  only, or `None` when no folder is configured yet (after only Markdown or `partial_search`
+  settings). It raises `chameleon_rs.web.TemplateError` for a missing
+  folder, or `ValueError` for an unknown `partial_search`, an invalid Markdown setting or an
+  invalid `builtins` name (`TypeError` for a setting of the wrong type). A call that raises
+  changes nothing.
 
 ```{python}
 #| echo: false
@@ -1641,13 +2412,66 @@ settings = chameleon_rs.configure(partial_search='registered')
 print(settings.auto_reload)
 ```
 
-For tests, `chameleon_rs.partials.clear()`, `chameleon_rs.flask.clear()`,
-`chameleon_rs.fastapi.clear()`, `chameleon_rs.starlette.clear()`, `chameleon_rs.robyn.clear()` and
-`chameleon_rs.litestar.clear()` forget the configuration again. Starlette's `Templates()` and
-Litestar's `ChameleonEngine()` without a directory use this configuration too.
+For tests, `chameleon_rs.clear()` forgets all of it again. Each framework module and
+`chameleon_rs.partials` also has a `clear()`, which forgets only its own folder.
+
+Starlette's `Templates()` and Litestar's `ChameleonEngine()` without a directory use this
+configuration too. Given a directory, they use their own options, not `builtins` or the strict
+settings from here.
 
 `chameleon_rs.flask.configure(..., app=app)` sets a configuration for one Flask or Quart app
 only. See [Flask and Quart](flask.qmd#one-configuration-per-app).
+
+### Names in every template
+
+Some names belong in every page: a cache-busting helper for static files, the site name, a
+date formatter. Instead of putting them in every view's model, give them to `configure()`
+once at startup with `builtins`. This is what Jinja's `env.globals` does.
+
+```{python}
+#| echo: false
+import pathlib
+(pathlib.Path(template_folder) / 'page.pt').write_text(
+    '<link rel="stylesheet" href="/static/css/site.css?cache_id=${cache_id(\'/static/css/site.css\')}"/>'
+)
+```
+
+A template in the folder uses it like any other name:
+
+```html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+```{python}
+import hashlib
+
+import chameleon_rs
+
+
+def build_cache_id(path: str) -> str:
+    # A real app hashes the file's contents, so browsers fetch it again only when it changes.
+    return hashlib.md5(path.encode()).hexdigest()[:6]
+
+
+chameleon_rs.configure(template_folder=template_folder, builtins={'cache_id': build_cache_id})
+
+print(chameleon_rs.render_partial('page.pt').html_text)
+```
+
+- They reach every template loaded by name from the configured folder: the framework
+  integrations' pages (`@template`, `render`, `response`), and the partials those pages call
+  with `render_partial`.
+- A model key of the same name wins over a builtin, as for any template builtin.
+- Names must be Python identifiers. `template`, `macros` and `nothing` are refused, since
+  templates rely on their own, and so are `econtext`, `rcontext` and names starting with
+  `__`. `render_partial` may be replaced.
+- The dict is copied: change it later and nothing happens. Call `configure(builtins=...)`
+  again instead. Templates compile again with the new names.
+- With `chameleon_rs.flask.configure(app=app, builtins=...)`, the names are that app's only.
+
+For templates you load yourself, the template option `extra_builtins` does the same:
+`PageTemplateLoader(folder, extra_builtins={'cache_id': build_cache_id})`.
 
 ## Template options
 
@@ -1673,12 +2497,13 @@ The common ones:
 | `strict` | `True` | Compile every expression up front. `False` only requires an expression to be valid when it's evaluated. |
 | `restricted_namespace` | `True` | `False` passes unknown namespaces and prefixes through, for Alpine.js or Vue. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | chameleon-rs only. An unclosed element carrying `tal:`, `metal:` or `i18n:` attributes is a `ParseError` at its start tag, instead of an error far away or none at all. See [Catching unclosed tags](strict-tags.qmd). |
+| `concurrent` | `False` | chameleon-rs only. `render_async` renders `render_partial` calls with awaitable arguments concurrently. See [Async rendering](async.qmd). |
 | `trim_attribute_space` | `False` | Strip extra whitespace between attributes. |
 | `implicit_i18n_translate` | `False` | Mark the text in every element for translation. |
 | `implicit_i18n_attributes` | empty | Attribute names (lowercase) to mark for translation. |
 | `on_error_handler` | none | Called with the exception in a `tal:on-error` fallback. |
 | `default_expression` | `'python'` | The expression type used when there's no prefix. |
-| `extra_builtins` | empty | Extra names available in every template. |
+| `extra_builtins` | empty | Extra names available in every template, as a dict. `configure(builtins=...)` sets it for templates loaded by name. |
 | `keep_body` / `keep_source` | `False` | Keep the template's source text, or a readable dump of its compiled program. |
 
 The rest are also accepted, as in Chameleon: `default_marker`, `value_repr`, `tokenizer`,
@@ -1718,6 +2543,7 @@ These are read once, when chameleon-rs is imported, as Chameleon reads them. The
 | `CHAMELEON_DEBUG` | Templates keep their body and a dump of their compiled program, and use a module loader in a temporary directory. |
 | `CHAMELEON_STRICT_TAGS` | chameleon-rs only. The default for `strict_tags`, for `configure()` and every template: unclosed elements carrying template attributes are errors. See [Catching unclosed tags](strict-tags.qmd). |
 | `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`: the decorator APIs refuse template names that could leave the template folder. See [Security](security.qmd#template-names-from-requests). |
+| `CHAMELEON_CONCURRENT_LIMIT` | chameleon-rs only. How many tasks one `render_async` starts at most for concurrent calls and partials (default 64). See [Async rendering](async.qmd#running-helpers-concurrently). |
 | `CHAMELEON_CACHE` | A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn't write compiled programs to disk: compiling is fast enough not to need it. |
 
 Unknown `CHAMELEON_*` variables are logged as warnings, as in Chameleon.
@@ -1764,7 +2590,8 @@ import flask
 import chameleon_rs.flask as chameleon
 
 app = flask.Flask(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -1781,7 +2608,8 @@ import quart
 import chameleon_rs.flask as chameleon
 
 app = quart.Quart(__name__)
-chameleon.configure(template_folder='templates', app=app)
+chameleon.configure(template_folder='templates')
+chameleon.configure(app=app)   # check the decorator order
 
 
 @app.get('/')
@@ -1892,8 +2720,11 @@ def main(global_config, **settings):
 Flask, FastAPI, Starlette, Robyn and Litestar have the same decorator API, so what you learn
 on one carries over:
 
-- **`configure(template_folder=..., auto_reload=..., app=app)`** is the same call as
-  `chameleon_rs.configure()`: one setup for views, partials and Markdown. Every call applies.
+- **`configure(template_folder=..., auto_reload=..., app=app)`** sets the folder and how templates
+  load, for the views and for `render_partial`. Every call applies. Strict checks, Markdown and
+  `partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), which covers
+  every integration. In Flask and Quart, a call with both `app=` and a folder is for
+  [that app only](flask.qmd#one-configuration-per-app), so give them in two calls, as above.
   `global_init(...)` is the original libraries' name and still works.
 - **`@template('page.pt')`** renders what the view returns: a `dict`, any mapping, a dataclass
   or a Pydantic model. A framework response passes through unchanged, for redirects.
@@ -1922,7 +2753,10 @@ plain `def` view renders with `render()`, where the framework runs it. See
 | Litestar | `request`, `csrf_input`, `url_for`, `csrf_token`, `url_for_static_asset` and your registered template callables. |
 | Pyramid | `request`, `context`, `view` and `renderer_name`. |
 
-Every template also has `render_partial` built in, and `markdown:` once it's turned on.
+Every template also has `render_partial` built in, and `markdown:` once it's turned on. For
+names every page needs, such as a cache-busting helper, pass `builtins={'cache_id': fn}` to
+`configure()` instead of returning them from every view. See
+[Names in every template](configuration.qmd#names-in-every-template).
 
 ### Decorator order
 
@@ -1943,11 +2777,12 @@ no startup hook). Each guide has the details.
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, the error pages and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). Starlette's `Templates` and Litestar's `ChameleonEngine` refuse names
-that reach outside their folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and the error pages are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()`, Starlette's `Templates`, Litestar's `ChameleonEngine` and
+Robyn's `ChameleonTemplate` always refuse them.
 :::
 
 
@@ -2000,8 +2835,8 @@ client = app.test_client()
 print(client.get('/').text)
 ```
 
-`configure()` here is the same call as `chameleon_rs.configure()`, so it also tells
-`render_partial` where templates live.
+`configure()` here sets the folder for `render_partial` too. Strict checks, Markdown and
+`partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), and a call here keeps them.
 
 ## Decorator order
 
@@ -2010,7 +2845,8 @@ the template never renders and the route quietly returns the view's dict as JSON
 app to `configure()` and it checks before its first request (Quart: when it starts serving):
 
 ```python
-chameleon.configure(template_folder=template_folder, app=app)
+chameleon.configure(template_folder=template_folder)
+chameleon.configure(app=app)
 
 
 @chameleon.template('home/index.pt')   # wrong: above the route
@@ -2090,11 +2926,11 @@ turns into the response.
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `chameleon_rs.starlette.Templates`, the Jinja drop-in, refuses names that
-reach outside its folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` always refuses them.
 :::
 
 ## Rendering without the decorator
@@ -2109,14 +2945,42 @@ in a background job. Both raise `FlaskChameleonException` if nothing has been co
 
 ## One configuration per app
 
-Pass `app=` to give one Flask or Quart app its own template folder. It's stored in
-`app.extensions['chameleon_rs']` and used while that app handles a request. Other apps, and
-code outside a request, use the process-wide configuration. It also turns on the
-decorator-order check for that app.
+With only `app=`, the app uses the process-wide configuration and gets the decorator-order check.
+With a folder or another setting too, it gets a configuration of its own:
 
 ```python
 chameleon.configure(template_folder='admin/templates', app=admin_app)
 ```
+
+It's stored in `app.extensions['chameleon_rs']` and used for the pages that app renders while it handles
+a request. Everything else uses the process-wide configuration: other apps, code outside a request, and
+`chameleon_rs.render_partial()` called from Python. A later `chameleon_rs.configure()` doesn't change the
+app's own. So if you have one app, set the folder without `app=`.
+
+## Names in every template
+
+Flask's context processors and `app.jinja_env.globals` add names to every Jinja template. For
+chameleon-rs, give them to `configure()` once with `builtins`. A cache-busting helper is the
+usual case: every page needs it, and a view that forgot to pass it would fail when its page
+renders.
+
+```python
+from infrastructure import cache_buster
+
+chameleon.configure(
+    template_folder=template_folder,
+    builtins={'cache_id': cache_buster.build_cache_id},
+)
+```
+
+```html
+<link rel="stylesheet"
+      href="/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"/>
+```
+
+Pages and the partials they render see `cache_id` without the view returning it. A model key
+of the same name wins. With `app=`, the names are that app's only. See
+[Configuration](configuration.qmd#names-in-every-template) for the rules.
 
 ## Quart
 
@@ -2211,8 +3075,9 @@ with TestClient(app) as client:
 The decorated view keeps its signature, so path and query parameters, `Depends`, validation
 errors and the OpenAPI docs are exactly what they would be without `@template`.
 
-`configure()` here is the same call as `chameleon_rs.configure()`, so it also tells
-`render_partial` where templates live. `app=` turns on the decorator-order check below.
+`configure()` here sets the folder for `render_partial` too. Strict checks, Markdown and
+`partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), and a call here keeps them.
+`app=` turns on the decorator-order check below.
 
 ## Decorator order
 
@@ -2320,11 +3185,11 @@ print(response.status_code, response.text)
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `chameleon_rs.starlette.Templates`, the Jinja drop-in, refuses names that
-reach outside its folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` always refuses them.
 :::
 
 ## Rendering without the decorator
@@ -2358,7 +3223,7 @@ yet: the decorator has no request to find the app from.
 `chameleon_rs.starlette` renders templates from Starlette endpoints, two ways:
 
 - `Templates`, a drop-in for Starlette's `Jinja2Templates`, with an async
-  `TemplateResponse_async` that never blocks the event loop.
+  `TemplateResponse_async` that awaits data while the page renders.
 - The decorator API of the [Flask](flask.qmd) and [FastAPI](fastapi.qmd) modules: an endpoint
   returns its model and `@template` renders it.
 
@@ -2433,8 +3298,8 @@ media_type=None, background=None)` behaves as Starlette's:
   attributes are the page template's: `filename` is its full path.)
 - A missing template raises `chameleon_rs.web.TemplateNotFound` (also importable from
   `chameleon_rs.starlette`): catch it where you caught `jinja2.TemplateNotFound`. It is a
-  `ValueError` and a `LookupError`. Only `Templates` raises it: `PageTemplateLoader`, the
-  decorator API and `render_partial` raise Chameleon's plain `ValueError`.
+  `ValueError` and a `LookupError`. `PageTemplateLoader`, the decorator API and `render_partial`
+  raise Chameleon's plain `ValueError`.
 - A name that could reach outside the template folder (absolute, a `..` segment, a backslash,
   a drive letter or a `package:` spec) is refused with `TemplateNotFound`, as Jinja's
   `FileSystemLoader` refuses it.
@@ -2464,10 +3329,13 @@ with a `DeprecationWarning`; `Templates` raises a `TypeError` saying the request
 And 0.x adds `request` to a `context={}` you pass in (1.x, and `Templates`, give an empty
 context a new dict, leaving yours untouched).
 
-## Rendering without blocking the event loop
+## Awaiting data while a page renders
 
-Jinja's `TemplateResponse` renders on the event loop: while a big page renders, nothing else
-runs. `TemplateResponse_async` takes the same arguments and renders with `render_async`:
+`TemplateResponse` is synchronous, as Jinja's is, so everything it shows must be loaded first.
+`TemplateResponse_async` takes the same arguments and renders with `render_async`: a value that's
+awaitable is awaited where the template uses it, and other requests run while it waits. (A page that is
+all CPU work still holds the event loop while it renders: see
+[Offloading](async.qmd#offloading-a-render-to-a-thread).)
 
 ```{python}
 import asyncio
@@ -2528,8 +3396,9 @@ with TestClient(app) as client:
 It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
 
 - `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None,
-  check_order=True)`, the same call as `chameleon_rs.configure()`; `global_init(folder,
-  auto_reload, cache_init)` configures the views only.
+  check_order=True)` sets the folder for the views, `Templates()` and `render_partial`;
+  `global_init(folder, auto_reload, cache_init)` configures the views only. Strict checks,
+  Markdown and `partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd).
 - `@template`, `@template()`, `@template('page.pt', content_type=..., status_code=...)`
   (`mimetype=` works too). Bare, it renders `{module}/{function}.html`, or `.pt`. The endpoint
   returns a dict, a mapping, a dataclass or a Pydantic model; a Starlette response passes
@@ -2542,7 +3411,8 @@ It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
   endpoint with an error page. The error page also gets `request` and `url_for` (the data you
   pass wins), so a layout that links with `url_for` works there too.
 - `render()`, `render_async()`, `response()`, `response_async()`, `clear()`,
-  `check_views(app)`.
+  `check_views(app)`. In `response()`, every keyword but `content_type` and `status_code` is a
+  template variable, `mimetype` too.
 
 Errors are `chameleon_rs.web.TemplateError`, `NotFound`, `ErrorPage` and
 `DecoratorOrderError`, also importable from `chameleon_rs.starlette` (a missing template here
@@ -2551,11 +3421,11 @@ is Chameleon's `ValueError`, as in the other integrations).
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `chameleon_rs.starlette.Templates`, the Jinja drop-in, refuses names that
-reach outside its folder, as Jinja does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `Templates` always refuse them.
 :::
 
 ## Decorator order
@@ -2615,8 +3485,9 @@ with `Content-Type: text/html; charset=utf-8`. The decorated handler keeps its s
 Robyn passes it the same request parts (`request`, `query_params`, path parameters, ...) as
 without `@template`.
 
-`configure()` here is the same call as `chameleon_rs.configure()`, so it also tells
-`render_partial` where templates live. `app=` turns on the decorator-order check below.
+`configure()` here sets the folder for `render_partial` too. Strict checks, Markdown and
+`partial_search` are set with [`chameleon_rs.configure()`](configuration.qmd), and a call here keeps them.
+`app=` turns on the decorator-order check below.
 `global_init(template_folder, auto_reload=False, cache_init=True, restricted_namespace=True)`
 is chameleon-robyn's call and still works.
 
@@ -2733,10 +3604,12 @@ async def video(name):
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()`,
-`ChameleonTemplate.render_template()` and `render_partial()` are looked up as the original
-libraries look them up, which allows `..` and absolute paths. Write them in your code; never
-build one from a request (a path or query parameter, a header).
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `ChameleonTemplate` always refuse them (`ChameleonTemplate` with
+`chameleon_rs.web.TemplateNotFound`, as for a missing template).
 :::
 
 ## Rendering without the decorator
@@ -2800,9 +3673,10 @@ uses the Litestar your app already has (2.x; tested with 2.25).
 
 ```{python}
 #| echo: false
-import pathlib, tempfile, warnings
+import logging, pathlib, tempfile, warnings
 
 warnings.simplefilter('ignore')  # Litestar 2.25 deprecates parameters without FromPath/FromQuery
+logging.getLogger('httpx').setLevel(logging.WARNING)  # the test client logs each request
 folder = pathlib.Path(tempfile.mkdtemp()) / 'templates'
 for sub in ('home', 'errors', 'shared'):
     (folder / sub).mkdir(parents=True)
@@ -2885,8 +3759,10 @@ Chameleon.
 
 Litestar picks a `Template` response's media type from the template name's suffix, and
 Python's `mimetypes` doesn't know `.pt`: with `litestar.response.Template`, a `.pt` page is
-served as `text/plain`, and the browser shows its source. `chameleon_rs.litestar.Template` is
-a subclass that serves a name Litestar can't guess as `text/html`:
+served as `text/plain`, and the browser shows its source. On a system with a MIME table of its
+own it can be worse: Debian's and Ubuntu's says `.pt` is `application/vnd.snesdev-page-table`,
+which a browser downloads. `chameleon_rs.litestar.Template` is a subclass that serves template
+names (`.pt`, `.cpt`, `.zpt`), and names Litestar can't guess, as `text/html` everywhere:
 
 ```{python}
 from litestar.response import Template as LitestarTemplate
@@ -2906,7 +3782,7 @@ with TestClient(app) as client:
     print('stock:', client.get('/stock').headers['content-type'])
 ```
 
-Names Litestar can guess keep their type (`.html`, `.xml`, `.txt`), and a `media_type` you give,
+Other names Litestar can guess keep their type (`.html`, `.xml`, `.txt`, and `feed.xml.pt` is XML), and a `media_type` you give,
 on the `Template` or on the route (`@get(..., media_type=...)`), wins. Litestar's
 `HTMXTemplate` and other `Template` subclasses need `media_type='text/html'` for `.pt` names.
 (Registering the type globally, `mimetypes.add_type('text/html', '.pt')` at startup, also
@@ -2920,9 +3796,8 @@ type wins; the same with stock Litestar): annotate it `-> Template`.
 
 Litestar's template protocol is synchronous: its `Template` response calls the engine's
 `render()` while it builds the response, on the event loop. `ChameleonEngine` can't change
-that, so a `Template` response never awaits anything and a slow page blocks the loop while it
-renders. For an `async def` handler that should render without blocking, use the decorator
-API below, which renders with `render_async`.
+that, so a `Template` response never awaits anything: load its data first. For an `async def` handler
+whose template awaits its data, use the decorator API below, which renders with `render_async`.
 
 ## The decorator API
 
@@ -2965,8 +3840,10 @@ with TestClient(app) as client:
 It is the API of the other framework modules:
 
 - `configure(template_folder=..., auto_reload=..., restricted_namespace=..., app=None,
-  check_order=True)`, the same call as `chameleon_rs.configure()`; `global_init(folder,
-  auto_reload, cache_init)` configures the handlers only.
+  check_order=True)` sets the folder for the handlers, `ChameleonEngine()` and
+  `render_partial`; `global_init(folder, auto_reload, cache_init)` configures the handlers
+  only. Strict checks, Markdown and `partial_search` are set with
+  [`chameleon_rs.configure()`](configuration.qmd).
 - `@template`, `@template()`, `@template('page.pt', content_type=..., status_code=...)`
   (`mimetype=` works too). Bare, it renders `{module}/{function}.html`, or `.pt`. The handler
   returns a dict, a mapping, a dataclass or a Pydantic model; a `litestar.Response` (a
@@ -3021,11 +3898,11 @@ Chameleon's `ValueError`, as in the other integrations; `ChameleonEngine` raises
 ::: {.callout-warning}
 ## Template names come from your code
 
-The names given to `@template`, `render()`, `response()`, `not_found()` / `error()` and
-`render_partial()` are looked up as the original libraries look them up, which allows `..` and
-absolute paths. Write them in your code; never build one from a request (a path or query
-parameter, a header). `ChameleonEngine` refuses names that reach outside its folder, as
-Litestar's Jinja engine does.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
+up as the original libraries look them up, which allows `..` and absolute paths. Write them in
+your code; never build one from a request (a path or query parameter, a header), or turn on
+[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
+folder. `render_partial()` and `ChameleonEngine` always refuse them.
 :::
 
 ## Decorator order
@@ -3191,12 +4068,72 @@ need the alias too: they import `chameleon` without running your app's `main()`.
 ## Compatibility
 
 pyramid_chameleon's own test suite passes on chameleon-rs, unmodified: it runs in chameleon-rs's
-integration tests on every change, together with the suites of the other framework libraries.
+integration tests before every release, together with the suites of the other framework libraries.
 See [Compatibility](compatibility.qmd).
 
 
 
 ## Background
+
+### What 1.x promises
+
+From 1.0 on, code and templates that work on one 1.x release work on every later one, apart from the few
+cases below. This page says what that covers, and what it leaves out.
+
+## What stays the same
+
+- **The Python API.** No public name, argument, default or exception type is removed or changes its
+  meaning. Public is:
+  - every name in a module's `__all__`, and whatever else this guide and the
+    [API reference](../reference/index.qmd) describe;
+  - Chameleon's own names in the modules a program uses: `config`, `exc`, `i18n`, `loader`, `tal`, `tales`,
+    `template`, `types`, `utils`, `zpt.loader` and `zpt.template`.
+- **The settings.** `configure()`'s options, the template options and the `CHAMELEON_*` variables keep their
+  names, meanings and defaults.
+- **What templates render.** The output is Chameleon's, byte for byte, apart from the
+  [known differences](compatibility.qmd#known-differences). A new difference is a bug.
+- **No dependencies.** The package needs only Python. A feature that needs more is an extra you choose to
+  install.
+
+New names and new optional arguments may be added. The functions that take template variables as keyword
+arguments (`render()`, `response()`, `error()`, `render_partial()` and the others like them) get no new
+arguments, since one would take the variable of that name away from your templates.
+
+A change that breaks one of these waits for 2.0.
+
+## What may change in a 1.x release
+
+Each of these gets a changelog entry:
+
+- **Bug fixes.** When Chameleon fixes a bug, chameleon-rs may follow. Where chameleon-rs differs from
+  Chameleon by mistake, or Chameleon's output is clearly broken, a fix changes what a template that met
+  the bug renders.
+- **Security fixes**, including lower default limits, when there is no safe way to keep the old behaviour.
+- **Supported versions of Python and of the web frameworks.** New ones are added. A Python that no longer
+  gets security fixes may be dropped, and so may a framework version that its own project has replaced.
+  When a new major version of a framework (or any version of one still at 0.x, as Robyn is) changes what
+  an integration is built on, the integration changes with it.
+- **The platforms with ready-made wheels.** Anywhere else, the package builds from source.
+
+## What isn't promised
+
+- **`offload=True`** is experimental: it may change or go.
+- **The wording of error messages.** The exception types are promised, their text isn't.
+- **The exact HTML of unusual Markdown.** `markdown:` follows CommonMark and GitHub's extensions, but a
+  new version of the converter may treat a corner case differently.
+- **Speed and memory figures.** They describe one version on one machine.
+- **Internals:** any name that "The Python API" above doesn't cover, any module, name or class member that
+  starts with an underscore (Chameleon's too), and what `template.source` contains. Also Chameleon's parser
+  and code generator, which are here for libraries that import them: `astutil`, `codegen` (but for
+  `template`, which [custom expression types](../language/expressions.qmd#custom-expression-types) use),
+  `compiler`, `metal`, `namespaces`, `parser` and `tokenize`.
+
+## Version numbers
+
+Versions are `MAJOR.MINOR.BUILD`. MAJOR goes up for a breaking change, MINOR for new features or changed
+behaviour. BUILD goes up by one with every release and never goes back to zero: after 1.0.62 comes
+1.0.63 or 1.1.63. To get fixes but no breaking change, ask for `chameleon-rs>=1.0.62,<2`.
+
 
 ### Compatibility
 
@@ -3204,21 +4141,21 @@ chameleon-rs's goal is to produce exactly what Chameleon produces, for every tem
 to raise the same errors. This page says how that's measured, and lists the few places where
 chameleon-rs knowingly differs.
 
-"Chameleon" here is its `master` branch as of 2026-11-24: 4.6.1 plus three fixes merged since,
+"Chameleon" here is its `master` branch as of 2026-12-22 (`40f8403`): 4.6.1 plus the fixes merged since,
 which its next release will have. Where that differs from the released 4.6.1, chameleon-rs
 follows `master`: see [Ahead of Chameleon 4.6.1](#ahead-of-chameleon-4.6.1).
 
 ## How it's measured
 
-Each level is a check that runs on every change:
+All of these run before every release:
 
 | Check | Result |
 |---|---|
-| **Chameleon's own test suite.** All 244 tests, vendored unmodified, run against chameleon-rs. | Every test that passes on Chameleon passes on chameleon-rs: 238 of 238. The other 6 depend on the test environment and are skipped on both engines. |
+| **Chameleon's own test suite.** All 255 tests, vendored unmodified, run against chameleon-rs. | Every test that passes on Chameleon passes on chameleon-rs: 249 of 249. The other 6 depend on the test environment, on Chameleon too, and aren't counted. |
 | **Fixture renders.** Every input template in Chameleon's test suite, rendered by both engines. | All 122 byte-identical. |
-| **Differential fuzzing.** Generated templates, models and expressions, rendered by both engines and compared. | No differences in 20,000 examples per generator. |
+| **Differential fuzzing.** Generated templates, models and expressions, rendered by both engines and compared. | No differences but those below, in runs of 20,000 examples per generator. |
 | **Integration suites.** The test suites of fastapi-chameleon, chameleon-flask, chameleon-robyn, chameleon_partials, litestar-chameleon, pyramid_chameleon, z3c.pt (Zope and Plone's page templates) and Zope 6.3 (`Products.PageTemplates`, `Products.Five`), unmodified, on chameleon-rs. | All pass. |
-| **Real sites.** Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts. | Every page byte-identical. |
+| **Real sites.** Every page of two production Flask/Quart apps, crawled with both engines: anonymous and signed in, with all their partials and layouts (October 2026). Since then, before a release, both engines render the sites' templates and the results are compared. | Every page byte-identical, and still no differences in the templates. |
 
 The upstream suite and the fuzzers compare output byte for byte, and they also compare the
 type and message of any error a template raises.
@@ -3238,27 +4175,34 @@ type and message of any error a template raises.
 
 ## Known differences
 
-These are deliberate. Each comes from chameleon-rs compiling to a native program rather than
-to Python source code.
+These are deliberate. The ones in this table come from chameleon-rs compiling to a native program
+rather than to Python source code.
 
 | Area | Chameleon | chameleon-rs |
 |---|---|---|
 | `template.source` | The generated Python module's code. | With `keep_source=True`, a readable dump of the compiled program. It isn't Python. |
 | Custom expression types | A class whose compiler returns Python AST statements. | Supported through a bridge that wraps the AST in a Python function, at the speed of an ordinary Python call. Subclasses of Chameleon's own types (`PythonExpr`, `ExistsExpr`, ..., as z3c.pt has) work the same way. Types that depend on Chameleon's compiler internals beyond that interface aren't supported. See [Custom expression types](../language/expressions.qmd#custom-expression-types). |
 | `CHAMELEON_CACHE` | Writes the generated modules to disk and loads them on the next start. | Checks the directory but writes nothing. Compiling is about 70x faster than Chameleon, so there's little to cache. |
-| Code-generation modules | `chameleon.nodes`, `chameleon.program`, `chameleon.zpt.program`, `chameleon.benchmark`. | Not provided, since chameleon-rs doesn't generate code. Importing them raises `ModuleNotFoundError`. |
+| `PathExpr` and `IdentityExpr` in `chameleon.tales` | Expression types that no template uses unless you register them. | Not provided. |
+| Code-generation modules | `chameleon.nodes`, `chameleon.program`, `chameleon.zpt.program`, `chameleon.benchmark`. | Not provided, since chameleon-rs doesn't generate code. Importing them raises `ModuleNotFoundError`. `chameleon.compiler` has only what expression types use (`ExpressionEngine`, `ExpressionCompiler` and `ExpressionEvaluator`), not `Compiler` and its parts. |
 
 ### Code blocks
 
 Chameleon compiles `<?python ... ?>` blocks into the template's render function, so what a
-block defines is a local of that call. chameleon-rs runs a block in a namespace kept per
-template and render, which differs in two ways:
+block defines is a local of that call. chameleon-rs runs a block in a namespace of its own for
+each call, which differs in a few ways:
 
-- **Recursive partials share it.** Two frames of the same template in one render (a partial
-  that renders itself) see each other's block definitions, where each Chameleon call has its
-  own.
 - **`default` and `attrs` inside a block** are ordinary names. Chameleon aliases them there as
   in expressions (the default marker and the element's attributes).
+- **A block that rebinds a builtin** (`len = 5`). In Chameleon the name is then a local of the whole
+  template, so reading it before the block, or in some cases after it, is an error
+  (`UnboundLocalError`), and `${len | "none"}` is `none`. Here it is the builtin until the block runs.
+- **Names bound in a class body** end with the class. In Chameleon a method's name stays a local of the
+  template: after `class Item:` with a `def url(self)`, `${url}` is a `NameError` even when the render
+  data has a `url`.
+- **`import os.path`** binds `os`, as in Python. In Chameleon, reading `os` afterwards is a `NameError`.
+- **An expression type of your own that subclasses `PythonExpr`** doesn't see a block's `def`s and
+  imports. It reads the render data only.
 
 ### `render_partial` in `econtext`
 
@@ -3313,15 +4257,16 @@ are Chameleon issues that chameleon-rs adopted.
 | Template | Chameleon | chameleon-rs |
 |---|---|---|
 | A valueless attribute given a value: `<input disabled tal:attributes="disabled True">` or `<img alt i18n:attributes="alt">` ([#429](https://github.com/malthe/chameleon/issues/429)) | `<input disableddisabled>`, `<img altAlt>` | `<input disabled="disabled">`, `<img alt="Alt">` |
+| A computed or translated value in an unquoted attribute: `<a href=${x}>` or `<a href=old tal:attributes="href x">` | Written unquoted, so `x onmouseover=alert(1)` adds an attribute. With any of `& < > " '` in it, `a&b` is written `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. | Always in double quotes, even when the value is harmless: `<a href="a&amp;b">`. Text right after the tag's last expression is inside them: `<a href=${x}/about>` gives `href="a/about"`. Inside a `<script>` or `<style>` the value stays unquoted, as quotes would end the script's string, and `& < > " '` in it are escaped. |
 | A loop inside a loop of the same name, as in a recursive macro ([#177](https://github.com/malthe/chameleon/issues/177)) | After the inner loop ends, `repeat.item` is still the inner loop's, so the outer loop's next items get its `index` and `length` (often `-1` and `0`). | `repeat.item` is the outer loop's again. |
-| A local variable with the same name as a global, then a macro call inside it ([#445](https://github.com/malthe/chameleon/issues/445)) | The macro call resets the local to the global's value. | The local keeps its value, unless the macro sets the global. |
+| A local variable with the same name as a global, then a macro call inside it ([#445](https://github.com/malthe/chameleon/issues/445)) | The macro call resets the local to the global's value. So it does for a loop variable, or a name a `<?python ?>` block assigned. | The local keeps its value, unless the macro sets the global. |
 | An error inside a `metal:fill-slot` body ([#447](https://github.com/malthe/chameleon/issues/447), [#291](https://github.com/malthe/chameleon/issues/291), [#259](https://github.com/malthe/chameleon/issues/259)) | The error message points at the page's `metal:use-macro`, often after the macro's last expression, which didn't fail. | The message leads with the fill's failing expression, then the `metal:use-macro`. |
-| A `<?python ?>` block that binds a name with `except ... as`, `class`, `async def` or a `match` capture | Reading the name raises `NameError` (or reads render data of the same name). | The name is the one the block bound. |
 | An assignment in a `class` body in a `<?python ?>` block: `class C: v = 3` | Stored in the template's scope like any assignment: `${v}` is `3` and `C.v` raises `AttributeError`, so a dataclass has no fields. | The class's attribute, as in Python: `C.v` is `3`. A template that read `${v}` afterwards must read `${C.v}`. |
 | A `type` statement in a `<?python ?>` block: `type Pair[T] = tuple[T, T]` | `SyntaxError`. | The alias is a name of the template, as a `def` is. |
 | `nonlocal` in a `<?python ?>` block: a counter that a nested function increments | `SyntaxError: no binding for nonlocal`, because the enclosing function's assignment is stored in the template's scope. | The name is a local of the function that binds it, as in Python. |
 | A translation or an `__html__` method that returns something other than a string, inside `tal:on-error` | The `TypeError` is raised when the output is joined, after the handler has been left, so the render fails. | The error is raised at the element, and the handler's fallback is rendered. |
 | A `tal:attributes` dictionary whose value translates to `None` | `TypeError: can only concatenate str (not "NoneType") to str`. | The attribute is written with an empty value. |
+| An exception class from an extension module that keeps fields of its own (a PyO3 class holding an HTTP status, say), raised in a template | The formatted copy of the error is made with `BaseException.__new__`, so it arrives without those fields. | The error is raised as it is, unformatted, with its fields. Exception classes defined in Python, slotted ones included, are formatted as Chameleon formats them. |
 
 ### Ahead of Chameleon 4.6.1
 
@@ -3333,6 +4278,10 @@ These are fixed on Chameleon's `master` and not yet in a release. chameleon-rs b
 | A macro that calls itself without end inside `tal:on-error` ([#462](https://github.com/malthe/chameleon/issues/462)) | Renders until the stack runs out, then the handler's fallback: output that depends on how deep the caller is. | `RecursionError`. `tal:on-error` handles no `RecursionError`, from a partial either. |
 | A slot fill whose `metal:define-slot` is inside `i18n:translate` or `i18n:name` ([#466](https://github.com/malthe/chameleon/issues/466)) | The fill comes out before the translated text. | The fill comes out where the slot is. |
 | A default that reads a name: `lambda a=a: a`, `def f(a=a)` in a `<?python ?>` block ([#468](https://github.com/malthe/chameleon/issues/468)) | `NameError`. | The default is the template's `a`. |
+| A `<?python ?>` block that binds a name with `except ... as`, `class`, `async def` or a `match` capture ([#464](https://github.com/malthe/chameleon/issues/464)) | Reading the name raises `NameError` (or reads render data of the same name). | The name is the one the block bound. |
+| A function's parameters in a `<?python ?>` block, and what its body defines: `def f(a): ...`, then `${a}` ([#464](https://github.com/malthe/chameleon/issues/464)) | `NameError`, even when the render data has an `a`. | `a` is the render data's. The parameter ends with the function. |
+| What a `<?python ?>` block inside a `metal:fill-slot` defines, read after the macro call ([#464](https://github.com/malthe/chameleon/issues/464)) | `NameError`, even when the render data has the name. | The fill's names end with it: the page's own, or the render data's, is read. |
+| `tal:on-error` on an element with a static attribute and a `tal:attributes` dictionary: `<p a="1" tal:on-error="string:E" tal:attributes="x">` ([#449](https://github.com/malthe/chameleon/issues/449)) | Doesn't compile: `AttributeError: 'NoneType' object has no attribute '_fields'`. | Compiles; the handler's element has its static attributes. |
 
 ## Found a difference?
 
@@ -3355,13 +4304,14 @@ and what to do there. Everything here behaves exactly as in Chameleon unless it 
 - **Attribute values**: `title="${x}"` and `tal:attributes="title x"` also escape the
   attribute's own quote character (`"` as `&quot;`, `'` as `&#39;`).
 - **`markdown:`**: in element content, raw HTML in the text is escaped and `javascript:`,
-  `vbscript:`, `file:` and `data:` links are removed, unless a profile sets
+  `vbscript:`, `file:` and `data:` links are removed (`data:` images such as PNGs stay), unless a profile sets
   `raw_html='allow'`. In an attribute value the result is escaped like any string. For text
   from users, give a `heading_ids` profile a prefix, so headings can't take ids your page's
   scripts rely on. See [Markdown](markdown.qmd).
 
 Nothing is escaped for `structure`, `structure:`, or an object with an `__html__` method
-(such as `Markup`). Use them only for markup you made or have already sanitized.
+(such as `Markup`). Use them only for markup you made or have already sanitized. Nor is anything
+escaped in a text template (`PageTextTemplate`, `PageTextTemplateFile`), since it doesn't make HTML.
 
 ## Where escaping isn't enough
 
@@ -3370,11 +4320,17 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 - **Attribute names from data.** `tal:attributes="attrs"` with a dictionary escapes the values
   but writes the keys as they are. A key such as `onclick="x" a` adds an attribute. Build
   attribute dictionaries from fixed names only.
-- **Unquoted attributes.** In `<p title=${x}>`, a space in the value starts a new attribute
-  (`a onmouseover=alert(1)`). Always quote attribute values.
+- **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a
+  space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the
+  value in double quotes, so it stays one attribute, except in a tag inside a `<script>` or
+  `<style>` (see below). Quote attribute values anyway: a template that does is safe with either
+  engine.
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 - **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a
-  `</script>` but not a quote: `var name = "${x}";` can be broken out of. Put the data in an
+  `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a
+  string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the
+  string in the page. If the tag comes from a slot or macro that is itself outside the `<script>`,
+  chameleon-rs adds double quotes, which can end the string. Put the data in an
   attribute instead and read it from JavaScript:
 
   ```html
@@ -3427,19 +4383,20 @@ template = PAGES.get(slug)  # None for anything else: a 404
 Keyword arguments to `render()` become names in the template, and they win over most
 built-in names: `len`, `str` and other Python builtins in expressions, and `translate`,
 `target_language` and `nothing`. (In `<?python ?>` code blocks, builtins can't be replaced.)
-So never pass a request's parameters straight in, as in `render(**request.args)`. Build the
-data in your view, with the names the template expects.
+So never pass a request's parameters straight in, as in `render(**request.args)`: a query
+string of `?nothing=x` would make `tal:condition="nothing"` true. Build the data in your view
+from named fields, with the names the template expects.
 
 ## Errors and logs
 
 When a render fails, the error message lists the template's variables and their values, as
-in Chameleon: strings appear as they are. That text goes to your logs. None of the framework
+in Chameleon: each string appears as it is, cut at about 50 characters. That text goes to your
+logs, so keep secrets (tokens, keys, passwords) out of the render data. None of the framework
 integrations put it in an HTTP response: you get the framework's own error page, unless its
 debug mode is on. Keep debug mode off in production, and don't render with secrets that
 the template doesn't need.
 
-[Shadow mode](switching-from-chameleon.qmd#check-your-own-app-first-shadow-mode) logs up to
-4 KB of the difference between the two engines' output, which can include users' data. It's
+[Shadow mode](switching-from-chameleon.qmd#check-your-own-app-first-shadow-mode) logs up to 4 KB of the difference between the two engines' output, which can include users' data. It's
 meant for staging, and it's off unless you install it.
 
 ## Untrusted input size
@@ -3450,8 +4407,8 @@ chameleon-rs keeps the cost of a render in proportion to its input:
 - The Markdown cache has a limit in entries and in bytes.
 - A template nested too deeply to compile raises `RecursionError` instead of crashing the
   process.
-- Markdown text longer than a profile's `max_length` (a million characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character. See [Markdown](markdown.qmd#profile-options).
-- Rendering, and freeing a compiled template, are safe on threads with small stacks. On Python 3.12 and 3.13, compiling is only as safe as CPython's own parser, which can overflow a thread stack of 256 KiB or less on an expression nested a hundred levels deep; Python 3.14 raises an error instead. Compile templates (and let `auto_reload` recompile them) on threads with the default stack size there.
+- Markdown text longer than a profile's `max_length` (100,000 characters by default) raises `ValueError`: converting takes a few hundred bytes of memory per character: usually up to 25 MB at the default limit, and up to about 130 MB for text made to be expensive. Give visitors' text a profile with a smaller limit and `images=False`. See [Markdown](markdown.qmd#profile-options).
+- Compiling, rendering and freeing a template are safe on threads with small stacks. (On Python 3.12 and 3.13, CPython's own parser can overflow a small stack, so there a long expression is compiled on a larger stack of its own. A custom expression type that parses Python itself doesn't get one: use it on threads with the default stack size there.)
 
 A large input still costs time in proportion to its size, so limit the size of what users
 can submit (a comment's length, say) in your application, as you would anyway.
@@ -3561,7 +4518,7 @@ longer needed.
 | `from litestar_chameleon import ChameleonTemplateEngine` | `from chameleon_rs.litestar import ChameleonEngine`, and return `chameleon_rs.litestar.Template` |
 | `chameleon_partials.render_partial(path, **m).html_text` | `chameleon_rs.render_partial(path, **m).html_text` |
 | `except chameleon_partials.PartialsException`, `except chameleon_flask.exceptions.FlaskChameleonException` | Still work. `except chameleon_rs.web.TemplateError` catches both |
-| `has_registered_extensions = False` in test teardown | `chameleon_rs.partials.clear()` |
+| `has_registered_extensions = False` in test teardown | `chameleon_rs.clear()`, which resets every setting |
 
 ## chameleon_partials
 
@@ -3624,7 +4581,8 @@ call sites as they are, import it `as chameleon_flask` instead. New in chameleon
 - `configure()` also sets the partials folder, so you need only one setup call.
 - `error(template_file, status_code=500, **data)` renders any error page.
 - Views can return mappings, dataclasses and Pydantic models, not only `dict`.
-- `configure(..., app=app)` gives one app its own configuration.
+- `configure(app=app)` checks the decorator order, and with a folder too it gives that app its own
+  configuration.
 
 See [Flask and Quart](flask.qmd).
 

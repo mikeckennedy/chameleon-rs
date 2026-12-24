@@ -1,9 +1,6 @@
 """`chameleon_rs.fastapi`: fastapi-chameleon's API built in. Each differential case runs the
-same view through the original fastapi-chameleon (pinned clone in temp/, on stock Chameleon)
-and through `chameleon_rs.fastapi`, and compares the response (type, status, content type,
-body) or the exception; whole FastAPI apps are compared through the test client. Then what
-fastapi-chameleon does not have: async views rendering with `render_async`, models, `error()`,
-and the decorator-order check at startup."""
+same view, or a whole app, through the original fastapi-chameleon (pinned clone in temp/, on stock
+Chameleon) and through `chameleon_rs.fastapi`. Then what fastapi-chameleon does not have."""
 
 from __future__ import annotations
 
@@ -29,10 +26,11 @@ pytest.importorskip('httpx')
 import chameleon_rs
 import chameleon_rs.fastapi as ours
 import chameleon_rs.web
+from asyncviews import as_async
 from fastapi import Response  # the type, for the typing checks
+from fresh_python import run_python
 
-# Starlette 1.x warns that its test client should use httpx2; the integration venv and this
-# one use httpx.
+# Starlette 1.x warns that its test client should use httpx2; our venvs have httpx.
 with warnings.catch_warnings():
     warnings.simplefilter('ignore')
     from fastapi.testclient import TestClient
@@ -314,39 +312,10 @@ def test_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType, make_view: 
         assert got[:2] == ('raise', 'ValueError')
 
 
-def _async_copy(f: Callable[..., Any]) -> Callable[..., Any]:
-    @functools.wraps(f)
-    async def view(*args: Any, **kwargs: Any) -> Any:
-        await asyncio.sleep(0)
-        value = f(*args, **kwargs)
-        return await value if asyncio.iscoroutine(value) else value
-
-    return view
-
-
-def as_async(make_view: Callable[[ModuleType], Callable[..., Any]]) -> Callable[[ModuleType], Callable[..., Any]]:
-    """The case with every view the decorator gets made an async view."""
-
-    def make(fc: ModuleType) -> Callable[..., Any]:
-        real = fc.template
-
-        def template(*args: Any, **kwargs: Any) -> Any:
-            if len(args) == 1 and callable(args[0]) and not kwargs:
-                return real(_async_copy(args[0]))
-            decorator = real(*args, **kwargs)
-            return lambda f: decorator(_async_copy(f))
-
-        proxy = types.SimpleNamespace(**{n: getattr(fc, n) for n in dir(fc) if not n.startswith('__')})
-        proxy.template = template
-        return make_view(proxy)  # ty: ignore[invalid-argument-type] - a stand-in module
-
-    return make
-
-
 @pytest.mark.parametrize('make_view', CASES, ids=[c.__name__ for c in CASES])
 def test_async_views_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType, make_view: Callable[..., Any]) -> None:
-    # Every case as an async view: ours renders with render_async, fastapi-chameleon renders
-    # synchronously; with no awaitable value the responses are the same.
+    # Ours renders with render_async, fastapi-chameleon synchronously; with no awaitable value the
+    # responses are the same.
     same(as_async(make_view), theirs, '<x>')
 
 
@@ -381,8 +350,8 @@ def test_global_init_cache_init(folder: Path, tmp_path_factory: pytest.TempPathF
 
 
 def test_settings_slots_are_separate(folder: Path, tmp_path_factory: pytest.TempPathFactory) -> None:
-    # As the original libraries: fastapi-chameleon's `global_init` configures its own views
-    # only; `chameleon_rs.configure()` configures every integration and the partials.
+    # As in the original libraries, `global_init` configures its own framework's views only;
+    # `chameleon_rs.configure()` configures every integration and the partials.
     import chameleon_rs.flask
 
     other = tmp_path_factory.mktemp('slots')
@@ -465,8 +434,7 @@ def test_apps_same_as_fastapi_chameleon(folder: Path, theirs: ModuleType) -> Non
 
 
 def test_openapi_is_the_views_own(folder: Path, theirs: ModuleType) -> None:
-    # The decorated view keeps its signature: parameters, dependencies, validation and the
-    # schema are the view's (and the same as with fastapi-chameleon).
+    # The decorated view keeps its signature, which FastAPI reads the parameters and schema from.
     assert build_app(ours).openapi() == build_app(theirs).openapi()
 
     def plain(fc: ModuleType) -> Any:
@@ -685,7 +653,7 @@ def test_correct_order_starts_and_serves(folder: Path) -> None:
         assert client.get('/').text == '<h1>Hello 1 -!</h1>'
         stack.append(app.middleware_stack)
     # The first-request check took itself out of the stack.
-    assert type(stack[0]).__name__ != '_FirstRequestCheck'
+    assert type(stack[0]).__name__ != 'FirstRequestCheck'
     plain = TestClient(app)
     assert plain.get('/').text == '<h1>Hello 1 -!</h1>'
 
@@ -760,7 +728,7 @@ def test_import_does_not_check_unwatched_apps(folder: Path) -> None:
 # --- Typing (checked by ty, not run) --------------------------------------------------------
 
 
-def _typing_checks() -> None:
+def typing_checks() -> None:
     @ours.template('home/index.pt')
     def view(n: int, name: str = 'x') -> dict[str, Any]:
         return {'a': n}
@@ -779,7 +747,7 @@ def _typing_checks() -> None:
     assert_type(ours.response('x.pt', 'text/plain', 200, a=1), Response)
 
 
-# --- Review fixes ---------------------------------------------------------------------------
+# --- What the check accepts, when it runs, and setup ----------------------------------------
 
 
 def test_bound_methods_routed_raw_and_decorated_are_not_flagged(folder: Path) -> None:
@@ -801,8 +769,8 @@ def test_bound_methods_routed_raw_and_decorated_are_not_flagged(folder: Path) ->
 
 
 def test_a_wrapper_used_elsewhere_needs_the_escape_hatch(folder: Path) -> None:
-    # Routed raw here, its @template wrapper called from another view: indistinguishable from
-    # the mistake at runtime, so `ignore=` or `check_order=False`.
+    # Routed raw here, with its @template wrapper called from another view: at runtime that looks
+    # the same as the mistake, so it takes `ignore=` or `check_order=False`.
     def data() -> dict[str, int]:
         return {'a': 2}
 
@@ -828,7 +796,7 @@ def test_a_wrapper_used_elsewhere_needs_the_escape_hatch(folder: Path) -> None:
         assert client.get('/html').text == '<h1>Hello 2 -!</h1>'
     app = make()
     ours.global_init(str(folder), app=app, check_order=False)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
 
 
 def test_the_check_runs_once(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -871,10 +839,10 @@ def test_global_init_checks_the_folder_before_hooking_the_app(tmp_path: Path) ->
     app = fastapi.FastAPI()
     with pytest.raises(ours.FastAPIChameleonException):
         ours.global_init(str(tmp_path / 'missing'), cache_init=False, app=app)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
     with pytest.raises(ours.FastAPIChameleonException):
         ours.configure(str(tmp_path / 'missing'), app=app)
-    assert app not in chameleon_rs._views._watched
+    assert app not in chameleon_rs._views.watched_apps
 
 
 def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:
@@ -902,8 +870,6 @@ def test_a_user_lifespan_and_its_state_pass_through(folder: Path) -> None:
 
 
 def test_module_imported_after_configure_knows_the_folder(folder: Path) -> None:
-    import subprocess
-
     code = (
         'import chameleon_rs, chameleon_rs.compat\n'
         f'chameleon_rs.configure({str(folder)!r})\n'
@@ -913,7 +879,7 @@ def test_module_imported_after_configure_knows_the_folder(folder: Path) -> None:
         f'{str(folder)!r})\n'
         'print(fastapi_chameleon.__author__, fastapi_chameleon.__version__ == chameleon_rs.__version__)\n'
     )
-    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, check=False)
+    result = run_python(code)
     assert result.stdout == 'True\nMichael Kennedy <michael@talkpython.fm> True\n', result.stderr
 
 

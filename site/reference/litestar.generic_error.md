@@ -1,10 +1,10 @@
-## litestar.generic_error()
+# litestar.generic_error()
 
-
-fastapi-chameleon's name and signature for [error()](flask.error.md#chameleon_rs.flask.error).
-
+fastapi-chameleon's name and signature for `error()`.
 
 Usage
+
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L761-L763)
 
 ``` python
 litestar.generic_error(

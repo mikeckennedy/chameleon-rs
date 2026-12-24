@@ -1,0 +1,6 @@
+# For cargo-about: `make notices` writes THIRD-PARTY-NOTICES.txt, the licences of the crates in the wheel.
+accepted = ["MIT", "BSD-2-Clause", "Apache-2.0", "Zlib", "Unicode-3.0", "Unicode-DFS-2016", "Unlicense"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+# The workspace's own crates are COPYRIGHT.txt's.
+private = { ignore = true }

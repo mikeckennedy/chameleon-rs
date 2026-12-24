@@ -1,14 +1,19 @@
-## PageTextTemplateFile
+# PageTextTemplateFile
 
-
-File-based text template whose [render()](flask.render.md#chameleon_rs.flask.render) returns `bytes` (UTF-8 by default).
-
+File-based text template whose `render()` returns `bytes`, as Chameleon's does.
 
 Usage
 
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L1002-L1022)
+
 ``` python
-PageTextTemplateFile()
+PageTextTemplateFile(
+    filename,
+    loader_class=TemplateLoader,
+    package_name=None,
+    search_path=None,
+    **config,
+)
 ```
 
-
-Encoded with the template's `encoding` (UTF-8 by default), as Chameleon's does.
+They are encoded with the template's `encoding`, UTF-8 by default.

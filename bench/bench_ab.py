@@ -1,19 +1,19 @@
 """
-Same-process A/B of the listing benchmark: a baseline build (any git ref) against the
-installed build, measured interleaved in one process after a Chameleon render, as
-`bench_skeleton.py` does. This is the per-phase regression check (docs/plan.md, "How speed is
-measured"): run-to-run drift on a busy machine is larger than the effects being measured, so
-the two builds are compared side by side rather than against numbers from another day.
+A baseline build (any git ref) against the installed build, measured interleaved in one process
+after a Chameleon render: run-to-run drift on a busy machine is larger than the effects being
+measured, so numbers from another day can't be compared.
 
 Build the current tree first:  make build-release
 Run:                           venv/bin/python bench/bench_ab.py <git-ref> [--rounds 8] [--tolerance 5]
-                               [--scenario listing|macro|page] [--keep DIR]
+                               [--scenario listing|macro|page|report|partials] [--keep DIR]
 
 The baseline is built with `maturin build --release` from the ref's files (`git archive`), loaded
 as the package `chameleon_rs_base` (its Python files are rewritten to import themselves under
 that name). Its native code still imports `chameleon_rs.tal`, `chameleon_rs._rewrite` and
-`chameleon_rs.exc` by name, which resolve to the current package: fine for the benchmark
-templates (fast-path expressions only), not a general way to run old builds.
+`chameleon_rs.exc` by name, which resolve to the current package: enough for the benchmark
+templates (fast-path expressions only), not a general way to run old builds. A baseline renders
+partials the slow way for the same reason, so `partials` compares only with Chameleon; use
+`bench_wheels.py` there.
 
 Prints both builds' per-item times for each round, Chameleon's time in the same process, and
 the median difference; exits with status 1 if the median regression exceeds the tolerance.
@@ -28,12 +28,12 @@ import statistics
 import subprocess
 import sys
 import tempfile
-import timeit
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bench'))
+from timing import per_unit
 
 N = 500
 LISTING = (ROOT / 'bench' / 'templates' / 'home' / 'listing_loop.pt').read_text()
@@ -41,7 +41,6 @@ LISTING = (ROOT / 'bench' / 'templates' / 'home' / 'listing_loop.pt').read_text(
 
 def build_baseline(ref: str, into: Path) -> None:
     """Builds `ref` and unpacks it as the package `chameleon_rs_base` under `into`."""
-    # The ref's files exported with `git archive` (no worktree is registered in the repository).
     source = into / 'source'
     source.mkdir()
     archive = subprocess.run(['git', '-C', str(ROOT), 'archive', '--format=tar', ref], check=True, capture_output=True)
@@ -73,9 +72,9 @@ def build_baseline(ref: str, into: Path) -> None:
         path.write_text(text)
 
 
-def per_item(fn, units: int = N) -> float:
-    number, _ = timeit.Timer(fn).autorange()
-    return min(timeit.repeat(fn, number=number, repeat=7)) / number / units * 1e9
+def best_ns(fn, units: int) -> float:
+    """Nanoseconds per unit: the fastest of seven repeats."""
+    return per_unit(fn, units)[0]
 
 
 def renders(scenario: str, chameleon, current, base) -> tuple[list, int]:
@@ -101,53 +100,36 @@ def renders(scenario: str, chameleon, current, base) -> tuple[list, int]:
     if scenario == 'report':
         import chameleon.zpt.template
         import chameleon_partials
-        from bench_page import REPORT, TEMPLATES, make_report_model
+        from bench_page import TEMPLATES, make_report_model
 
         chameleon_partials.register_extensions(str(TEMPLATES), auto_reload=False, cache_init=False)
         model = make_report_model(1000)
         path = str(TEMPLATES / 'app' / 'report.pt')
         ours = []
         for engine in (base, current):
-            if partial_registry(engine):
-                registry: dict = {}
-                registry[REPORT] = engine.PageTemplate((TEMPLATES / REPORT).read_text(), partials=registry)
-                ours.append(bound(engine.PageTemplateFile(path, partials=registry), model))
-            else:
-                engine.configure(template_folder=str(TEMPLATES))
-                ours.append(bound(engine.PageTemplateFile(path), model))
+            engine.configure(template_folder=str(TEMPLATES))
+            ours.append(bound(engine.PageTemplateFile(path), model))
         ref = chameleon.zpt.template.PageTemplateFile(path)
         return [bound(ref, {**model, 'render_partial': chameleon_partials.render_partial}), *ours], 1
     if scenario == 'partials':
         import chameleon_partials
         from bench_render import make_videos
-        from bench_skeleton import PARTIAL_LISTING, PARTIALS, TEMPLATES
+        from bench_skeleton import PARTIAL_LISTING, TEMPLATES
 
         chameleon_partials.register_extensions(str(TEMPLATES), auto_reload=False, cache_init=False)
         videos = make_videos(N)
         ours = []
         for engine in (base, current):
-            if partial_registry(engine):
-                registry = {}
-                for name in PARTIALS:
-                    registry[name] = engine.PageTemplate((TEMPLATES / name).read_text(), partials=registry)
-                ours.append(bound(engine.PageTemplate(PARTIAL_LISTING, partials=registry), {'videos': videos}))
-            else:
-                engine.configure(template_folder=str(TEMPLATES))
-                ours.append(bound(engine.PageTemplate(PARTIAL_LISTING), {'videos': videos}))
+            engine.configure(template_folder=str(TEMPLATES))
+            ours.append(bound(engine.PageTemplate(PARTIAL_LISTING), {'videos': videos}))
         ref = chameleon.PageTemplate(PARTIAL_LISTING)
         return [bound(ref, {'videos': videos, 'render_partial': chameleon_partials.render_partial}), *ours], N
     raise SystemExit(f'unknown scenario {scenario!r}')
 
 
-def partial_registry(engine) -> bool:
-    """Whether a build has the Phase 2 prototype (`PageTemplate(partials={...})`) instead of
-    the built-in partials (`configure`, Phase 9)."""
-    return not hasattr(engine, 'configure')
-
-
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument('ref', help='git ref of the baseline build, for example the previous phase commit')
+    parser.add_argument('ref', help='git ref of the baseline build, for example the last release tag')
     parser.add_argument('--rounds', type=int, default=8)
     parser.add_argument('--tolerance', type=float, default=5.0, help='allowed median regression, ns per item')
     parser.add_argument(
@@ -175,8 +157,8 @@ def main() -> int:
         (ref, old, new), units = renders(args.scenario, chameleon, chameleon_rs, base)
         assert new() == old() == ref(), 'outputs differ'
 
-        chameleon_ns = per_item(ref, units)
-        rows = [(per_item(old, units), per_item(new, units)) for _ in range(args.rounds)]
+        chameleon_ns = best_ns(ref, units)
+        rows = [(best_ns(old, units), best_ns(new, units)) for _ in range(args.rounds)]
 
     deltas = [b - a for a, b in rows]
     median = statistics.median(deltas)

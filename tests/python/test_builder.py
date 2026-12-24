@@ -1,11 +1,10 @@
-"""Differential tests for the ZPT program builder (Phase 4) against the reference Chameleon.
+"""The ZPT program builder against the reference Chameleon.
 
 - Inventory: every expression and assigned name in the program tree, with Chameleon's
   `Token` position, compared as a multiset with the `Value` objects in Chameleon's own
   `MacroProgram` tree, for every upstream fixture and hand-picked edge cases.
 - Compile-time errors: same exception type, message, token, offset and location.
-- Rendering of the features Phase 4 lowers to bytecode (define, replace, omit-tag,
-  attributes, switch/case, CDATA and comment interpolation, meta:interpolation).
+- Rendering.
 """
 
 from __future__ import annotations
@@ -126,10 +125,8 @@ def test_edge_case_inventory(body: str) -> None:
     assert our_inventory(body, **options) == chameleon_inventory(body, **options)
 
 
-# Every compile-time error Chameleon's builder, parser and compiler can raise for a template,
-# each case reaching a different check (several from the upstream suite's `test_errors`,
-# `test_double_underscore_variable`, `test_compiler_internals_are_disallowed`,
-# `test_syntax_error_in_strict_mode` and `test_tag_mismatch`).
+# Every compile-time error Chameleon's builder, parser and compiler can raise for a template, each
+# case reaching a different check.
 ERRORS: list[tuple[str, str, dict[str, Any]]] = [
     # Upstream `test_errors`.
     ('attributes-dummy', '<tal:dummy attributes="dummy \'dummy\'" />', {}),
@@ -235,7 +232,7 @@ def test_compile_error_matches(source: str, options: dict[str, Any]) -> None:
 
 
 def test_non_strict_mode_defers_syntax_errors() -> None:
-    # Chameleon raises the error when the expression is reached (the upstream test).
+    # Chameleon raises the error when the expression is reached.
     body = "<tal:block replace='bad /// ' />"
     template = chameleon_rs.PageTemplate(body, strict=False)
     with pytest.raises(chameleon_rs.exc.ExpressionError) as error:
@@ -332,7 +329,7 @@ RENDERS: list[tuple[str, str, dict[str, Any]]] = [
     ('dict-not-a-dict', '<p tal:attributes="x">t</p>', {'x': None}),
     ('dict-omitted', '<p tal:omit-tag="1" tal:attributes="x">t</p>', {'x': None}),
     ('dict-filter-not-iterable', '<p a="1" tal:attributes="x">t</p>', {'x': 5}),
-    # Found by the render fuzz: a `None` value never consults the filter.
+    # A `None` value never consults the filter.
     ('boolean-none-skips-filter', '<p checked="${e}${n}" tal:attributes="x"></p>', {'x': 1, 'e': '', 'n': None}),
     # tal:switch / tal:case
     ('switch', '<p tal:switch="x"><b tal:case="1">a</b><b tal:case="2">b</b></p>', {'x': 2}),
@@ -490,7 +487,7 @@ class Nested:
         return self.Zero()
 
 
-class _HtmlOf:
+class HtmlOf:
     """`__html__` returning a fixed object."""
 
     def __init__(self, value: Any) -> None:
@@ -504,23 +501,23 @@ class _HtmlOf:
     'value',
     [
         Nested(),
-        _HtmlOf(_HtmlOf('')),
-        _HtmlOf(_HtmlOf(0.0)),
-        _HtmlOf(_HtmlOf(None)),
-        _HtmlOf(_HtmlOf('x')),
-        _HtmlOf(_HtmlOf(())),
-        _HtmlOf(''),
-        _HtmlOf(b''),
-        _HtmlOf(0),
-        _HtmlOf([]),
-        _HtmlOf([0]),
+        HtmlOf(HtmlOf('')),
+        HtmlOf(HtmlOf(0.0)),
+        HtmlOf(HtmlOf(None)),
+        HtmlOf(HtmlOf('x')),
+        HtmlOf(HtmlOf(())),
+        HtmlOf(''),
+        HtmlOf(b''),
+        HtmlOf(0),
+        HtmlOf([]),
+        HtmlOf([0]),
     ],
     ids=repr,
 )
 @pytest.mark.parametrize('source', ['<input checked="${x}">', '<input checked="a${x}">', '<input checked="${x}${x}">'])
 def test_boolean_attribute_tests_the_converted_object(source: str, value: Any) -> None:
-    # Chameleon tests the final converted object, not whether anything was written (the
-    # Phase 4 approximation): `0` from a nested `__html__` writes `checked="0"`.
+    # Chameleon tests the final converted object, not whether anything was written: `0` from a
+    # nested `__html__` writes `checked="0"`.
     def render(engine: Any) -> Any:
         try:
             return engine.PageTemplate(source)(x=value)
@@ -534,12 +531,12 @@ def test_attribute_dictionary_membership_is_hashed() -> None:
     # `name in set(...)`: an unhashable name raises TypeError in both engines.
     source = '<p tal:attributes="d"/>'
     with pytest.raises(TypeError):
-        chameleon.PageTemplate(source)(d=_Unhashable())
+        chameleon.PageTemplate(source)(d=Unhashable())
     with pytest.raises(TypeError):
-        chameleon_rs.PageTemplate(source)(d=_Unhashable())
+        chameleon_rs.PageTemplate(source)(d=Unhashable())
 
 
-class _Unhashable:
+class Unhashable:
     def items(self) -> list[tuple[Any, Any]]:
         return [([], 'x')]
 
@@ -550,6 +547,6 @@ class _Unhashable:
     ['<!-- ${x}😀', '<!--${x}éab', '<!--${x}é', '<!--${', '<!--${x}😀😀😀', '<!--é${x}é-->', '<!-- ${x} -->'],
 )
 def test_comment_interpolation_slices_code_points(cls: str, source: str) -> None:
-    # `node[4:-3]` and `node[-3:]` are code points: an unclosed comment ending in multi-byte
-    # text once sliced a char in two (a panic, `InternalError`), or overlapped the prefix.
+    # `node[4:-3]` and `node[-3:]` are code points: on an unclosed comment ending in multi-byte
+    # text, byte offsets would cut a character in two or overlap the prefix.
     assert getattr(chameleon_rs, cls)(source)(x=1) == getattr(chameleon, cls)(source)(x=1)

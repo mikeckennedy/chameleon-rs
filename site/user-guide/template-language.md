@@ -4,9 +4,7 @@ chameleon-rs implements Chameleon's template language unchanged: the same TAL at
 
 This page is a quick tour. The [language reference](../language/index.md) covers every statement in detail.
 
-
-# A tour in one template
-
+## A tour in one template
 
 ``` python
 from chameleon_rs import PageTemplate
@@ -20,13 +18,12 @@ page = PageTemplate("""
         class="${'odd' if repeat.item.odd else 'even'}"
         tal:content="item.upper()">placeholder</li>
   </ul>
-  [More](${url})
+  <a href="${url}" tal:attributes="title url">More</a>
 </section>
 """)
 
 print(page(title='Tags', items=['rust', 'python', 'html'], url='/tags'))
 ```
-
 
     <section>
       <h2>Tags <small>(3)</small></h2>
@@ -39,11 +36,10 @@ print(page(title='Tags', items=['rust', 'python', 'html'], url='/tags'))
         <li
             class="even">HTML</li>
       </ul>
-      [More](/tags)
+      <a href="/tags" title="/tags">More</a>
     </section>
 
-
-# The pieces
+## The pieces
 
 | Syntax | What it does |
 |----|----|
@@ -62,11 +58,9 @@ print(page(title='Tags', items=['rust', 'python', 'html'], url='/tags'))
 
 Expressions are Python by default. Other expression types are written with a prefix: `string:`, `exists:`, `not:`, `import:`, `load:` and `structure:`.
 
-
-# Layouts with METAL
+## Layouts with METAL
 
 A layout defines a macro with slots, and each page fills them:
-
 
 ``` python
 layout = PageTemplate("""
@@ -86,17 +80,14 @@ page = PageTemplate("""
 print(page(layout=layout, user='Ada'))
 ```
 
-
     <html>
       <head><title>Home</title></head>
       <body><main><p>Welcome, Ada.</p></main></body>
     </html>
 
-
 In a template loaded from a file, `load:` loads the layout relative to the page: `metal:use-macro="load: ../shared/_layout.pt"`.
 
-
-# What chameleon-rs adds
+## What chameleon-rs adds
 
 Two additions, both of which leave existing templates unchanged:
 

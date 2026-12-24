@@ -47,25 +47,17 @@ fn is_simple_name(s: &str) -> bool {
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-/// Interpolates `text`. Text parts get Chameleon's `$$` -> `$` unescaping. Each expression is
-/// passed with its position in `text` (Chameleon slices the `Token`).
-#[cfg(test)]
-pub(crate) fn interpolate<C: ExprCompiler>(
-    text: &Tok,
-    cx: ExprContext<'_>,
-    compiler: &mut C,
-) -> Result<Vec<Part>, CompileError<C::Error>> {
-    interpolate_full(text, cx, compiler, None).map(|(parts, _)| parts)
-}
-
 /// An interpolation's parts, and what implicit translation would translate.
 pub(crate) type Interpolated = (Vec<Part>, Option<Implicit>);
 
-/// [`interpolate`], plus what implicit translation would translate (`None` when an expression
-/// is not a simple name, or the text is a single expression).
+/// Interpolates `text`. Text parts get Chameleon's `$$` -> `$` unescaping. Each expression is
+/// passed with its position in `text` (Chameleon slices the `Token`). Also returns what implicit
+/// translation would translate (`None` when an expression is not a simple name, or the text is a
+/// single expression).
+///
 /// `surrogate_base`: where character references to lone surrogates decode
 /// ([`crate::Options::surrogate_base`]).
-pub(crate) fn interpolate_full<C: ExprCompiler>(
+pub(crate) fn interpolate<C: ExprCompiler>(
     text: &Tok,
     cx: ExprContext<'_>,
     compiler: &mut C,
@@ -248,7 +240,7 @@ mod tests {
 
     fn run(text: &str) -> (Vec<Part>, Vec<String>) {
         let mut toy = Toy::default();
-        let parts = interpolate(&tok(text), ExprContext::default(), &mut toy).unwrap();
+        let parts = interpolate(&tok(text), ExprContext::default(), &mut toy, None).unwrap().0;
         (parts, toy.seen.into_iter().map(|t| t.text).collect())
     }
 
@@ -271,7 +263,7 @@ mod tests {
     #[test]
     fn expressions_carry_their_positions() {
         let mut toy = Toy::default();
-        interpolate(&tok("é ${x} ${y}"), ExprContext::default(), &mut toy).unwrap();
+        interpolate(&tok("é ${x} ${y}"), ExprContext::default(), &mut toy, None).unwrap();
         let at: Vec<_> = toy.seen.iter().map(|t| (t.text.as_str(), t.pos.map(|p| p.chars))).collect();
         assert_eq!(at, [("x} ${y", Some(4)), ("x", Some(4)), ("y", Some(9))]);
     }
@@ -291,7 +283,7 @@ mod tests {
     #[test]
     fn invalid_without_shorter_candidate_is_an_error() {
         let mut toy = Toy::default();
-        let err = interpolate(&tok("${ }"), ExprContext::default(), &mut toy).unwrap_err();
+        let err = interpolate(&tok("${ }"), ExprContext::default(), &mut toy, None).unwrap_err();
         assert!(matches!(err, CompileError::Template { kind: ErrorKind::Expression, .. }));
     }
 
@@ -300,7 +292,7 @@ mod tests {
         let (_, seen) = run("${a &amp;&amp; b}");
         assert_eq!(seen, ["a && b"]);
         let mut toy = Toy::default();
-        let err = interpolate(&tok("${&#xzz;}"), ExprContext::default(), &mut toy).unwrap_err();
+        let err = interpolate(&tok("${&#xzz;}"), ExprContext::default(), &mut toy, None).unwrap_err();
         assert_eq!(err.kind(), Some(ErrorKind::Value));
     }
 }

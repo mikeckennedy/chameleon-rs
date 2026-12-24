@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
-<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/configuration.html">
 
 <meta charset="utf-8">
-<meta name="generator" content="quarto-1.11.9">
+<style>html:not(.theme-loaded){visibility:hidden}html:not(.theme-loaded) body{visibility:hidden;opacity:0}</style>
+<noscript><style>html:not(.theme-loaded),html:not(.theme-loaded) body{visibility:visible!important;opacity:1!important}</style></noscript>
+<meta name="generator" content="quarto-1.11.10">
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="chameleon-rs has three layers of configuration:">
 
-<title>Configuration – chameleon-rs | chameleon-rs</title>
+<title>Configuration | chameleon-rs</title>
+<meta property="og:type" content="website">
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -82,10 +85,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
 <script src="../site_libs/quarto-html/anchor.min.js"></script>
 <link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<link href="../site_libs/quarto-html/quarto-syntax-highlighting-c93025ad43199b37c97217bfed81a3d5.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-4c995cf1e5ce428d9c201124d003f5da.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-80fa9186231ac81bbb96b2930892fdc2.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -115,26 +118,34 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 }</script>
 <script async="" src="https://uma.mkennedy.codes/script.js" data-website-id="fc9b6770-3b44-4073-944e-4a4f0e79f66a"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<script>document.head.appendChild(Object.assign(document.createElement('link'),{rel:'stylesheet',href:(document.querySelector('meta[name="quarto:offset"]')||{content:''}).content+'termshow.css'}));</script>
+<link rel="stylesheet" href="../gd-lightbox.css">
+<script defer="" src="../gd-lightbox.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-compare.css">
+<script defer="" src="../gd-lightbox-compare.js"></script>
+<link rel="stylesheet" href="../gd-lightbox-annotate.css">
+<script defer="" src="../gd-lightbox-annotate.js"></script>
 <meta name="gd-logo-dark" content="chameleon-rs-logo-dark.png">
 <link rel="icon" type="image/x-icon" href="https://mkennedy.codes/docs/chameleon-rs/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="https://mkennedy.codes/docs/chameleon-rs/favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="https://mkennedy.codes/docs/chameleon-rs/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="https://mkennedy.codes/docs/chameleon-rs/apple-touch-icon.png">
+<meta name="gd-wide-layout" data-default="normal" data-min-viewport="1600">
+<style id="gd-wide-layout-vars">:root{--gd-wide-content-scale:1.5;--gd-wide-sidebar-scale:1.2;}</style>
 <script src="../theme-init.js"></script>
+<style>:root{--gd-nav-prefix-api:"API";--gd-nav-prefix-cli:"CLI";--gd-nav-prefix-mcp:"MCP";}</style>
+<link rel="canonical" href="https://mkennedy.codes/docs/chameleon-rs/user-guide/configuration.html">
+<meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/configuration.html">
+<link rel="alternate" type="text/markdown" href="configuration.md">
 
 
-  <meta name="description" content="chameleon-rs has three layers of configuration:">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Configuration – chameleon-rs | chameleon-rs">
-  <meta property="og:description" content="chameleon-rs has three layers of configuration:">
-  <meta property="og:url" content="https://mkennedy.codes/docs/chameleon-rs/user-guide/configuration.html">
-  <meta property="og:site_name" content="chameleon-rs">
-  <meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Configuration – chameleon-rs | chameleon-rs">
-  <meta name="twitter:description" content="chameleon-rs has three layers of configuration:">
-  <meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:title" content="Configuration | chameleon-rs">
+<meta property="og:description" content="chameleon-rs has three layers of configuration:">
+<meta property="og:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta property="og:site_name" content="chameleon-rs">
+<meta name="twitter:title" content="Configuration | chameleon-rs">
+<meta name="twitter:description" content="chameleon-rs has three layers of configuration:">
+<meta name="twitter:image" content="https://mkennedy.codes/docs/chameleon-rs/assets/chameleon-rs-slogan.png">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 
 <body class="nav-sidebar floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
@@ -149,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-11-28">v0.3.60</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -180,15 +191,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </ul>
             <ul class="navbar-nav navbar-nav-scroll ms-auto">
   <li class="nav-item">
-    <span class="nav-link">
-<div id="github-widget" data-owner="mikeckennedy" data-repo="chameleon-rs"></div>
-    </span>
+    <a class="nav-link" href="https://github.com/mikeckennedy/chameleon-rs"> 
+<span class="menu-text"><span id="repository-widget" data-provider="github" data-label="GitHub" data-url="https://github.com/mikeckennedy/chameleon-rs" data-issues-url="https://github.com/mikeckennedy/chameleon-rs/issues" data-requests-url="https://github.com/mikeckennedy/chameleon-rs/pulls" data-releases-url="https://github.com/mikeckennedy/chameleon-rs/releases" data-fork-url="https://github.com/mikeckennedy/chameleon-rs/fork" data-public-api="https://api.github.com/repos/mikeckennedy/chameleon-rs" data-stars="23" data-forks="2"></span></span></a>
   </li>  
 </ul>
           </div> <!-- /navcollapse -->
             <div class="quarto-navbar-tools">
 </div>
-            <div id="quarto-search" class=""></div>
+            <div id="quarto-search" class="" title="Search"></div>
       </div> <!-- /container-fluid -->
     </nav>
   <nav class="quarto-secondary-nav" aria-label="Toolbar">
@@ -336,6 +346,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
       <ul id="quarto-sidebar-section-4" aria-labelledby="quarto-sidebar-section-4-label" class="collapse list-unstyled sidebar-section depth1 show">  
           <li class="sidebar-item">
   <div class="sidebar-item-container"> 
+  <a href="../user-guide/stability.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">What 1.x promises</span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
   <a href="../user-guide/compatibility.html" class="sidebar-item-text sidebar-link">
  <span class="menu-text">Compatibility</span></a>
   </div>
@@ -370,7 +386,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul class="collapse">
-  <li><a href="#chameleon_rs.configure" id="toc-chameleon_rs.configure" class="nav-link active" data-scroll-target="#chameleon_rs.configure"><code>chameleon_rs.configure()</code></a></li>
+  <li><a href="#chameleon_rs.configure" id="toc-chameleon_rs.configure" class="nav-link active" data-scroll-target="#chameleon_rs.configure"><code>chameleon_rs.configure()</code></a>
+  <ul class="collapse">
+  <li><a href="#names-in-every-template" id="toc-names-in-every-template" class="nav-link" data-scroll-target="#names-in-every-template">Names in every template</a></li>
+  </ul></li>
   <li><a href="#template-options" id="toc-template-options" class="nav-link" data-scroll-target="#template-options">Template options</a></li>
   <li><a href="#environment-variables" id="toc-environment-variables" class="nav-link" data-scroll-target="#environment-variables">Environment variables</a></li>
   </ul>
@@ -405,7 +424,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong>Environment variables</strong>: Chameleon’s <code>CHAMELEON_*</code> variables.</li>
 </ol>
 <section id="chameleon_rs.configure" class="level1">
-<h1><a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a></h1>
+<h1><code>chameleon_rs.configure()</code></h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(</span>
@@ -414,10 +433,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    restricted_namespace<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    strict_tags<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    strict_names<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    partial_search<span class="op">=</span><span class="st">'caller'</span>,</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    markdown<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    markdown_cache<span class="op">=</span><span class="dv">1024</span>,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    builtins<span class="op">=</span>{<span class="st">'cache_id'</span>: build_cache_id},</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    partial_search<span class="op">=</span><span class="st">'caller'</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    markdown<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    markdown_cache<span class="op">=</span><span class="dv">1024</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -450,19 +470,24 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td><code>strict_names</code></td>
 <td><code>False</code> (or <code>CHAMELEON_STRICT_NAMES</code>)</td>
-<td><code>True</code> makes the decorator APIs (<code>@template</code>, <a href="../reference/flask.render.html#chameleon_rs.flask.render" class="gdls-link gdls-code">render</a>, <a href="../reference/flask.response.html#chameleon_rs.flask.response" class="gdls-link gdls-code">response</a>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a>’s template) refuse names that could leave the template folder, with the same <code>ValueError</code> as a missing template. For apps that build template names from request data. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
+<td><code>True</code> makes the decorator APIs (<code>@template</code>, <code>render</code>, <code>response</code>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a>’s template) refuse names that could leave the template folder, with the same <code>ValueError</code> as a missing template. For apps that build template names from request data. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
 </tr>
 <tr class="even">
+<td><a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a></td>
+<td>none</td>
+<td>Names every template loaded by name can use without the view passing them, such as a helper function. See <a href="#names-in-every-template">Names in every template</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>partial_search</code></td>
 <td><code>'caller'</code></td>
 <td>Where <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> looks: <code>'caller'</code> searches the template folder, then the calling template’s search path and folders. <code>'registered'</code> searches the template folder only, as chameleon_partials does. See <a href="../user-guide/partials.html#how-a-path-is-found">Partials</a>.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>markdown</code></td>
 <td>none</td>
 <td>The <code>markdown:</code> expression: <code>True</code> for the defaults, or a dict of profiles (prefix → options). <code>False</code> removes it. See <a href="../user-guide/markdown.html">Markdown</a>.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>markdown_cache</code></td>
 <td><code>1024</code></td>
 <td>How many Markdown conversions to keep. <code>0</code> turns the cache off.</td>
@@ -471,13 +496,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </table>
 <p>How it behaves:</p>
 <ul>
-<li><strong>An option you leave out keeps its current value.</strong> So <code>configure(partial_search='registered')</code> changes only the search mode.</li>
+<li><strong>An option you leave out keeps its current value.</strong> So <code>configure(partial_search='registered')</code> changes only the search mode. If partials and a framework module were given different folders, a call without <code>template_folder</code> leaves each where it is.</li>
 <li><strong>Every call applies.</strong> There’s no <code>cache_init</code> as in chameleon_partials, chameleon-flask and fastapi-chameleon, so a second call with a different folder takes effect.</li>
 <li><strong>It’s safe with threads.</strong> Each configuration is an immutable object that’s swapped in whole, so a render running at the same time never sees half of one. Still, call it at startup, not per request.</li>
+<li><strong><a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> replaces the earlier names whole.</strong> <code>configure(builtins={})</code> removes them.</li>
 <li><strong><code>partial_search</code> and the Markdown settings don’t need a folder.</strong> Every other option needs one, on the first call.</li>
-<li>It returns the new settings, and raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code> or an invalid Markdown setting (<code>TypeError</code> for one of the wrong type). A call that raises changes nothing.</li>
+<li>It returns the settings in use: an object with an attribute for each folder option, for reading only, or <code>None</code> when no folder is configured yet (after only Markdown or <code>partial_search</code> settings). It raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code>, an invalid Markdown setting or an invalid <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> name (<code>TypeError</code> for a setting of the wrong type). A call that raises changes nothing.</li>
 </ul>
-<div id="799300c7" class="cell" data-execution_count="2">
+<div id="279d6995" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> chameleon_rs.configure(template_folder<span class="op">=</span>template_folder, auto_reload<span class="op">=</span><span class="va">True</span>)</span>
@@ -491,16 +517,55 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 True</code></pre>
 </div>
 </div>
-<p>For tests, <a href="../reference/partials.clear.html#chameleon_rs.partials.clear" class="gdls-link gdls-code">chameleon_rs.partials.clear()</a>, <a href="../reference/flask.clear.html#chameleon_rs.flask.clear" class="gdls-link gdls-code">chameleon_rs.flask.clear()</a>, <a href="../reference/fastapi.clear.html#chameleon_rs.fastapi.clear" class="gdls-link gdls-code">chameleon_rs.fastapi.clear()</a>, <a href="../reference/starlette.clear.html#chameleon_rs.starlette.clear" class="gdls-link gdls-code">chameleon_rs.starlette.clear()</a>, <a href="../reference/robyn.clear.html#chameleon_rs.robyn.clear" class="gdls-link gdls-code">chameleon_rs.robyn.clear()</a> and <a href="../reference/litestar.clear.html#chameleon_rs.litestar.clear" class="gdls-link gdls-code">chameleon_rs.litestar.clear()</a> forget the configuration again. Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> and Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine()</a> without a directory use this configuration too.</p>
+<p>For tests, <a href="../reference/clear.html#chameleon_rs.clear" class="gdls-link gdls-code">chameleon_rs.clear()</a> forgets all of it again. Each framework module and <code>chameleon_rs.partials</code> also has a <code class="gd-no-link">clear()</code>, which forgets only its own folder.</p>
+<p>Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates()</a> and Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine()</a> without a directory use this configuration too. Given a directory, they use their own options, not <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> or the strict settings from here.</p>
 <p><code>chameleon_rs.flask.configure(..., app=app)</code> sets a configuration for one Flask or Quart app only. See <a href="../user-guide/flask.html#one-configuration-per-app">Flask and Quart</a>.</p>
+<section id="names-in-every-template" class="level2">
+<h2 class="anchored" data-anchor-id="names-in-every-template">Names in every template</h2>
+<p>Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view’s model, give them to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> once at startup with <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a>. This is what Jinja’s <code>env.globals</code> does.</p>
+<div id="de5b8160" class="cell" data-execution_count="3">
+<div class="cell-output cell-output-display" data-execution_count="3">
+<pre><code>97</code></pre>
+</div>
+</div>
+<p>A template in the folder uses it like any other name:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode html"><code class="sourceCode html"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">link</span><span class="ot"> rel</span><span class="op">=</span><span class="st">"stylesheet"</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ot">      href</span><span class="op">=</span><span class="st">"/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"</span><span class="dt">/&gt;</span></span></code></pre></div>
+<div id="457fb107" class="cell" data-execution_count="4">
+<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> build_cache_id(path: <span class="bu">str</span>) <span class="op">-&gt;</span> <span class="bu">str</span>:</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># A real app hashes the file's contents, so browsers fetch it again only when it changes.</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> hashlib.md5(path.encode()).hexdigest()[:<span class="dv">6</span>]</span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(template_folder<span class="op">=</span>template_folder, builtins<span class="op">=</span>{<span class="st">'cache_id'</span>: build_cache_id})</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(chameleon_rs.render_partial(<span class="st">'page.pt'</span>).html_text)</span></code></pre></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>&lt;link rel="stylesheet" href="/static/css/site.css?cache_id=4d5b6e"/&gt;</code></pre>
+</div>
+</div>
+<ul>
+<li>They reach every template loaded by name from the configured folder: the framework integrations’ pages (<code>@template</code>, <code>render</code>, <code>response</code>), and the partials those pages call with <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a>.</li>
+<li>A model key of the same name wins over a builtin, as for any template builtin.</li>
+<li>Names must be Python identifiers. <code>template</code>, <code>macros</code> and <code>nothing</code> are refused, since templates rely on their own, and so are <code>econtext</code>, <code>rcontext</code> and names starting with <code>__</code>. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> may be replaced.</li>
+<li>The dict is copied: change it later and nothing happens. Call <code>configure(builtins=...)</code> again instead. Templates compile again with the new names.</li>
+<li>With <code>chameleon_rs.flask.configure(app=app, builtins=...)</code>, the names are that app’s only.</li>
+</ul>
+<p>For templates you load yourself, the template option <code>extra_builtins</code> does the same: <code>PageTemplateLoader(folder, extra_builtins={'cache_id': build_cache_id})</code>.</p>
+</section>
 </section>
 <section id="template-options" class="level1">
 <h1>Template options</h1>
 <p>The template classes take Chameleon’s options as keyword arguments, or as class attributes on a subclass. <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">PageTemplateLoader</a> passes any extra keyword arguments on to each template it loads.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplateFile, PageTemplateLoader</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> PageTemplateFile(<span class="st">'templates/home.pt'</span>, auto_reload<span class="op">=</span><span class="va">True</span>, encoding<span class="op">=</span><span class="st">'utf-8'</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> PageTemplateLoader([<span class="st">'templates'</span>], <span class="st">'.pt'</span>, restricted_namespace<span class="op">=</span><span class="va">False</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> chameleon_rs <span class="im">import</span> PageTemplateFile, PageTemplateLoader</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>page <span class="op">=</span> PageTemplateFile(<span class="st">'templates/home.pt'</span>, auto_reload<span class="op">=</span><span class="va">True</span>, encoding<span class="op">=</span><span class="st">'utf-8'</span>)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> PageTemplateLoader([<span class="st">'templates'</span>], <span class="st">'.pt'</span>, restricted_namespace<span class="op">=</span><span class="va">False</span>)</span></code></pre></div>
 <p>The common ones:</p>
 <table class="caption-top table">
 <thead>
@@ -547,36 +612,41 @@ True</code></pre>
 <td>chameleon-rs only. An unclosed element carrying <code>tal:</code>, <code>metal:</code> or <code>i18n:</code> attributes is a <code>ParseError</code> at its start tag, instead of an error far away or none at all. See <a href="../user-guide/strict-tags.html">Catching unclosed tags</a>.</td>
 </tr>
 <tr class="even">
+<td><code class="gd-no-link">concurrent</code></td>
+<td><code>False</code></td>
+<td>chameleon-rs only. <code>render_async</code> renders <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial</a> calls with awaitable arguments concurrently. See <a href="../user-guide/async.html">Async rendering</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>trim_attribute_space</code></td>
 <td><code>False</code></td>
 <td>Strip extra whitespace between attributes.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>implicit_i18n_translate</code></td>
 <td><code>False</code></td>
 <td>Mark the text in every element for translation.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>implicit_i18n_attributes</code></td>
 <td>empty</td>
 <td>Attribute names (lowercase) to mark for translation.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>on_error_handler</code></td>
 <td>none</td>
 <td>Called with the exception in a <code>tal:on-error</code> fallback.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>default_expression</code></td>
 <td><code>'python'</code></td>
 <td>The expression type used when there’s no prefix.</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><code>extra_builtins</code></td>
 <td>empty</td>
-<td>Extra names available in every template.</td>
+<td>Extra names available in every template, as a dict. <code>configure(builtins=...)</code> sets it for templates loaded by name.</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>keep_body</code> / <code>keep_source</code></td>
 <td><code>False</code></td>
 <td>Keep the template’s source text, or a readable dump of its compiled program.</td>
@@ -585,9 +655,9 @@ True</code></pre>
 </table>
 <p>The rest are also accepted, as in Chameleon: <code>default_marker</code>, <code>value_repr</code>, <code>tokenizer</code>, <code>debug</code>, <code>enable_data_attributes</code>, <code>enable_comment_interpolation</code> and <code>expression_types</code>. File templates also take <code>search_path</code>, <code>package_name</code>, <code>loader_class</code> and <code>prepend_relative_search_path</code>.</p>
 <p>Paths can be <code>pathlib.Path</code> objects (any <code>os.PathLike</code>) anywhere a path string works: the template’s filename, a single search path or a list of them, and the name you look up in a loader. Chameleon accepts only strings here (<a href="https://github.com/malthe/chameleon/issues/342">malthe/chameleon#342</a>).</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> PageTemplateLoader(Path(<span class="va">__file__</span>).parent <span class="op">/</span> <span class="st">'templates'</span>, <span class="st">'.pt'</span>)</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> PageTemplateLoader(Path(<span class="va">__file__</span>).parent <span class="op">/</span> <span class="st">'templates'</span>, <span class="st">'.pt'</span>)</span></code></pre></div>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -634,6 +704,10 @@ True</code></pre>
 <td>chameleon-rs only. The default for <code>strict_names</code>: the decorator APIs refuse template names that could leave the template folder. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
 </tr>
 <tr class="even">
+<td><code>CHAMELEON_CONCURRENT_LIMIT</code></td>
+<td>chameleon-rs only. How many tasks one <code>render_async</code> starts at most for concurrent calls and partials (default 64). See <a href="../user-guide/async.html#running-helpers-concurrently">Async rendering</a>.</td>
+</tr>
+<tr class="odd">
 <td><code>CHAMELEON_CACHE</code></td>
 <td>A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn’t write compiled programs to disk: compiling is fast enough not to need it.</td>
 </tr>
@@ -1074,28 +1148,36 @@ True</code></pre>
 </div> <!-- /content -->
 <footer class="footer">
   <div class="nav-footer">
-<div class="nav-footer-center">
+    <div class="nav-footer-left">
+      &nbsp;
+    </div>   
+    <div class="nav-footer-center">
 <p>Developed by <a href="https://mkennedy.codes"><strong>Michael&nbsp;Kennedy</strong></a>.<br>Site created with <strong>Great&nbsp;Docs</strong>.</p>
 </div>
-</div>
+    <div class="nav-footer-right">
+      &nbsp;
+    </div>
+  </div>
 </footer>
-<script src="../github-widget.js"></script>
+<script src="../repository-widget.js"></script>
 <script src="../copy-page.js"></script>
 <script src="../sidebar-wrap.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'sidebar-float.js';document.body.appendChild(s);})();</script>
+<script src="../sidebar-float.js"></script>
+<script src="../sticky-sidebars.js"></script>
 <script src="../sidebar-filter.js"></script>
 <script src="../dark-mode-toggle.js"></script>
 <script src="../back-to-top.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'on-this-page.js';document.body.appendChild(s);})();</script>
+<script src="../on-this-page.js"></script>
+<script src="../wide-layout.js"></script>
 <script src="../keyboard-nav.js"></script>
 <script src="../copy-code.js"></script>
+<script src="../heading-anchors.js"></script>
 <script src="../details.js"></script>
 <script src="../mermaid-renderer.js"></script>
 <script src="../tooltips.js"></script>
-<script>(function(){var s=document.createElement('script');s.src=(document.querySelector('link[rel="canonical"]')||{href:location.href}).href.replace(/\/[^\/]*$/,'').replace(/\/[^\/]*$/,'')+'/color-swatch.js';var h=document.currentScript;h.parentNode.insertBefore(s,h.nextSibling);})()</script>
+<script src="../color-swatch.js"></script>
 <script src="../responsive-tables.js"></script>
-<script src="video-embed.js"></script>
-<script>(function(){var s=document.createElement('script');var m=document.querySelector('meta[name="quarto:offset"]');s.src=(m?m.content:'')+'termshow.js';document.body.appendChild(s);})();</script>
+<script src="../video-embed.js"></script>
 <script src="../navbar-widgets.js"></script>
 
 

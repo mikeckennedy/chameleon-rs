@@ -50,12 +50,12 @@ def simple_translate(
         mapping = getattr(msgid, 'mapping', None)
 
     if mapping:
-        return _interpolate(default, mapping)
+        return interpolate_mapping(default, mapping)
 
     return default
 
 
-def _interpolate(default: Any, mapping: Any) -> str:
+def interpolate_mapping(default: Any, mapping: Any) -> str:
     """`simple_translate`'s interpolation of a true `mapping` into `default` (also called by
     the native conversion, which has read both already)."""
 

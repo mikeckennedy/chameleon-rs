@@ -53,12 +53,12 @@ fn search(s: &str, braces_required: bool) -> Option<Match> {
 
 /// What [`interpolate`] asks of the expression compiler.
 pub(crate) trait SubExprs {
-    /// Compiles one sub-expression (`candidate`: a cheap structural rejection is fine, because
-    /// the last failure is compiled again without it for the parser's own message).
+    /// Compiles one sub-expression. With `candidate`, a cheap structural rejection is enough,
+    /// without the parser's own message.
     fn compile(&mut self, source: &Tok, candidate: bool) -> CompileResult<Expr>;
 
     /// `chameleon_core::ExprCompiler::candidate_bound` for a `${` of a text that is
-    /// `crate::compiler::plain_text`.
+    /// `crate::scan::plain_text`.
     fn bound(&self, candidate: &str) -> Option<usize>;
 }
 
@@ -70,11 +70,11 @@ pub(crate) fn interpolate<C: SubExprs>(
     surrogate_base: Option<u32>,
     compiler: &mut C,
 ) -> CompileResult<Vec<StrPart>> {
-    let bounded = crate::compiler::plain_text(&expression.text, surrogate_base);
+    let bounded = crate::scan::plain_text(&expression.text, surrogate_base);
     let mut parts = Vec::new();
     // Static text, its lone surrogates (mapped to the private-use block) mapped back.
     let text_part = |parts: &mut Vec<StrPart>, s: &str| -> CompileResult<()> {
-        let s = crate::convert::source_str(py, s, surrogate_base).map_err(ExprCompileError::Other)?;
+        let s = crate::objects::source_str(py, s, surrogate_base).map_err(ExprCompileError::Other)?;
         parts.push(StrPart::Text(s.unbind()));
         Ok(())
     };
@@ -150,8 +150,7 @@ fn bounded_close(text: &str, from: usize, bound: usize) -> Option<usize> {
     Some(from + close)
 }
 
-/// Adjacent text parts joined (the result is the same: a single text node and a joined
-/// string are equal `str`s).
+/// Joins adjacent text parts.
 fn merge(py: Python<'_>, parts: Vec<StrPart>) -> Vec<StrPart> {
     let mut merged: Vec<StrPart> = Vec::with_capacity(parts.len());
     for part in parts {

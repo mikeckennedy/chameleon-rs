@@ -23,8 +23,7 @@ string:Hello, ${view.user_name}
 
 The optional *type prefix* determines the semantics and syntax of the *expression string* that follows it. A given implementation of TALES can define any number of expression types, with whatever syntax you like. It also determines which expression type is indicated by omitting the prefix.
 
-
-# Types
+## Types
 
 These are the available TALES expression types:
 
@@ -32,39 +31,37 @@ These are the available TALES expression types:
 |----|----|
 | `exists` | Evaluate the result inside an exception handler; if one of the exceptions `AttributeError`, `LookupError`, `TypeError`, `NameError`, or `KeyError` is raised during evaluation, the result is `False`, otherwise `True`. Note that the original result is discarded in any case. |
 | `import` | Import a global symbol using dotted notation. |
-| [load](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader.load) | Load a template relative to the current template or absolute. |
+| `load` | Load a template relative to the current template or absolute. |
 | `not` | Negate the expression result. |
 | `python` | Evaluate a Python expression. |
 | `string` | Format a string. |
 | `structure` | Wraps the expression result as *structure*. |
 
-> **Note: Note**
+> **Note**
 >
 > The default expression type is `python`.
 
-> **Warning: Warning**
+> **Warning**
 >
 > The Zope reference engine defaults to a `path` expression type, which is closely tied to the Zope framework. This expression is not implemented in Chameleon (but it's available in a Zope framework compatibility package, [z3c.pt](https://pypi.org/project/z3c.pt/)).
 
-> **Note: Note**
+> **Note**
 >
 > **chameleon-rs:** custom expression types (classes registered in `expression_types` that return Python AST) are supported through a bridge that wraps their AST in a Python function, so they run at the speed of an ordinary Python call. Types that depend on Chameleon's compiler internals beyond that interface aren't supported. See [Custom expression types](#custom-expression-types).
 
 There's a mechanism to allow fallback to alternative expressions, if one should fail (raise an exception). The pipe character ('\|') is used to separate two expressions:
 
 ``` html
-
+<div tal:define="page request.GET['page'] | 0">
 ```
 
 This mechanism applies only to the `python` expression type, and by derivation `string`.
 
-
-# `python`
+## `python`
 
 Evaluates a Python expression.
 
-
-## Syntax
+### Syntax
 
 Python expression syntax:
 
@@ -72,20 +69,17 @@ Python expression syntax:
 Any valid Python language expression
 ```
 
-
-## Description
+### Description
 
 Python expressions are executed natively within the template. There is no built-in security apparatus.
 
-> **Note: Note**
+> **Note**
 >
 > **chameleon-rs:** Chameleon translates the whole template, expressions included, into Python source code. chameleon-rs compiles the template into a native program; each expression is either evaluated by a native fast path with the same semantics or compiled by CPython. Either way it's ordinary Python, with access to everything in scope.
 
+## `string`
 
-# `string`
-
-
-## Syntax
+### Syntax
 
 String expression syntax:
 
@@ -96,17 +90,15 @@ plain_string      ::= ( '$$' | non_dollar )*
 non_dollar        ::= any character except '$'
 ```
 
-
-## Description
+### Description
 
 String expressions interpret the expression string as text. If no expression string is supplied the resulting string is *empty*. The string can contain variable substitutions of the form `$name` or `${expression}`, where `name` is a variable name, and `expression` is a TALES-expression. The escaped string value of the expression is inserted into the string.
 
-> **Note: Note**
+> **Note**
 >
 > To prevent a `$` from being interpreted this way, it must be escaped as `$$`. Using a backslash-escape is not supported.
 
-
-## Examples
+### Examples
 
 Basic string formatting:
 
@@ -128,19 +120,17 @@ Including a dollar sign:
 </p>
 ```
 
-
-# `import`
+## `import`
 
 Imports a module global:
 
 ``` html
-
+<div tal:define="compile import: re.compile">
   ...
-
+</div>
 ```
 
-
-# `structure`
+## `structure`
 
 Wraps the expression result as *structure*: The replacement text is inserted into the document without escaping, allowing HTML/XML markup to be inserted. This can break your page if the text contains unanticipated markup (eg. text submitted via a web form), which is the reason that it is not the default.
 
@@ -148,13 +138,11 @@ Wraps the expression result as *structure*: The replacement text is inserted int
 <div>${structure: body.text}</div>
 ```
 
-
-# [load](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader.load)
+## `load`
 
 Loads a template instance.
 
-
-## Syntax
+### Syntax
 
 Load expression syntax:
 
@@ -162,22 +150,19 @@ Load expression syntax:
 Relative or absolute file path
 ```
 
-
-## Description
+### Description
 
 The template will be loaded using the same template class as the calling template.
 
-
-## Examples
+### Examples
 
 Loading a template and using it as a macro:
 
 ``` html
-
+<div tal:define="master load: ../master.pt" metal:use-macro="master" />
 ```
 
-
-# Custom expression types
+## Custom expression types
 
 A template class's `expression_types` maps each prefix to a type. Add your own by extending the mapping:
 
@@ -191,8 +176,7 @@ class MyTemplate(PageTemplate):
 
 A type is called with the expression text (without the prefix), and the result is called with `(target, engine)`. It returns a list of Python AST statements that assign the value to `target`. There are two ways to write one.
 
-
-## Subclass `TalesExpr`
+### Subclass `TalesExpr`
 
 `chameleon_rs.tales.TalesExpr` is Chameleon's base class (`chameleon.tales.TalesExpr`). A subclass implements `translate(expression, target)` for one expression, and the base class adds the `|` fallbacks:
 
@@ -222,8 +206,7 @@ class UpperExpr(TalesExpr):
 
 Chameleon's own types can be subclassed the same way, as z3c.pt does: a subclass of `PythonExpr` can call `self.translate(...)` or replace its `transform`.
 
-
-## Delegate to the engine
+### Delegate to the engine
 
 A type that rewrites its text into another expression can let the engine compile it. It doesn't need a base class:
 
@@ -238,26 +221,23 @@ class TwiceExpr:
 
 `engine.parse(text)` compiles `text` with the template's own expression types, so `twice: python: title * 2` works. `assign_value(target)` assigns its value; `assign_text` and `assign_bool` assign it converted to text or to a boolean.
 
-
-## Rejecting text it can't compile
+### Rejecting text it can't compile
 
 A type must raise `ExpressionError` for text it can't compile. Either chameleon-rs' class (`chameleon_rs.exc.ExpressionError`) or Chameleon's (`chameleon.exc.ExpressionError`) works.
 
 This matters for `${...}`. The closing brace can't be found by scanning, because an expression can contain braces of its own. So for `class="${upper: a} ${upper: b}"` the type first gets the longest candidate, `a} ${upper: b`, and then shorter ones until it accepts one. A type that accepts anything takes the first candidate, and the rest of the attribute disappears without an error. Chameleon works the same way.
 
-
-## What isn't supported
+### What isn't supported
 
 Chameleon's compiler internals (`chameleon.nodes`, `chameleon.program`, `chameleon.zpt.program`) don't exist in chameleon-rs, and types built on them don't work.
 
-
-# Built-in names
+## Built-in names
 
 These are the names always available in the TALES expression namespace:
 
 - `default`: special value used to specify that existing text or attributes should not be replaced. See the documentation for individual TAL statements for details on how they interpret *default*.
 - `repeat`: the *repeat* variables; see [`tal:repeat`](tal.md#tal-repeat) for more information.
-- [template](../reference/flask.template.md#chameleon_rs.flask.template): reference to the template which was first called; this symbol is carried over when using macros.
+- `template`: reference to the template which was first called; this symbol is carried over when using macros.
 - `macros`: reference to the macros dictionary that corresponds to the current template.
 - `nothing`: the value `None`.
 
