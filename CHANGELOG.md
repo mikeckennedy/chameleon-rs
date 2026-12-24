@@ -14,6 +14,8 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 - **Expression types of your own see what a `<?python ?>` block defined** ([#31](https://github.com/mikeckennedy/chameleon-rs/issues/31)). With a subclass of `PythonExpr`, as z3c.pt has, or any other type whose code reads names, `<?python def f(): return 5 ?>${f()}` raised `NameError: f`. So did an imported module or a class. `locals()` and `eval('f()')` in such an expression didn't have the block's names either, and a builtin that a block replaced (`len = ...`) kept its old value. All of these now work as in Chameleon.
 
+- **`ErrorPage` can be unpickled and copied** ([#33](https://github.com/mikeckennedy/chameleon-rs/issues/33)), so it survives `multiprocessing` or a task queue. Loading it raised a `TypeError` about a missing `status_code`. This covers its subclasses too, also those with constructor arguments of their own.
+
 ## [1.0.62] - 2026-12-23
 
 This is 1.0: the public API is now stable. Names, arguments and defaults stay for all of 1.x; [what that covers](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) is in the guide. chameleon-rs now follows Chameleon's `master` at `40f8403` (it was `71e32cc`), which has two more fixes. Chameleon's suite at that commit, 249 tests, passes unmodified. Free-threaded Python is now marked stable too, after a clean 8-hour soak on 3.14t.
