@@ -36,7 +36,8 @@ pub enum Stage {
     /// writes a false one that is not `None` as text ([`super::Emitted::Value`]), and returns
     /// [`super::Emitted::Nothing`] for `None`.
     Bool,
-    /// A translated attribute value: `'%s' % value` unless it is `None`, nothing converted.
+    /// A translated attribute value: `'%s' % value` unless it is `None`, nothing converted (and
+    /// nothing escaped, except as [`crate::Quote::Encoded`]).
     Format,
     /// `__append(value)` as is (a translation's result): a `str`, or the error Chameleon's
     /// final `''.join` raises.
@@ -142,6 +143,7 @@ pub(crate) enum TrValue {
 pub(crate) struct AttrTranslateInfo {
     pub(crate) attr: u32,
     pub(crate) msgid: Option<TextRef>,
+    pub(crate) esc: Escape,
 }
 
 /// An implicitly translated interpolation (`implicit_i18n_translate`, implicit attribute
@@ -154,6 +156,8 @@ pub(crate) struct InterpTranslateInfo {
     pub(crate) keys: Vec<TextRef>,
     pub(crate) mapping: bool,
     pub(crate) attr: Option<u32>,
+    /// The attribute's escaping.
+    pub(crate) esc: Escape,
 }
 
 /// Side tables instructions refer to.

@@ -4,12 +4,15 @@ quotes, so it stays one attribute whatever it contains.
 This differs from Chameleon on purpose. Chameleon writes the value unquoted: a space in it
 starts a new attribute, and any of `&<>"'` puts `&#0;` around every character.
 
-Inside a `<script>` or `<style>` (not an SVG's) the value stays unquoted, since the tag is usually in a string that
-quotes would end.
+Inside a `<script>` or `<style>` the value stays unquoted, since the tag is usually in a string that
+quotes would end. In an SVG's it may be a real tag as well, so there each character that could end
+the value or a string is written as a character reference.
 """
 
 from __future__ import annotations
 
+import asyncio
+from html import unescape
 from html.parser import HTMLParser
 from typing import Any, Optional
 
@@ -260,100 +263,139 @@ def test_prefixed_script_is_markup() -> None:
         '<svg><script>{}</script></svg>',
         '<SVG><g><STYLE><b>{}</b></STYLE></g></SVG>',
         '<math><style>{}</style></math>',
-        '<svg><title/><style>{}</style></svg>',
-        # Each of SVG and MathML has names of its own that hold HTML; the other's are only names.
-        '<svg><mi><style>{}</style></mi></svg>',
-        '<svg><mtext><style>{}</style></mtext></svg>',
-        '<svg><math><mi><style>{}</style></mi></math></svg>',
-        '<math><title><style>{}</style></title></math>',
-        '<math><desc><style>{}</style></desc></math>',
-        '<math><foreignObject><style>{}</style></foreignObject></math>',
-        '<math><mi><mglyph><style>{}</style></mglyph></mi></math>',
-        '<math><mtext><metal:x><malignmark><style>{}</style></malignmark></metal:x></mtext></math>',
-        '<math><annotation-xml><style>{}</style></annotation-xml></math>',
-        '<math><annotation-xml><svg><style>{}</style></svg></annotation-xml></math>',
         '<svg><metal:x><style>{}</style></metal:x></svg>',
-        '<svg><title><svg><style>{}</style></svg></title></svg>',
-        '<svg><font><style>{}</style></font></svg>',
-        # A tag that isn't written, or may not be, or whose attribute may go.
-        '<svg><span tal:omit-tag=""><style>{}</style></span></svg>',
-        '<svg><title tal:omit-tag="True"><style>{}</style></title></svg>',
-        '<math><mi tal:omit-tag="True"><style>{}</style></mi></math>',
-        '<svg><font color="r" tal:attributes="color None"><style>{}</style></font></svg>',
-        '<svg><font color="${None}"><style>{}</style></font></svg>',
-        '<math><annotation-xml encoding="text/html" tal:attributes="encoding None"><style>{}</style></annotation-xml></math>',
-        '<style tal:omit-tag="">{}</style>',
+        # HTML in it, where the tag is text until something ends that HTML, which may be anywhere.
+        '<svg><title><style>{}</style></title></svg>',
+        '<svg><p>x</p><style>{}</style></svg>',
+        '<svg><foreignObject><svg><g><span>x</span></g><style>{}</style></svg></foreignObject></svg>',
+        '<math><annotation-xml encoding="${html}"><p>x</p></annotation-xml><style>{}</style></math>',
+        # It may depend on the data or a macro.
+        '<svg tal:omit-tag="False"><style>{}</style></svg>',
+        '<svg><p tal:condition="False">x</p><style>{}</style></svg>',
+        '<svg metal:use-macro="m"><p>note</p><g metal:fill-slot="s"><style>{}</style></g></svg>',
+        '<script tal:omit-tag="True"><svg>{}</svg></script>',
+        # Without an end tag, it goes on.
+        '<div><svg><path/><style>{}</style></div>',
+        '<div><p><svg></p></div><style>{}</style>',
+        # The `/` is part of the value.
+        '<div><svg width=5/><style>{}</style></div>',
+        '<div><math display= /><style>{}</style></div>',
+        '<div><svg width=5 tal:attributes="width default"/><style>{}</style></div>',
     ],
 )
-def test_in_an_svgs_script_or_style_a_tag_is_a_tag(source: str) -> None:
-    """A browser parses it as one, so its value could add an attribute."""
-    got = chameleon_rs.PageTemplate(source.replace('{}', '<a href=${v}>x</a>'))(v='x onmouseover=alert(1)')
-    assert '<a href="x onmouseover=alert(1)">' in got
+def test_in_a_script_of_an_svg_a_value_is_safe_in_a_tag_and_in_a_string(source: str) -> None:
+    macro = chameleon_rs.PageTemplate('<svg metal:define-macro="m"><g metal:define-slot="s"/></svg>').macros['m']
+    template = chameleon_rs.PageTemplate(source.replace('{}', '<a href=${v}>x</a>'))
+    for value in VALUES.values():
+        got = template(v=value, html='text/html', m=macro)
+        written = got.partition('<a href=')[2].partition('>x</a>')[0]
+        assert not set(written) & set(' \t\n\x0c\r"\'`=<>\\$/'), got
+        assert unescape(written) == value
+
+
+OPTIONS = ('translate', 'boolean_attributes', 'implicit_i18n_attributes')
+
+
+def encoded(attribute: str, **variables: Any) -> str:
+    """The attribute's value in an `<svg>`'s `<style>`, and the same awaited."""
+    options = {name: variables.pop(name) for name in OPTIONS if name in variables}
+    template = chameleon_rs.PageTemplate(f'<svg><style><a {attribute}>x</a></style></svg>', **options)
+    got = template(**variables)
+    assert finish(template.render_async(**variables)) == got
+    return got.partition('<a')[2].partition('>x</a>')[0]
+
+
+class Html:
+    def __html__(self) -> str:
+        return 'a &amp; b="c"'
+
+
+@pytest.mark.parametrize(
+    ('attribute', 'variables', 'expected'),
+    [
+        ('title=${v}', {'v': 5}, ' title=5'),
+        ('title=${v}', {'v': None}, ''),
+        ('title=${v}', {'v': b'a b'}, ' title=a&#32;b'),
+        ('title=${v}', {'v': '\ud800 b'}, ' title=\ud800&#32;b'),
+        ('title=a-${v}-${v}', {'v': 'x y'}, ' title=a-x&#32;y-x&#32;y'),
+        ('title=old tal:attributes="title v"', {'v': 'a b'}, ' title=a&#32;b'),
+        ('title=old tal:attributes="title default"', {}, ' title=old'),
+        ('title=${v}', {'v': ['a', 'b']}, ' title=[&#39;a&#39;,&#32;&#39;b&#39;]'),
+        ('title="${v}"', {'v': 'a b'}, ' title="a b"'),
+        # Markup keeps its entities.
+        ('title=${v}', {'v': Html()}, ' title=a&#32;&amp;&#32;b&#61;&#34;c&#34;'),
+        ('title=${structure:v}', {'v': 'a &lt; b'}, ' title=a&#32;&lt;&#32;b'),
+        ('title=x${structure:v}', {'v': 'a &lt; b'}, ' title=xa&#32;&lt;&#32;b'),
+        ('title=${string:a${v}}', {'v': 'b c'}, ' title=ab&#32;c'),
+        ('checked=${v}', {'v': True, 'boolean_attributes': {'checked'}}, ' checked=checked'),
+        ('checked=${v}', {'v': False, 'boolean_attributes': {'checked'}}, ''),
+    ],
+)
+def test_encoded_values(attribute: str, variables: dict[str, Any], expected: str) -> None:
+    assert encoded(attribute, **variables) == expected
+
+
+@pytest.mark.parametrize('attribute', ['title=${v}', 'title=old tal:attributes="title v"', 'title=x${v}'])
+def test_an_encoded_translation(attribute: str) -> None:
+    seen = []
+
+    def translate(msgid: Any, **kwargs: Any) -> str:
+        seen.append(str(msgid))
+        return f'{msgid} "!"'
+
+    got = encoded(f'{attribute} i18n:attributes="title"', v='a b', translate=translate)
+    assert got.replace('=x', '=') == ' title=a&#32;b&#32;&#34;!&#34;'
+    assert {msgid.removeprefix('x') for msgid in seen} == {'a b'}
+
+
+def test_an_encoded_implicit_translation() -> None:
+    def translate(msgid: Any, mapping: Any = None, **kwargs: Any) -> str:
+        return f'"{msgid}"'.replace('${v}', mapping['v'])
+
+    options = {'translate': translate, 'implicit_i18n_attributes': {'title'}}
+    assert encoded('title=x${v}', v='a b', **options) == ' title=&#34;xa&#32;b&#34;'
+
+
+def test_an_encoded_awaited_value() -> None:
+    @chameleon_rs.concurrent
+    async def load() -> str:
+        return 'a b'
+
+    source = '<svg><style><a title=${load()} id=${load()}>x</a></style></svg>'
+    page = asyncio.run(render(chameleon_rs.PageTemplate(source), load=load))
+    assert page == '<svg><style><a title=a&#32;b id=a&#32;b>x</a></style></svg>'
+
+
+async def render(template: chameleon_rs.PageTemplate, **variables: Any) -> str:
+    return await template.render_async(**variables)
 
 
 @pytest.mark.parametrize(
     'source',
     [
-        '<svg><foreignObject><script>{}</script></foreignObject></svg>',
-        '<svg><title><style>{}</style></title></svg>',
-        '<math><mi><script>{}</script></mi></math>',
-        '<math><mtext><b><mglyph><script>{}</script></mglyph></b></mtext></math>',
-        '<math><annotation-xml encoding="text/html"><style>{}</style></annotation-xml></math>',
-        '<math><annotation-xml Encoding="application/xhtml+xml"><style>{}</style></annotation-xml></math>',
-        # An HTML element ends the SVG.
-        '<svg><p><style>{}</style></p></svg>',
-        '<svg><g><DIV><script>{}</script></DIV></g></svg>',
-        '<svg><font color="red"><style>{}</style></font></svg>',
+        '<script>{}</script>',
         '<svg/><script>{}</script>',
-        '<svg tal:omit-tag=""><script>{}</script></svg>',
-        '<script>"<svg><style>{}</style></svg>"</script>',
+        '<svg><path/></svg><script>{}</script>',
+        '<p><svg><title>x</title></svg></p><style>{}</style>',
+        '<script>"<style>x</style>" + {}</script>',
+        '<style><style>x</style>{}</style>',
+        '<script metal:define-macro="m">{}</script>',
+        '<script><b metal:define-macro="m">{}</b></script>',
+        '<script tal:omit-tag="False">{}</script>',
+        '<div tal:condition="True"><script tal:repeat="i (1,)">{}</script></div>',
     ],
 )
-def test_html_inside_an_svg_is_html_again(source: str) -> None:
-    assert '"<a href=ab>"' in chameleon_rs.PageTemplate(source.replace('{}', '"<a href=${v}>"'))(v='ab')
+def test_a_script_outside_an_svg_is_chameleons(source: str) -> None:
+    """Quotes would end the string the tag is in, and the value would run as code."""
+    source = source.replace('{}', '"<a href=${v}>"')
+    for value in ['ab', '/x', ';alert(1)//', 'a b']:
+        assert chameleon_rs.PageTemplate(source)(v=value) == chameleon.PageTemplate(source)(v=value)
 
 
-@pytest.mark.parametrize(
-    'before',
-    [
-        '<svg><p>x</p>',
-        '<svg><br/>',
-        '<svg><br>',
-        '<svg><g><img/></g>',
-        '<svg><g><metal:x><sup>2</sup></metal:x><rect/></g>',
-        '<svg><font color="red">x</font>',
-        '<math><mrow><span>x</span></mrow>',
-        '<math><annotation-xml><svg><p/></svg></annotation-xml>',
-        '<svg><g tal:omit-tag=""><p/></g>',
-    ],
-)
-def test_after_an_html_element_an_svg_is_over(before: str) -> None:
-    """A browser reads what follows as HTML, so quotes would end the script's string."""
-    end = '</math>' if before.startswith('<math>') else '</svg>'
-    source = f'{before}<script>var s = "<a title=${{v}}>x</a>";</script>{end}'
-    assert '"<a title=;alert(1)//>x</a>"' in chameleon_rs.PageTemplate(source)(v=';alert(1)//')
-
-
-@pytest.mark.parametrize(
-    'before',
-    [
-        # HTML ends where it is expected: the SVG goes on.
-        '<svg><foreignObject><p>x</p></foreignObject>',
-        '<svg><title><b>x</b></title>',
-        '<svg><foreignObject><svg><p/></svg></foreignObject>',
-        # The element may not be written.
-        '<svg><p tal:condition="False">x</p>',
-        '<svg><g tal:condition="False"><p>x</p></g>',
-        '<svg><p tal:repeat="i ()">x</p>',
-        '<svg><p tal:replace="nothing">x</p>',
-        '<svg><p tal:omit-tag="True">x</p>',
-        '<svg><p tal:omit-tag="">x</p>',
-        '<svg><g tal:content="nothing"><p>x</p></g>',
-    ],
-)
-def test_an_svg_goes_on_after_html_it_holds(before: str) -> None:
-    source = f'{before}<style><a title=${{v}}>x</a></style></svg>'
-    assert '<a title="x onmouseover=alert(1)">' in chameleon_rs.PageTemplate(source)(v='x onmouseover=alert(1)')
+def test_a_slot_in_a_script_is_chameleons() -> None:
+    source = """<html><script metal:define-macro="m"><b metal:define-slot="s"/></script
+        ><x metal:use-macro="macros['m']"><script><i metal:fill-slot="s">"<a href=${v}>"</i></script></x></html>"""
+    assert '"<a href=/x>"' in chameleon_rs.PageTemplate(source)(v='/x')
 
 
 def test_script_is_where_the_tag_is_written() -> None:

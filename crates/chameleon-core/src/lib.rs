@@ -37,7 +37,7 @@ mod zpt;
 
 pub use compile::{compile, compile_tokens};
 pub use error::{CompileError, ErrToken, ErrorKind};
-pub use escape::{Escape, Quote, escape_into, needs_escape};
+pub use escape::{Escape, Quote, encode_unquoted, escape_into, needs_escape};
 pub use expr::{DefaultAlias, Engine, ExprCompileError, ExprCompiler, ExprContext, ExprId, FreeVars, StaticAttrs};
 pub use options::{Mode, Options};
 pub use output::{Mark, Output};

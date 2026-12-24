@@ -583,6 +583,88 @@ def test_dot_dots_past_the_root_do_not_grow_the_cache(folder: Path) -> None:
     assert len(loader.__dict__['_rs_files']) == 1
 
 
+def test_paths_through_links_do_not_grow_the_cache(folder: Path) -> None:
+    # As `/proc/self/root` is on Linux, a link outside the folder to one above it.
+    links = [folder.parent / 'r1', folder.parent / 'r2']
+    try:
+        for link in links:
+            link.symlink_to(folder.parent, target_is_directory=True)
+    except OSError:
+        pytest.skip('no symlinks here')
+    site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', 'sub/ok.pt': '<i metal:use-macro="load: in.pt"/>'})
+    site(folder, {'sub/in.pt': '<i>in</i>'})
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    for i in range(1000):
+        path = '/'.join('r1' if i >> bit & 1 else 'r2' for bit in range(10))
+        assert page(n=f'{folder.parent}/{path}/{folder.name}/sub/ok.pt') == '<i>in</i>'
+    assert len(loader.__dict__['_rs_files']) == 1
+    assert not loader.registry
+
+
+def test_a_link_in_the_folder_keeps_its_own_path(folder: Path) -> None:
+    # What a template loads is beside the link, not beside the file it leads to.
+    site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', 'sub/in.pt': '<i>sub</i>', 'in.pt': '<i>top</i>'})
+    site(folder, {'page.pt': '<i metal:use-macro="load: in.pt"/>'})
+    try:
+        (folder / 'sub' / 'page.pt').symlink_to(folder / 'page.pt')
+        (folder / 'up').symlink_to(folder, target_is_directory=True)
+    except OSError:
+        pytest.skip('no symlinks here')
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    assert page(n='page.pt') == '<i>top</i>'
+    assert page(n='sub/page.pt') == '<i>sub</i>'
+    # Also by another name of the folder.
+    (folder.parent / 'alias').symlink_to(folder, target_is_directory=True)
+    names = ['alias', 'TEMPLATES'] if (folder.parent / 'TEMPLATES').exists() else ['alias']
+    for name in names:
+        assert page(n=str(folder.parent / name / 'sub' / 'page.pt')) == '<i>sub</i>'
+    # By a link to the file itself, it is the file it leads to.
+    (folder.parent / 'link.pt').symlink_to(folder / 'sub' / 'in.pt')
+    assert page(n=str(folder.parent / 'link.pt')) == '<i>sub</i>'
+
+
+def test_a_path_that_leaves_the_folder_while_it_is_looked_up(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', 'ok.pt': '<i>ok</i>'})
+    site(folder.parent / 'secret', {'ok.pt': '<i>secret</i>'})
+    flip = folder.parent / 'flip'
+    try:
+        flip.symlink_to(folder, target_is_directory=True)
+    except OSError:
+        pytest.skip('no symlinks here')
+    in_any = chameleon_rs._files.in_any
+
+    def in_any_then_flip(path: str, folders: list[str]) -> bool:
+        found = in_any(path, folders)
+        flip.unlink()
+        flip.symlink_to(folder.parent / 'secret', target_is_directory=True)
+        return found
+
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    monkeypatch.setattr(chameleon_rs._files, 'in_any', in_any_then_flip)
+    with pytest.raises(ValueError, match='^Template not found: '):
+        page(n=str(flip / 'ok.pt'))
+
+
+def test_a_loader_starts_over_when_it_is_full(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(chameleon_rs.loader, 'FILES_LIMIT', 5)
+    site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', **{f'{i}.pt': f'<i>{i}</i>' for i in range(20)}})
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    for i in [*range(20), *range(20)]:
+        assert page(n=f'{i}.pt') == f'<i>{i}</i>'
+        assert len(loader.registry) <= 5
+        assert len(loader.__dict__['_rs_files']) <= 5
+
+
 def test_files_whose_names_differ_only_in_case(folder: Path) -> None:
     site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', 'one.pt': '<i>one</i>', 'ONE.pt': '<i>ONE</i>'})
     if (folder / 'one.pt').read_text() == '<i>ONE</i>':
