@@ -34,9 +34,10 @@ round, the route registers the bare handler and the template never renders. An a
 - ``@template``, ``@template()``, ``@template('home/index.pt', content_type=...,
   status_code=...)`` (``mimetype=`` is accepted too): renders what the handler returns (a
   ``dict``, any ``Mapping``, a dataclass or a Pydantic-like model) into a ``robyn.Response``
-  with ``Content-Type: {content_type}; charset=utf-8``; a ``robyn.Response`` the handler
-  returns passes through. A ``__response_callback__`` in the model is not a template variable:
-  it is called with the response before it is returned (to set cookies, headers). Bare, it
+  with ``Content-Type: {content_type}; charset=utf-8`` (``content_type`` alone if it names a
+  charset); a ``robyn.Response`` the handler returns passes through. A
+  ``__response_callback__`` in the model is not a template variable: it is called with the
+  response before it is returned (to set cookies, headers). Bare, it
   renders ``{last module name}/{function name}.html``, or ``.pt`` when there is no ``.html``
   file in the template folder, decided at the first request once the folder is configured (so
   handlers may be decorated before ``global_init()``). The handler keeps its signature, so
@@ -128,7 +129,9 @@ class ChameleonRobynGenericException(ErrorPage, ChameleonRobynException):
 
 
 def content_headers(content_type: str) -> Headers:
-    return Headers({'Content-Type': f'{content_type}; charset=utf-8'})
+    if 'charset=' not in content_type.lower():
+        content_type = f'{content_type}; charset=utf-8'
+    return Headers({'Content-Type': content_type})
 
 
 class RobynIntegration(_views.Integration):
@@ -460,7 +463,8 @@ def response(
     template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any
 ) -> Response:
     """Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type};
-    charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)"""
+    charset=utf-8`` (``content_type`` alone if it names a charset). As in chameleon-robyn, every
+    other keyword goes to the model."""
     html = render(template_file, **template_data)
     return Response(status_code=status_code, description=html, headers=content_headers(content_type))
 

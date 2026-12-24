@@ -16,6 +16,8 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 - **`ErrorPage` can be unpickled and copied** ([#33](https://github.com/mikeckennedy/chameleon-rs/issues/33)), so it survives `multiprocessing` or a task queue. Loading it raised a `TypeError` about a missing `status_code`. This covers its subclasses too, also those with constructor arguments of their own.
 
+- **Robyn: a content type that names a charset keeps it** ([#34](https://github.com/mikeckennedy/chameleon-rs/issues/34)). `content_type='text/html; charset=utf-8'` was sent as `text/html; charset=utf-8; charset=utf-8`.
+
 ## [1.0.62] - 2026-12-23
 
 This is 1.0: the public API is now stable. Names, arguments and defaults stay for all of 1.x; [what that covers](https://mkennedy.codes/docs/chameleon-rs/user-guide/stability.html) is in the guide. chameleon-rs now follows Chameleon's `master` at `40f8403` (it was `71e32cc`), which has two more fixes. Chameleon's suite at that commit, 249 tests, passes unmodified. Free-threaded Python is now marked stable too, after a clean 8-hour soak on 3.14t.
