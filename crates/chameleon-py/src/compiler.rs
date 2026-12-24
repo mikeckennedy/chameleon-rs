@@ -21,7 +21,7 @@ use chameleon_core::{
     is_python_space,
 };
 
-use crate::custom::{Custom, Sub, SubKind};
+use crate::custom::{Custom, CustomCode, Sub, SubKind};
 use crate::errors::{unsupported_error, with_python_stack};
 use crate::expr::{Expr, Fallback, NsCode, TextConv};
 use crate::markdown::MarkdownProfile;
@@ -591,12 +591,25 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
         set(intern!(py, "lookup_attr"), self.lookup_attr.clone()).map_err(other)?;
         let builtins = PyTuple::new(py, &self.config.template_builtins).map_err(other)?;
         set(intern!(py, "template_builtins"), builtins.into_any()).map_err(other)?;
+        if let Some(names) = &self.local_names {
+            set(intern!(py, "local_names"), names.clone().into_any()).map_err(other)?;
+        }
         let text = self.source_str(&expression.text).map_err(other)?;
         let result = match bridge.call((factory, text), Some(&kwargs)) {
             Ok(r) => r,
             Err(e) => return Err(expression_error(py, e, expression)),
         };
-        let (func, requests): (Bound<'py, PyAny>, Bound<'py, PyList>) = result.extract().map_err(other)?;
+        let (func, requests, defaults): (Bound<'py, PyAny>, Bound<'py, PyList>, Option<Bound<'py, PyTuple>>) =
+            result.extract().map_err(other)?;
+        let code = match defaults {
+            None => CustomCode::Function(func.unbind()),
+            Some(defaults) => CustomCode::Namespace {
+                code: func.unbind(),
+                defaults: defaults.unbind(),
+                attrs: self.attrs_dict(cx).map_err(other)?.map(Bound::unbind),
+                bound: self.bound_names().map_err(other)?.unbind(),
+            },
+        };
         let mut subs = Vec::with_capacity(requests.len());
         for request in requests.iter() {
             let (string, kind, char_escape, s): (String, String, Bound<'py, PyAny>, Bound<'py, PyAny>) =
@@ -623,7 +636,7 @@ impl<'a, 'py> PyExprCompiler<'a, 'py> {
             };
             subs.push(Sub { expr, kind });
         }
-        Ok(Expr::Custom(Box::new(Custom { func: func.unbind(), subs: Arc::from(subs) })))
+        Ok(Expr::Custom(Box::new(Custom { code, subs: Arc::from(subs) })))
     }
 
     /// The `attrs` alias: the element's static attributes as a dict. One object per element,

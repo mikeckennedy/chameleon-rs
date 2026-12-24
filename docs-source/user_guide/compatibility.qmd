@@ -66,8 +66,6 @@ each call, which differs in a few ways:
   template: after `class Item:` with a `def url(self)`, `${url}` is a `NameError` even when the render
   data has a `url`.
 - **`import os.path`** binds `os`, as in Python. In Chameleon, reading `os` afterwards is a `NameError`.
-- **An expression type of your own that subclasses `PythonExpr`** doesn't see a block's `def`s and
-  imports. It reads the render data only.
 
 ### `render_partial` in `econtext`
 
