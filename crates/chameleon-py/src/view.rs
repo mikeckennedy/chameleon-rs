@@ -24,6 +24,9 @@ pub(crate) struct View<'py> {
     pub(crate) req: Option<Bound<'py, PyAny>>,
     pub(crate) as_bytes: bool,
     pub(crate) refuse_awaitables: bool,
+    /// Whether a web framework renders (with `req` or without): its `@concurrent` helpers run in a
+    /// [`RequestCoroutine`].
+    pub(crate) web: bool,
 }
 
 /// A page render for a web framework: `render_page(template, 'utf-8', model)` with `req` added
@@ -47,7 +50,12 @@ pub(crate) fn render_view<'py>(
 ) -> PyResult<Bound<'py, PyAny>> {
     let py = template.py();
     let encoding = Some(intern!(py, "utf-8").clone().into_any());
-    let view = View { req: req.filter(|r| !r.is_none()), as_bytes, refuse_awaitables: refuse_awaitables && !run_async };
+    let view = View {
+        req: req.filter(|r| !r.is_none()),
+        as_bytes,
+        refuse_awaitables: refuse_awaitables && !run_async,
+        web: true,
+    };
     match page(template, encoding, model, view.req.as_ref())? {
         Page::Protocol(_) if run_async || view.as_bytes || view.req.is_some() => Err(PyTypeError::new_err(
             "render_view: a template with a render function of its own (Chameleon's protocol) renders as a str, \
@@ -112,21 +120,23 @@ pub(crate) fn current_request(py: Python<'_>) -> Option<Py<PyAny>> {
     REQUESTS.with(|r| r.borrow().last().and_then(|req| req.as_ref().map(|req| req.clone_ref(py))))
 }
 
-/// A `@concurrent` helper's coroutine in a render with a request: it runs in a task of its own,
-/// outside the render's steps, so the request is made current for each of the coroutine's.
+/// A `@concurrent` helper's coroutine in a web framework's render: it runs in a task of its own,
+/// outside the render's steps, so the render's request (or that it has none) is made current for
+/// each of the coroutine's.
 /// Everything else is the coroutine's own: thrown into before it started (its task cancelled),
 /// it is closed, as without this.
 #[pyclass(module = "chameleon_rs._native")]
 pub(crate) struct RequestCoroutine {
     /// `None` only once cleared by the garbage collector.
     coroutine: Option<Py<PyAny>>,
-    /// `None` once the coroutine ended: a task is often kept longer than it runs.
+    /// `None` in a render without one, and once the coroutine ended: a task is often kept longer
+    /// than it runs.
     req: Option<Py<PyAny>>,
 }
 
 impl RequestCoroutine {
-    pub(crate) fn new(coroutine: Bound<'_, PyAny>, req: &Bound<'_, PyAny>) -> Self {
-        Self { coroutine: Some(coroutine.unbind()), req: Some(req.clone().unbind()) }
+    pub(crate) fn new(coroutine: Bound<'_, PyAny>, req: Option<&Bound<'_, PyAny>>) -> Self {
+        Self { coroutine: Some(coroutine.unbind()), req: req.map(|req| req.clone().unbind()) }
     }
 
     /// Calls the coroutine with the request current. No borrow is held meanwhile: the helper
@@ -166,11 +176,11 @@ impl RequestCoroutine {
     }
 
     /// Drops the coroutine, whose `finally` blocks run then if it was suspended, with its request
-    /// current.
+    /// current (or none, whatever render is running on this thread).
     fn drop_coroutine(&mut self) {
         let (coroutine, req) = (self.coroutine.take(), self.req.take());
         // Not attached only while the interpreter shuts down.
-        let guard = req.and_then(|req| Python::try_attach(|py| RequestGuard::push(Some(req.bind(py)))));
+        let guard = Python::try_attach(|py| RequestGuard::push(req.as_ref().map(|req| req.bind(py))));
         drop(coroutine);
         Python::try_attach(|_| drop(guard));
     }

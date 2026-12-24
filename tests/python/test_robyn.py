@@ -1009,6 +1009,17 @@ def test_decorated_handler_types(folder: Path) -> None:
     assert isinstance(asyncio.run(aview(1)), Response)
 
 
+def test_the_directory_is_any_kind_of_path(folder: Path) -> None:
+    (folder / 'loads.pt').write_text('<b metal:use-macro="load: home/index.pt"/>')
+    (folder.parent / 'outside.pt').write_text('<p/>')
+    (folder / 'bad.pt').write_text(f'<b metal:use-macro="load: {folder.parent}/outside.pt"/>')
+    for directory in (folder, str(folder), [folder]):
+        engine = ours.ChameleonTemplate(directory)  # type: ignore[arg-type] # ty: ignore[invalid-argument-type]
+        assert engine.render_template('loads.pt', a=1).description == '<h1>Hello 1 -!</h1>'
+        with pytest.raises(ValueError, match='strict_names'):
+            engine.render_template('bad.pt')
+
+
 def test_every_spelling_of_a_name_is_one_template(folder: Path) -> None:
     # Security: a copy compiled and cached per spelling would be memory without bound.
     engine = ours.ChameleonTemplate(str(folder))

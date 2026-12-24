@@ -58,6 +58,7 @@ from chameleon_rs._files import (
     remembered_spelling,
     search_folders,
 )
+from chameleon_rs.loader import INSIDE
 from chameleon_rs.web import TemplateError
 
 __all__ = [
@@ -277,7 +278,13 @@ def find_template(caller: Any, template_file: str) -> tuple[Any, str]:
             if owner is None and own_builtins(caller, settings):
                 # A page with `builtins` of its own (a Flask app's `configure(app=...,
                 # builtins=...)`, or a loader's `extra_builtins`): its partials get them too.
-                return sibling_template(caller, os.path.join(folder, name), identity), os.path.join(folder, name)
+                path = os.path.join(folder, name)
+                # But this folder's `strict_names`, whatever the page's.
+                config = dict(getattr(caller, '_partial_config', {}))
+                config.pop(INSIDE, None)
+                if INSIDE in settings.loader.kwargs:
+                    config[INSIDE] = (folder,)
+                return sibling_template(caller, path, identity, config), path
             # One template per file, whatever the spelling: the first one seen loads it.
             first = remembered_spelling(settings.loader, identity, name, lambda f: file_id(os.path.join(folder, f)))
             return settings.loader.load(first), os.path.join(folder, name)
@@ -290,7 +297,7 @@ def find_template(caller: Any, template_file: str) -> tuple[Any, str]:
         if is_inside(path, root):
             identity = file_id(path)
             if identity is not None:
-                sibling = sibling_template(caller, path, identity)
+                sibling = sibling_template(caller, path, identity, getattr(caller, '_partial_config', {}))
                 return (sibling if owner is None else owner.shared(sibling)), path
     raise not_found(spec)
 
@@ -328,9 +335,8 @@ PLAIN = (str, int, float, bool, bytes, type(None))
 BY_ID = object()
 
 
-def sibling_template(caller: Any, path: str, identity: FileId) -> Any:
+def sibling_template(caller: Any, path: str, identity: FileId, config: dict[str, Any]) -> Any:
     cls = type(caller)
-    config = getattr(caller, '_partial_config', {})
     paths = getattr(caller, '_partial_paths', [])
     try:
         # By the file, not the path's spelling: the first spelling seen builds the template.

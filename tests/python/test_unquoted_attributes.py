@@ -4,7 +4,7 @@ quotes, so it stays one attribute whatever it contains.
 This differs from Chameleon on purpose. Chameleon writes the value unquoted: a space in it
 starts a new attribute, and any of `&<>"'` puts `&#0;` around every character.
 
-Inside a `<script>` or `<style>` the value stays unquoted, since the tag is usually in a string that
+Inside a `<script>` or `<style>` (not an SVG's) the value stays unquoted, since the tag is usually in a string that
 quotes would end.
 """
 
@@ -251,6 +251,66 @@ def test_only_inside_the_script() -> None:
 def test_prefixed_script_is_markup() -> None:
     source = '<svg xmlns:s="http://www.w3.org/2000/svg"><s:script><a href=${v}>x</a></s:script></svg>'
     assert '<a href="a b">' in chameleon_rs.PageTemplate(source)(v='a b')
+
+
+@pytest.mark.parametrize(
+    'source',
+    [
+        '<svg><style>{}</style></svg>',
+        '<svg><script>{}</script></svg>',
+        '<SVG><g><STYLE><b>{}</b></STYLE></g></SVG>',
+        '<math><style>{}</style></math>',
+        '<svg><title/><style>{}</style></svg>',
+        # Each of SVG and MathML has names of its own that hold HTML; the other's are only names.
+        '<svg><mi><style>{}</style></mi></svg>',
+        '<svg><mtext><style>{}</style></mtext></svg>',
+        '<svg><math><mi><style>{}</style></mi></math></svg>',
+        '<math><title><style>{}</style></title></math>',
+        '<math><desc><style>{}</style></desc></math>',
+        '<math><foreignObject><style>{}</style></foreignObject></math>',
+        '<math><mi><mglyph><style>{}</style></mglyph></mi></math>',
+        '<math><mtext><metal:x><malignmark><style>{}</style></malignmark></metal:x></mtext></math>',
+        '<math><annotation-xml><style>{}</style></annotation-xml></math>',
+        '<math><annotation-xml><svg><style>{}</style></svg></annotation-xml></math>',
+        '<svg><metal:x><style>{}</style></metal:x></svg>',
+        '<svg><title><svg><style>{}</style></svg></title></svg>',
+        '<svg><font><style>{}</style></font></svg>',
+        # A tag that isn't written, or may not be, or whose attribute may go.
+        '<svg><span tal:omit-tag=""><style>{}</style></span></svg>',
+        '<svg><title tal:omit-tag="True"><style>{}</style></title></svg>',
+        '<math><mi tal:omit-tag="True"><style>{}</style></mi></math>',
+        '<svg><font color="r" tal:attributes="color None"><style>{}</style></font></svg>',
+        '<svg><font color="${None}"><style>{}</style></font></svg>',
+        '<math><annotation-xml encoding="text/html" tal:attributes="encoding None"><style>{}</style></annotation-xml></math>',
+        '<style tal:omit-tag="">{}</style>',
+    ],
+)
+def test_in_an_svgs_script_or_style_a_tag_is_a_tag(source: str) -> None:
+    """A browser parses it as one, so its value could add an attribute."""
+    got = chameleon_rs.PageTemplate(source.replace('{}', '<a href=${v}>x</a>'))(v='x onmouseover=alert(1)')
+    assert '<a href="x onmouseover=alert(1)">' in got
+
+
+@pytest.mark.parametrize(
+    'source',
+    [
+        '<svg><foreignObject><script>{}</script></foreignObject></svg>',
+        '<svg><title><style>{}</style></title></svg>',
+        '<math><mi><script>{}</script></mi></math>',
+        '<math><mtext><b><mglyph><script>{}</script></mglyph></b></mtext></math>',
+        '<math><annotation-xml encoding="text/html"><style>{}</style></annotation-xml></math>',
+        '<math><annotation-xml Encoding="application/xhtml+xml"><style>{}</style></annotation-xml></math>',
+        # An HTML element ends the SVG.
+        '<svg><p><style>{}</style></p></svg>',
+        '<svg><g><DIV><script>{}</script></DIV></g></svg>',
+        '<svg><font color="red"><style>{}</style></font></svg>',
+        '<svg/><script>{}</script>',
+        '<svg tal:omit-tag=""><script>{}</script></svg>',
+        '<script>"<svg><style>{}</style></svg>"</script>',
+    ],
+)
+def test_html_inside_an_svg_is_html_again(source: str) -> None:
+    assert '"<a href=ab>"' in chameleon_rs.PageTemplate(source.replace('{}', '"<a href=${v}>"'))(v='ab')
 
 
 def test_script_is_where_the_tag_is_written() -> None:

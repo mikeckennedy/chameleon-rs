@@ -137,6 +137,8 @@ pub(crate) struct RenderCtx<'py> {
     /// of the render gets it as its variable `req`, besides its arguments, and a partial called
     /// with `req=` is refused.
     pub(crate) req: Option<Bound<'py, PyAny>>,
+    /// Whether a web framework renders, with a request or without (`crate::view::View::web`).
+    pub(crate) web: bool,
     /// A synchronous render that raises `TypeError` where an expression's final value is
     /// awaitable (the values an asynchronous render would await), instead of writing it.
     pub(crate) refuse_awaitables: bool,
@@ -167,6 +169,7 @@ impl<'py> RenderCtx<'py> {
             nonce: Cell::new(0),
             await_types: RefCell::new(Vec::new()),
             req: None,
+            web: false,
             refuse_awaitables: false,
         }
     }
@@ -231,6 +234,7 @@ impl<'py> RenderCtx<'py> {
             deferred: self.deferred.into_inner(),
             nonce: self.nonce.get(),
             req: self.req.map(Bound::unbind),
+            web: self.web,
         }
     }
 
@@ -257,6 +261,7 @@ impl<'py> RenderCtx<'py> {
             nonce: Cell::new(saved.nonce),
             await_types: RefCell::new(Vec::new()),
             req: saved.req.map(|r| r.into_bound(py)),
+            web: saved.web,
             refuse_awaitables: false,
         }
     }
@@ -310,12 +315,14 @@ pub(crate) struct SavedRender {
     pub(crate) deferred: Vec<crate::deferred::Deferred>,
     nonce: u128,
     req: Option<Py<PyAny>>,
+    web: bool,
 }
 
 impl SavedRender {
-    /// Sets the render's request (see [`RenderCtx::req`]).
-    pub(crate) fn set_req(&mut self, req: Option<Py<PyAny>>) {
+    /// Sets the render's request (see [`RenderCtx::req`]), and whether it is a web framework's.
+    pub(crate) fn set_req(&mut self, req: Option<Py<PyAny>>, web: bool) {
         self.req = req;
+        self.web = web;
     }
 
     /// The render's request, if any.

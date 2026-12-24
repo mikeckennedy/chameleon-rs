@@ -34,7 +34,10 @@ What Kitewing asks of an engine, and how this one does it:
   that switches greenlets (gevent) can see the other greenlet's request; and so can the
   ``finally`` block of a suspended helper whose render was abandoned (neither awaited to its end
   nor closed, which a server doesn't do) in a reference cycle, when Python's garbage collector
-  runs it during another page's render.
+  runs it during another page's render. (Dropping such a render frees it at once, and its helpers'
+  ``finally`` blocks see its own request. On free-threaded Python, when the last reference goes on
+  another thread than the helper's, they may run later, and then see the request of whatever renders
+  there.)
 - The model is never written to (the render's scope is a copy of it) and nothing keeps it, nor
   the request, after the render. A render error is the exception: as Chameleon's, its formatted
   message keeps the render's variables (the request among them) as long as it is kept.
@@ -42,8 +45,11 @@ What Kitewing asks of an engine, and how this one does it:
   awaitable value, and leaves the value as it is (never closed: the app made it).
 - Every name is escaped as HTML whatever its extension: every template loads with the page
   template class, never the text one.
-- ``strict_names`` (on by default) makes a name that could reach outside the folder the
-  loader's ``ValueError('Template not found: ...')``.
+- ``strict_names`` (on by default) keeps templates in the folder. A view's name with a ``..`` in
+  it, an absolute path or a package spec is the loader's ``ValueError('Template not found: ...')``,
+  and so is a ``load:`` path that ends up outside (``load: ../shared/layout.pt`` that stays inside is
+  fine): in ``start`` for a literal one, in the render for one from the model. Only this object's
+  folder counts, not another one's nor a process-wide one.
 
 Imports ``kitewing`` (not imported by ``import chameleon_rs``).
 """
@@ -60,6 +66,7 @@ from kitewing import TemplateMark  # ty: ignore[unresolved-import] - private unt
 from chameleon_rs import _native, _settings
 from chameleon_rs import loader as base_loader
 from chameleon_rs._views import outside_folder, view_spelling
+from chameleon_rs.loader import INSIDE
 from chameleon_rs.template import PageTemplateFile
 
 __all__ = ['Templates', 'template']
@@ -135,7 +142,7 @@ class Templates:
 
     ``strict_tags``: an unclosed element carrying TAL, METAL or i18n attributes is a
     ``ParseError``. ``strict_names`` (on): a name that could reach outside ``folder`` is not
-    found. ``restricted_namespace``: ``False`` allows attributes such as Alpine.js's ``@click``.
+    found, nor is a ``load:`` path that ends up outside it. ``restricted_namespace``: ``False`` allows attributes such as Alpine.js's ``@click``.
     ``partial_search``: ``'caller'`` (``render_partial`` looks in ``folder``, then in the calling
     template's folder and each one above it, never outside ``folder``) or ``'registered'``
     (``folder`` only). ``markdown``: the ``markdown:`` expression types, as
@@ -193,6 +200,8 @@ class Templates:
         # file -> its one template (`shared`).
         self.files: dict[Any, Any] = {}
         config: dict[str, Any] = {'_rs_owner': self}
+        if strict_names:
+            config[INSIDE] = (self._folder,)
         if not restricted_namespace:
             config['restricted_namespace'] = False
         if strict_tags:
@@ -310,7 +319,7 @@ class Templates:
         if self._strict_names and outside_folder(name):
             msg = f'Template not found: {name.strip()}.'
             raise ValueError(msg)
-        found = self._loader.load(view_spelling(self._loader, name))
+        found = self._loader.load(view_spelling(self._loader, name, self._strict_names))
         if len(self.pages) >= NAMES_LIMIT:
             self.pages.clear()
         self.pages[name] = found

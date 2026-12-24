@@ -470,7 +470,8 @@ pub(crate) fn render_in<'py>(
     let py = slf.py();
     crate::errors::render_room()?;
     catch_panics(py, || {
-        // First, so it is dropped last: dropping the render's values may run their code.
+        // First, so it is dropped last: dropping what the render made may run Python code. (The
+        // scope is the caller's, and is dropped after this returns.)
         let _guard = RequestGuard::push(view.req.as_ref());
         let program = slf.get();
         let builtins = builtins.unwrap_or_else(|| PyDict::new(py));

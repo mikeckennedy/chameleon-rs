@@ -104,19 +104,18 @@ static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 /// `loop.create_task(...)` for `awaitable`. A `@concurrent` call's coroutine becomes the task
 /// itself, so a task cancelled before it starts closes it (wrapped in another, it would be left
 /// never awaited, which Python warns about); anything else goes through `await_value`. Returned with
-/// the task: the call's `convert`, if its result still has to be converted. `req`: the render's
-/// request, to be current while a call's coroutine runs (a partial's render has its own).
+/// the task: the call's `convert`, if its result still has to be converted. `web`: a web
+/// framework's render, whose request `req` (or none) is to be current while a call's coroutine runs
+/// (a partial's render has its own).
 pub(crate) fn start_task<'py>(
     event_loop: &Bound<'py, PyAny>,
     awaitable: &Bound<'py, PyAny>,
+    web: bool,
     req: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(Bound<'py, PyAny>, Option<Py<PyAny>>)> {
     let py = event_loop.py();
     let create = |coroutine: Bound<'py, PyAny>| {
-        let coroutine = match req {
-            Some(req) => Bound::new(py, RequestCoroutine::new(coroutine, req))?.into_any(),
-            None => coroutine,
-        };
+        let coroutine = if web { Bound::new(py, RequestCoroutine::new(coroutine, req))?.into_any() } else { coroutine };
         event_loop.call_method1(intern!(py, "create_task"), (coroutine,))
     };
     if is_concurrent_call(awaitable)? {

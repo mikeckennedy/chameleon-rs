@@ -90,12 +90,17 @@ test that fails if the behaviour changes.
 ### Behaviour of the helper libraries
 
 The built-ins differ from chameleon_partials, chameleon-flask, fastapi-chameleon and
-chameleon-robyn in a few ways that don't affect templates that worked before:
+chameleon-robyn in a few ways. Only the second can break an app that worked before, one that
+loads templates from a folder it didn't configure:
 
 - **Partial paths.** A path that isn't in the configured template folder is also looked for
   next to the calling template, where chameleon_partials would raise.
   `configure(partial_search='registered')` restores the original lookup. See
   [Partials](partials.qmd#how-a-path-is-found).
+- **Templates come from the template folder.** A name given to `@template` or `render()`, or a
+  `load:` path in a page or partial, that ends up outside it is "not found". The original
+  libraries load any file. `configure(strict_names=False)` restores that. See
+  [Security](security.qmd#template-names-from-requests).
 - **Async views await model values.** An async view renders with `render_async`, so a model
   value that is awaitable (a coroutine, task or future, or a test double such as
   `AsyncMock()`) is awaited where the template uses it. The original libraries rendered the

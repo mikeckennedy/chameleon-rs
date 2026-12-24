@@ -122,7 +122,7 @@ impl Running {
     pub(crate) fn set_view(&mut self, view: &View<'_>) {
         self.as_bytes = view.as_bytes;
         if let Some(render) = self.render.as_mut() {
-            render.set_req(view.req.clone().map(Bound::unbind));
+            render.set_req(view.req.clone().map(Bound::unbind), view.web);
         }
     }
 

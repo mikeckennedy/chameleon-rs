@@ -22,8 +22,18 @@ from functools import wraps
 from typing import Any, Optional
 
 from chameleon_rs import _settings
-from chameleon_rs._files import FileId, remembered_spelling, stat_identity
-from chameleon_rs.loader import import_package_resource
+from chameleon_rs._files import (
+    OWN_FOLDERS,
+    FileId,
+    configured_folders,
+    in_any,
+    is_package,
+    one_spelling,
+    remembered_spelling,
+    stat_identity,
+)
+from chameleon_rs.config import STRICT_NAMES
+from chameleon_rs.loader import INSIDE, import_package_resource, not_found, search_paths
 from chameleon_rs.template import render_async_with
 from chameleon_rs.web import DecoratorOrderError, ErrorPage, TemplateError, model_of
 from chameleon_rs.zpt.loader import TemplateLoader
@@ -150,12 +160,13 @@ class Integration:
             spec = names.get(template_file)
             if spec is not None:
                 return loader[spec]
-        if settings.strict_names and outside_folder(template_file):
-            # The loader's own error for a missing file, so code that handles that handles this.
-            name = template_file.strip() if isinstance(template_file, str) else template_file
-            msg = f'Template not found: {name}.'
-            raise ValueError(msg)
-        return loader[view_spelling(loader, template_file)]
+        if settings.strict_names and isinstance(template_file, str):
+            # The loader checks too, but by then `view_spelling` would remember the name.
+            spec, folder = template_file.strip(), settings.template_folder
+            path = os.path.normpath(os.path.join(folder, spec))
+            if is_package(spec) or not in_any(path, [folder, *configured_folders(None)]):
+                raise not_found(spec, outside=True)
+        return loader[view_spelling(loader, template_file, settings.strict_names)]
 
     def render(self, template_file: str, template_data: Mapping[str, Any]) -> str:
         return self.page(template_file).render(encoding='utf-8', **template_data)  # type: ignore[no-any-return]
@@ -320,15 +331,23 @@ def bare_template(view: Callable[..., Any], folder: str) -> str:
 
 
 def folder_loader(
-    search_path: str | list[str], auto_reload: Optional[bool], restricted_namespace: Optional[bool]
+    search_path: Any,
+    auto_reload: Optional[bool],
+    restricted_namespace: Optional[bool],
+    strict_names: Optional[bool],
 ) -> TemplateLoader:
     """A loader of the folder (or folders) ``search_path``, with the options that were given
-    (``None``: the template classes' defaults)."""
+    (``None``: the template classes' defaults, and ``CHAMELEON_STRICT_NAMES``)."""
     options: dict[str, Any] = {}
+    folders = search_paths(search_path)
+    # Not with a package's folder (`pkg:dir`), which has no path to stay in.
+    if (STRICT_NAMES if strict_names is None else strict_names) and not any(map(is_package, folders)):
+        options[INSIDE] = tuple(folders)
     if auto_reload is not None:
         options['auto_reload'] = auto_reload
     if restricted_namespace is not None:
         options['restricted_namespace'] = restricted_namespace
+    OWN_FOLDERS[tuple(folder for folder in folders if not is_package(folder))] = None
     return TemplateLoader(search_path, **options)
 
 
@@ -340,9 +359,9 @@ def outside_folder(name: object) -> bool:
     A name with surrounding whitespace is refused too: Chameleon's loader would strip it, where
     Jinja looks for that exact file.
 
-    The Jinja-shaped APIs (``starlette.Templates``, ``litestar.ChameleonEngine``,
-    ``robyn.ChameleonTemplate``) always check. The decorator APIs keep the original libraries'
-    lookup (template names come from code) unless ``strict_names`` is on."""
+    For the Jinja-shaped APIs (``starlette.Templates``, ``litestar.ChameleonEngine``,
+    ``robyn.ChameleonTemplate``), which always check. The decorator APIs go by where the name
+    ends up instead, unless ``strict_names`` is off."""
     spec = name if isinstance(name, str) else ''
     return (
         not spec
@@ -471,19 +490,20 @@ def may_reload(loader: Any) -> bool:
     return any(getattr(cls, 'auto_reload', True) for cls in formats.values())
 
 
-def view_spelling(loader: Any, name: Any) -> Any:
+def view_spelling(loader: Any, name: Any, normalize: bool) -> Any:
     """The name ``Integration.page`` loads ``name`` by: its file's one spelling (``spelling``).
     Anything that is not a regular file found that way (a missing file, a package spec, a
     directory, not a string) is returned as given, for the loader to resolve or refuse. Only
     names that reached a file are remembered (``_rs_names`` on the loader, bounded by
-    ``NAMES_LIMIT``)."""
+    ``NAMES_LIMIT``). ``normalize``: a ``..`` after a symlink is the path's, as in a loader with
+    ``strict_names``, not the filesystem's."""
     if not isinstance(name, str):
         return name
     # The loader strips its spec too.
     spec = name.strip()
     if not spec or '\0' in spec or (':' in spec and not os.path.isabs(spec)):
         return name
-    found = spelling(loader, spec)
+    found = spelling(loader, one_spelling(spec) if normalize else spec)
     if found is None:
         return name
     names = loader.__dict__.setdefault('_rs_names', {})

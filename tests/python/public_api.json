@@ -2224,6 +2224,11 @@
      "restricted_namespace",
      "KEYWORD_ONLY",
      "None"
+    ],
+    [
+     "strict_names",
+     "KEYWORD_ONLY",
+     "None"
     ]
    ],
    "coroutines": [],
@@ -3077,6 +3082,11 @@
      "restricted_namespace",
      "POSITIONAL_OR_KEYWORD",
      "True"
+    ],
+    [
+     "strict_names",
+     "POSITIONAL_OR_KEYWORD",
+     "None"
     ]
    ],
    "coroutines": [
@@ -3570,6 +3580,11 @@
     ],
     [
      "restricted_namespace",
+     "KEYWORD_ONLY",
+     "None"
+    ],
+    [
+     "strict_names",
      "KEYWORD_ONLY",
      "None"
     ]

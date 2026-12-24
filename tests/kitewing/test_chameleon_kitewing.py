@@ -341,7 +341,7 @@ def test_a_concurrent_helper_outliving_its_page_keeps_its_own_req_until_it_ends(
     assert _native.current_request() is None
 
 
-@pytest.mark.parametrize('inside', ['awaited', 'concurrent', 'partial', 'no request'])
+@pytest.mark.parametrize('inside', ['awaited', 'concurrent', 'partial', 'no request', 'concurrent, no request'])
 def test_an_abandoned_renders_cleanup_sees_its_own_req(tmp_path: Path, inside: str):
     # Dropped while suspended, not closed, and while another visitor's page renders.
     write(
@@ -369,7 +369,7 @@ def test_an_abandoned_renders_cleanup_sees_its_own_req(tmp_path: Path, inside: s
         def __await__(self) -> Any:
             yield None
 
-    if inside == 'concurrent':
+    if inside.startswith('concurrent'):
         # The wrapper by itself, as the task holds it.
         wrapped: list[Any] = []
 
@@ -384,7 +384,11 @@ def test_an_abandoned_renders_cleanup_sees_its_own_req(tmp_path: Path, inside: s
                 wrapped.append(coroutine)
                 return Task()
 
-        page = engine.render_page_async('page.pt', {'helper': chameleon_rs.concurrent(helper)}, First(), {})
+        model = {'helper': chameleon_rs.concurrent(helper)}
+        if inside == 'concurrent':
+            page = engine.render_page_async('page.pt', model, First(), {})
+        else:
+            page = _native.render_view(engine.page('page.pt'), model, run_async=True)
         asyncio.events._set_running_loop(Loop())  # type: ignore[arg-type]
         try:
             page.send(None)
@@ -408,7 +412,7 @@ def test_an_abandoned_renders_cleanup_sees_its_own_req(tmp_path: Path, inside: s
         return ''
 
     assert engine.render_page('other.pt', {'drop': drop}, FakeRequest('/other'), {}) == b'<p>[/other]</p>'
-    assert seen == (['[00]'] if inside == 'no request' else ['[11]'])
+    assert seen == (['[00]'] if inside.endswith('no request') else ['[11]'])
     assert _native.current_request() is None
 
 
@@ -567,6 +571,56 @@ def test_strict_names_refuses_a_name_that_could_leave_the_folder(tmp_path: Path,
         engine.render_page(name, {}, FakeRequest(), {})
     with pytest.raises(ValueError, match='Template not found'):
         engine.start((name,), dev=False)
+
+
+@pytest.mark.parametrize('how', ['literal', 'fallback', 'partial', 'layout', 'model', 'model in a partial'])
+def test_a_load_path_that_ends_up_outside_the_folder_is_not_found(tmp_path: Path, how: str):
+    folder = tmp_path / 't'
+    load = '<b metal:use-macro="load: {}"/>'
+    write(
+        folder,
+        {
+            'sub/literal.pt': load.format('../../x.pt'),
+            'sub/fallback.pt': load.format('../ok.pt | ../../x.pt'),
+            'sub/partial.pt': "${render_partial('literal.pt')}",
+            'sub/layout.pt': load.format('literal.pt'),
+            'sub/model.pt': load.format('${n}'),
+            'sub/model in a partial.pt': "${render_partial('model.pt', n=n)}",
+            'ok.pt': '<ok/>',
+        },
+    )
+    write(tmp_path, {'x.pt': '<x/>'})
+    page = f'sub/{how}.pt'
+    model = {'n': '../../x.pt'}
+    engine = Templates(folder)
+    if 'model' in how:
+        engine.start((page,), dev=False)
+        for n in ('../../x.pt', str(tmp_path / 'x.pt'), 'chameleon_rs:x.pt', '../../t2/x.pt'):
+            with pytest.raises(ValueError, match='Template not found: '):
+                engine.render(page, {'n': n})
+        # What counts is where the path ends up.
+        for n in ('../ok.pt', 'ok.pt', '../../t/ok.pt', str(folder / 'ok.pt')):
+            assert engine.render(page, {'n': n}) == '<ok/>'
+    else:
+        with pytest.raises(ValueError, match='Template not found: .*strict_names'):
+            engine.start((page,), dev=False)
+    loose = Templates(folder, strict_names=False)
+    loose.start((page,), dev=False)
+    assert loose.render(page, model) == ('<ok/>' if how == 'fallback' else '<x/>')
+
+
+def test_only_the_objects_own_folder_counts_for_load(tmp_path: Path):
+    # Not one `chameleon_rs.configure` set, nor another object's, also when it holds this one.
+    write(tmp_path, {'t/p.pt': '<b metal:use-macro="load: ${n}"/>', 'parts/x.pt': '<x/>', 'y.pt': '<y/>'})
+    engine, around = Templates(tmp_path / 't'), Templates(tmp_path)
+    chameleon_rs.configure(template_folder=str(tmp_path / 'parts'))
+    try:
+        for n in ('../parts/x.pt', '../y.pt'):
+            with pytest.raises(ValueError, match='Template not found: '):
+                engine.render('p.pt', {'n': n})
+            assert around.render('t/p.pt', {'n': n}) in {'<x/>', '<y/>'}
+    finally:
+        chameleon_rs.clear()
 
 
 def test_strict_names_off_allows_dot_dot(tmp_path: Path):
