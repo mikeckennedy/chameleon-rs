@@ -9,6 +9,7 @@ clauses keep working.
 
 from __future__ import annotations
 
+import copyreg
 import dataclasses
 from collections.abc import Mapping
 from typing import Any, Optional
@@ -36,6 +37,11 @@ class ErrorPage(TemplateError):
         self.status_code: int = status_code
         self.message: Optional[str] = message
         self.template_data: Optional[Mapping[str, Any]] = template_data
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        # An exception's own `__reduce__` calls the class with `args`, here only the message. This
+        # makes the copy without `__init__`, so it suits subclasses with other parameters too.
+        return copyreg.__newobj__, (type(self), *self.args), self.__dict__  # ty: ignore[unresolved-attribute]
 
 
 class NotFound(ErrorPage):

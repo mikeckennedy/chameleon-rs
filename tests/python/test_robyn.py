@@ -553,6 +553,25 @@ def test_handlers_may_return_models(folder: Path, value: Any, text: str, style: 
     assert (resp.description, resp.headers.get('Content-Type')) == (text, 'text/x-test; charset=utf-8')
 
 
+@pytest.mark.parametrize(
+    ('given', 'sent'),
+    [
+        ('text/html', 'text/html; charset=utf-8'),
+        ('application/xml', 'application/xml; charset=utf-8'),
+        ('text/html; charset=utf-8', 'text/html; charset=utf-8'),
+        ('text/html;Charset=UTF-8', 'text/html;Charset=UTF-8'),
+        ('text/html; charset=latin-1', 'text/html; charset=latin-1'),
+    ],
+)
+def test_a_content_type_gets_one_charset(folder: Path, given: str, sent: str) -> None:
+    for style in ('sync', 'async'):
+        view = ours.template('home/index.pt', content_type=given)(handler(style, lambda: {'a': 1}))
+        assert call(view).headers.get('Content-Type') == sent
+    assert ours.response('home/index.pt', content_type=given, a=1).headers.get('Content-Type') == sent
+    resp = asyncio.run(ours.response_async('home/index.pt', content_type=given, a=1))
+    assert resp.headers.get('Content-Type') == sent
+
+
 def test_exceptions_share_a_base() -> None:
     assert issubclass(ours.ChameleonRobynException, chameleon_rs.web.TemplateError)
     assert issubclass(ours.ChameleonRobynNotFoundException, chameleon_rs.web.NotFound)

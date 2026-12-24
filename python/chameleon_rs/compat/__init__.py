@@ -26,7 +26,8 @@ It also maps the libraries chameleon-rs has built in (``INTEGRATIONS``):
 ``exceptions``) gives ``chameleon_rs.fastapi`` and ``import chameleon_robyn`` (with its
 ``engine`` and ``exceptions``) gives ``chameleon_rs.robyn``, each imported only when the old
 name is (Flask, FastAPI and Robyn are not imported before).
-``install(integrations=False)`` maps only ``chameleon``, to run the original packages.
+``install(integrations=False)`` maps only ``chameleon``, to run the original packages, also after
+an earlier ``install()``.
 """
 
 from __future__ import annotations
@@ -126,11 +127,16 @@ def is_old(name: str, prefixes: tuple[str, ...]) -> bool:
     return any(name == p or name.startswith(p + '.') for p in prefixes)
 
 
+def is_ours(module: Optional[ModuleType]) -> bool:
+    return getattr(module, '__name__', '').startswith('chameleon_rs')
+
+
 def install(*, integrations: bool = True) -> ModuleType:
     """Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with
     ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` /
     ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module
-    docs). Modules already imported under these names are replaced, with a ``RuntimeWarning``
+    docs). Without it, those names import the original packages, even if an earlier call mapped
+    them. Modules already imported under these names are replaced, with a ``RuntimeWarning``
     naming them (code that imported them keeps its references). Idempotent; returns the module
     that ``import chameleon`` now gives."""
     top = importlib.import_module('chameleon_rs')
@@ -138,9 +144,7 @@ def install(*, integrations: bool = True) -> ModuleType:
     evicted = []
     for name in [name for name in sys.modules if is_old(name, old)]:
         module = sys.modules[name]
-        if module is None or getattr(module, '__name__', '').startswith('chameleon_rs'):
-            continue
-        if name.split('.')[0] in INTEGRATIONS and not integrations:
+        if module is None or is_ours(module):
             continue
         if name == 'chameleon.tests' or name.startswith('chameleon.tests.'):
             # A test harness's own module, as the upstream suite's conftest registers.
@@ -165,6 +169,10 @@ def install(*, integrations: bool = True) -> ModuleType:
         sys.meta_path.insert(0, ALIAS)
     if integrations:
         sys.modules['chameleon_partials'] = importlib.import_module('chameleon_rs.partials')
+    else:
+        for name in [name for name in sys.modules if is_old(name, tuple(INTEGRATIONS))]:
+            if is_ours(sys.modules[name]):  # from an earlier call
+                del sys.modules[name]
     return top
 
 

@@ -193,7 +193,7 @@ test-upstream-rust: build
 # chameleon_rs.robyn's tests where venv cannot install Robyn, in a $(INTEGRATION_PYTHON) venv.
 # The Python sources are an editable install there, so the extension is rebuilt only when
 # crates/, Cargo.* or pyproject.toml changed.
-ROBYN_TESTS := tests/python/test_robyn.py tests/python/test_typing.py tests/python/test_public_api.py tests/python/test_api.py::test_no_runtime_dependencies
+ROBYN_TESTS := tests/python/test_robyn.py tests/python/test_web.py tests/python/test_typing.py tests/python/test_public_api.py tests/python/test_api.py::test_no_runtime_dependencies
 
 test-robyn: reference
 	@if $(PY) -c 'import robyn' 2>/dev/null; then echo "test-robyn: robyn is in venv, test-python ran its tests"; else \

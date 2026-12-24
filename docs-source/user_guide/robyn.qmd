@@ -132,6 +132,9 @@ def login(request):
 @chameleon.template                                        # no arguments
 ```
 
+A content type without a charset gets `; charset=utf-8`. chameleon-robyn adds it to every content
+type, even one that already has a charset.
+
 With no path, it renders `{module}/{function}.html`, where `{module}` is the last part of the
 handler's module name; if there's no `.html` file in the template folder, it uses
 `{module}/{function}.pt`. As in chameleon-robyn, the choice is made at the first request, once

@@ -892,6 +892,39 @@ def test_compat_install_replaces_stock_chameleon() -> None:
     assert result.stdout == '1 RuntimeWarning True\nchameleon_rs True chameleon_rs.template\n', result.stderr
 
 
+def test_compat_install_without_integrations_undoes_an_earlier_install() -> None:
+    pytest.importorskip('flask')
+    result = run_python("""
+        import warnings
+        from chameleon_rs import compat
+        warnings.simplefilter('error')
+
+        compat.install()
+        import chameleon_partials, chameleon_flask.engine
+        print(chameleon_partials.__name__, chameleon_flask.engine.__name__)
+
+        compat.install(integrations=False)
+        import sys
+        print(sorted(name for name in sys.modules if name.split('.')[0] in compat.INTEGRATIONS))
+        import chameleon, chameleon_partials as original
+        print(chameleon.__name__, original.__name__, original is not chameleon_partials)
+        compat.install(integrations=False)  # the original stays
+        print(sys.modules['chameleon_partials'] is original)
+
+        warnings.simplefilter('ignore')  # it names the original package it replaces
+        compat.install()
+        import chameleon_partials as again
+        print(again.__name__)
+    """)
+    assert result.stdout.splitlines() == [
+        'chameleon_rs.partials chameleon_rs.flask',
+        '[]',
+        'chameleon_rs chameleon_partials True',
+        'True',
+        'chameleon_rs.partials',
+    ], result.stderr
+
+
 def test_no_runtime_dependencies() -> None:
     # chameleon_rs imports the standard library only (zope.i18n is optional, as in
     # Chameleon). Every module of the package imports with third-party packages blocked,
