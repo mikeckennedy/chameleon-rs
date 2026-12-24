@@ -165,6 +165,16 @@ impl RequestCoroutine {
         drop(req);
     }
 
+    /// Drops the coroutine, whose `finally` blocks run then if it was suspended, with its request
+    /// current.
+    fn drop_coroutine(&mut self) {
+        let (coroutine, req) = (self.coroutine.take(), self.req.take());
+        // Not attached only while the interpreter shuts down.
+        let guard = req.and_then(|req| Python::try_attach(|py| RequestGuard::push(Some(req.bind(py)))));
+        drop(coroutine);
+        Python::try_attach(|_| drop(guard));
+    }
+
     fn coroutine<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
         let coroutine = self.coroutine.as_ref().ok_or_else(|| PyRuntimeError::new_err("coroutine cleared"))?;
         Ok(coroutine.bind(py).clone())
@@ -216,8 +226,13 @@ impl RequestCoroutine {
     }
 
     fn __clear__(&mut self) {
-        self.coroutine = None;
-        self.req = None;
+        self.drop_coroutine();
+    }
+}
+
+impl Drop for RequestCoroutine {
+    fn drop(&mut self) {
+        self.drop_coroutine();
     }
 }
 

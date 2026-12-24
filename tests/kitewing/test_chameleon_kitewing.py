@@ -341,6 +341,77 @@ def test_a_concurrent_helper_outliving_its_page_keeps_its_own_req_until_it_ends(
     assert _native.current_request() is None
 
 
+@pytest.mark.parametrize('inside', ['awaited', 'concurrent', 'partial', 'no request'])
+def test_an_abandoned_renders_cleanup_sees_its_own_req(tmp_path: Path, inside: str):
+    # Dropped while suspended, not closed, and while another visitor's page renders.
+    write(
+        tmp_path,
+        {
+            'page.pt': '<p>${helper(render_partial)}</p>',
+            'outer.pt': "<p>${render_partial('page.pt', helper=helper)}</p>",
+            'other.pt': '<p>${drop()}[${req.path}]</p>',
+            'who.pt': '[${exists: req and req.path}${exists: req and req.first}]',
+        },
+    )
+    engine = Templates(tmp_path)
+    seen: list[str] = []
+
+    class First(FakeRequest):
+        first = True
+
+    async def helper(render_partial: Any) -> None:
+        try:
+            await Suspend()
+        finally:
+            seen.append(render_partial('who.pt').html_text)
+
+    class Suspend:
+        def __await__(self) -> Any:
+            yield None
+
+    if inside == 'concurrent':
+        # The wrapper by itself, as the task holds it.
+        wrapped: list[Any] = []
+
+        class Task(Suspend):
+            def done(self) -> bool:
+                return False
+
+            def cancel(self) -> None: ...
+
+        class Loop:
+            def create_task(self, coroutine: Any) -> Any:
+                wrapped.append(coroutine)
+                return Task()
+
+        page = engine.render_page_async('page.pt', {'helper': chameleon_rs.concurrent(helper)}, First(), {})
+        asyncio.events._set_running_loop(Loop())  # type: ignore[arg-type]
+        try:
+            page.send(None)
+        finally:
+            asyncio.events._set_running_loop(None)
+        held = wrapped
+        held[0].send(None)
+        del page
+    else:
+        name = 'outer.pt' if inside == 'partial' else 'page.pt'
+        if inside == 'no request':
+            page = _native.render_view(engine.page(name), {'helper': helper}, run_async=True)
+        else:
+            page = engine.render_page_async(name, {'helper': helper}, First(), {})
+        page.send(None)
+        held = [page]
+        del page
+
+    def drop() -> str:
+        held.clear()
+        return ''
+
+    assert engine.render_page('other.pt', {'drop': drop}, FakeRequest('/other'), {}) == b'<p>[/other]</p>'
+    assert seen == (['[00]'] if inside == 'no request' else ['[11]'])
+    assert _native.current_request() is None
+
+
 def test_a_render_without_a_request_in_a_concurrent_helper_has_no_req(tmp_path: Path):
     write(tmp_path, {'page.pt': '<p>${mail()}</p>', **MAIL})
     engine = Templates(tmp_path)

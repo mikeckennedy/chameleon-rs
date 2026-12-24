@@ -28,10 +28,13 @@ What Kitewing asks of an engine, and how this one does it:
 - The request is the template variable ``req`` in the page, its macros and every partial it
   renders; ``render_partial(..., req=...)`` raises ``TypeError``, and a model key ``req`` raises
   ``ValueError``. A render started inside another without a request (``render('mail.pt')`` in a
-  page's helper) has no ``req``. Two limits, both for ``render_partial`` called as Python and not
+  page's helper) has no ``req``. Three limits, all for ``render_partial`` called as Python and not
   written as ``${render_partial(...)}``: in a task or thread that a helper starts itself
-  (``asyncio.gather``, ``asyncio.to_thread``) the partial has no ``req``; and a synchronous render
-  that switches greenlets (gevent) can see the other greenlet's request.
+  (``asyncio.gather``, ``asyncio.to_thread``) the partial has no ``req``; a synchronous render
+  that switches greenlets (gevent) can see the other greenlet's request; and so can the
+  ``finally`` block of a suspended helper whose render was abandoned (neither awaited to its end
+  nor closed, which a server doesn't do) in a reference cycle, when Python's garbage collector
+  runs it during another page's render.
 - The model is never written to (the render's scope is a copy of it) and nothing keeps it, nor
   the request, after the render. A render error is the exception: as Chameleon's, its formatted
   message keeps the render's variables (the request among them) as long as it is kept.

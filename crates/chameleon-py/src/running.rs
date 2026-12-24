@@ -136,7 +136,7 @@ impl Running {
     }
 
     /// Makes the render's request the thread's current one.
-    fn request_guard(&self, py: Python<'_>) -> RequestGuard {
+    pub(crate) fn request_guard(&self, py: Python<'_>) -> RequestGuard {
         RequestGuard::push(self.render.as_ref().and_then(SavedRender::req).map(|req| req.bind(py)))
     }
 
@@ -465,7 +465,6 @@ impl Running {
 
     /// Ends the render: closes the value being awaited. (Dropping it drops the rest.)
     pub(crate) fn close(mut self: Box<Self>, py: Python<'_>) -> PyResult<()> {
-        let _guard = self.request_guard(py);
         self.cancel_deferred(py);
         if let Some(inner) = &self.inner
             && let Ok(close) = inner.bind(py).getattr(intern!(py, "close"))

@@ -470,13 +470,14 @@ pub(crate) fn render_in<'py>(
     let py = slf.py();
     crate::errors::render_room()?;
     catch_panics(py, || {
+        // First, so it is dropped last: dropping the render's values may run their code.
+        let _guard = RequestGuard::push(view.req.as_ref());
         let program = slf.get();
         let builtins = builtins.unwrap_or_else(|| PyDict::new(py));
         let mut render = RenderCtx::new(program.marker.bind(py).clone(), defaults, builtins);
         render.model = model;
         render.req.clone_from(&view.req);
         render.refuse_awaitables = view.refuse_awaitables;
-        let guard = RequestGuard::push(view.req.as_ref());
         // A scope given by the caller (`render_scope`) is already in user code's hands.
         render.scope_exposed.set(exposed);
         // `render(..., target_language=__kw.get("target_language"))`. `None` stays the VM's "no
@@ -491,7 +492,6 @@ pub(crate) fn render_in<'py>(
         );
         let mut rt = PyRuntime::<false>::new(&render, slf.clone(), scope.clone());
         let done = run(&mut st, &mut rt);
-        drop(guard);
         match done {
             Ok(Done::Finished) => {}
             Ok(Done::Suspended(_)) => return Err(internal_error(py, "a synchronous render suspended")),

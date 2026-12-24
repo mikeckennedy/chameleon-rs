@@ -52,6 +52,18 @@ impl RenderAwaitable {
         Ok(Self { running: Some(Box::new(Running::new(program, scope, render, owns_args)?)) })
     }
 
+    /// Drops a render that did not end (abandoned while suspended, say). The `finally` blocks of
+    /// what it was awaiting run then, whatever render is running on this thread, so its own
+    /// request is made current.
+    fn drop_running(&mut self) {
+        if let Some(running) = self.running.take() {
+            // Not attached only while the interpreter shuts down.
+            let guard = Python::try_attach(|py| running.request_guard(py));
+            drop(running);
+            Python::try_attach(|_| drop(guard));
+        }
+    }
+
     /// The render for a web framework (`render_view`): its request and its output's type.
     pub(crate) fn with_view(mut self, view: &View<'_>) -> Self {
         if let Some(running) = self.running.as_mut() {
@@ -127,6 +139,7 @@ impl RenderAwaitable {
         let mut this = slf.try_borrow_mut().map_err(|_| PyValueError::new_err("coroutine already executing"))?;
         let Some(running) = this.running.take() else { return Ok(()) };
         drop(this);
+        let _guard = running.request_guard(py);
         running.close(py)
     }
 
@@ -135,7 +148,13 @@ impl RenderAwaitable {
     }
 
     fn __clear__(&mut self) {
-        self.running = None;
+        self.drop_running();
+    }
+}
+
+impl Drop for RenderAwaitable {
+    fn drop(&mut self) {
+        self.drop_running();
     }
 }
 
@@ -168,7 +187,9 @@ fn step(slf: &Bound<'_, RenderAwaitable>, input: Input) -> PyResult<Py<PyAny>> {
     // held, closing the coroutines it was given), which may use this awaitable.
     let running = this.running.take();
     drop(this);
+    let guard = running.as_ref().map(|running| running.request_guard(py));
     drop(running);
+    drop(guard);
     Err(end)
 }
 
