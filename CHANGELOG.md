@@ -8,6 +8,20 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
 ## [Unreleased]
 
+### Security
+
+- **Templates come only from the template folder, by default.** `strict_names` is now on, and it covers `load:`. A name given to `@template`, `render()` or `response()`, or a `load:` path in a page or partial, that ends up outside the template folder raises the "Template not found" `ValueError` that a missing file raises, and the message says why. Before, `load: ${name}` could read any file the process can, even with `strict_names=True`. Starlette's `Templates`, Litestar's `ChameleonEngine` and Robyn's `ChameleonTemplate` check `load:` too, and take a new `strict_names` argument.
+
+  **If your app loads templates from outside its template folder** (`../` out of it, an absolute path or `package:path`), turn it off with `CHAMELEON_STRICT_NAMES=0`, or with `chameleon_rs.configure(strict_names=False)` after the call that sets the folder. A `Templates`, `ChameleonEngine` or `ChameleonTemplate` with its own directory takes `strict_names=False` itself. Paths such as `load: ../shared/_layout.pt` that stay in the folder work as before, and other configured folders count as inside ([the full list](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#template-names-from-requests)). `PageTemplateFile` and `PageTemplateLoader` on their own are unchanged. This changes a default that 1.0 promised to keep: we made this exception because it is a security matter, and as early in 1.x as we could.
+
+- **A value in an unquoted attribute can't add attributes in an `<svg>`'s `<style>` or `<script>` either.** `<svg><style><a title=${x}>` was written without the double quotes 1.0.62 added elsewhere, as if the tag were text. It is text in an HTML `<style>`, but in an `<svg>` or `<math>` a browser reads it as a tag.
+
+### Changed
+
+- **`strict_names=True` refuses less than it did.** What counts is where a name ends up, so an absolute path to a file in the template folder, a `../` that stays in it, and spaces around a name are now accepted.
+
+- **Many spellings of one `load:` path share one template.** With `strict_names` on, `load: ${name}` keeps one compiled template per file, however the data spells the path. It kept one per spelling, so requests could grow the cache without limit.
+
 ### Fixed
 
 - **`copy.deepcopy()` works on templates**, as in Chameleon ([#30](https://github.com/mikeckennedy/chameleon-rs/issues/30)). It raised a `TypeError` for file templates, for templates from a string, for a loader that had loaded one, and for a model holding a template or a macro. A deep or shallow copy of a file template has a lock of its own, and one made while another thread reloads the template waits for the reload to finish. A loader can be copied while other threads load templates from it.

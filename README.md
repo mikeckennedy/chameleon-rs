@@ -160,13 +160,11 @@ same page in each one. Each module keeps the API of the library it replaces and 
 decorator API (`configure`, `@template`, `render`, `response`, `not_found`, `error`,
 `render_async`, `response_async`, `check_views`).
 
-**Template names come from your code.** The decorator modules look names up as the
-original libraries do (`..` and absolute paths work), so never build one from request data.
-`render_partial()`, Starlette's `Templates`, Litestar's `ChameleonEngine` and Robyn's
-`ChameleonTemplate` always refuse names that reach outside their folder. `configure(strict_names=True)` (or
-`CHAMELEON_STRICT_NAMES=1`) makes the decorator modules refuse them too, as "not found";
-off by default, as in the original libraries. Either way, every spelling of one file
-(`./a.pt`, `a//a.pt`, an absolute path) shares one cached template.
+**Templates come from the template folder.** A name, or a `load:` path in a template, that ends up
+outside it is "not found"; `load: ../shared/_layout.pt` from a subfolder is fine. The original libraries
+load any file: `CHAMELEON_STRICT_NAMES=0` (or `configure(strict_names=False)`) does too, and then never
+build a name from request data ([details](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#template-names-from-requests)). Either way, every spelling of one file (`./a.pt`, `a//a.pt`, an
+absolute path) shares one cached template.
 
 ## Performance
 

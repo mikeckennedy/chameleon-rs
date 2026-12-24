@@ -227,7 +227,7 @@ def configure(
                 integration.watch_app(app)
             return
         base = app.extensions.get(EXTENSION) or _settings.views['flask'] or _settings.partials
-        app.extensions[EXTENSION] = _settings.build(
+        settings = _settings.build(
             template_folder,
             auto_reload,
             restricted_namespace,
@@ -235,6 +235,8 @@ def configure(
             base=base,
             error=FlaskChameleonException,
         )
+        _views.OWN_FOLDERS[settings.template_folder,] = None
+        app.extensions[EXTENSION] = settings
         if check_order:
             integration.watch_app(app)
         return

@@ -384,7 +384,7 @@ def test_engine_construction(folder: Path, tmp_path_factory: pytest.TempPathFact
     with pytest.raises(ImproperlyConfiguredException):
         ours.ChameleonEngine(folder, loader)
     # Loader options.
-    engine = ours.ChameleonEngine(folder, auto_reload=True, restricted_namespace=False)
+    engine = ours.ChameleonEngine(folder, auto_reload=True, restricted_namespace=False, strict_names=False)
     assert engine.loader.kwargs == {'auto_reload': True, 'restricted_namespace': False}
     with pytest.raises(TypeError, match='loader options'):
         ours.ChameleonEngine(auto_reload=True)

@@ -12,9 +12,9 @@ Chameleon reads them:
 - ``CHAMELEON_RELOAD``: file templates reload when their file changes (``auto_reload``).
 - ``CHAMELEON_STRICT_TAGS`` (chameleon-rs only): the default of ``strict_tags``, which makes an
   unclosed element carrying TAL, METAL or i18n attributes a ``ParseError`` at its start tag.
-- ``CHAMELEON_STRICT_NAMES`` (chameleon-rs only): the default of ``strict_names``, which makes
-  the framework integrations' decorator and module APIs refuse template names that could reach
-  outside the template folder.
+- ``CHAMELEON_STRICT_NAMES`` (chameleon-rs only): the default of ``strict_names`` (on), which
+  keeps the framework integrations' template names, and the ``load:`` paths of their templates
+  and partials, inside the template folder.
 - ``CHAMELEON_CONCURRENT_LIMIT`` (chameleon-rs only, default 64): how many tasks one
   asynchronous render starts for ``@concurrent`` calls and concurrent partials; further calls
   are awaited where they stand.
@@ -34,6 +34,8 @@ environment = {k[10:]: v for (k, v) in ((j.lower(), x) for (j, x) in os.environ.
 
 # Define which values are read as true
 TRUE = ('y', 'yes', 't', 'true', 'on', '1')
+# And, for a setting that is on by default, as false.
+FALSE = ('n', 'no', 'f', 'false', 'off', '0')
 
 # If eager parsing is enabled, templates are parsed upon instantiation, rather than when first
 # called upon; this mode is useful for verifying validity of templates across a project
@@ -59,7 +61,11 @@ AUTO_RELOAD = environment.pop('reload', 'false').lower() in TRUE
 # From here to `CONCURRENT_LIMIT`: chameleon-rs's own, described in the module docstring.
 STRICT_TAGS = environment.pop('strict_tags', 'false').lower() in TRUE
 
-STRICT_NAMES = environment.pop('strict_names', 'false').lower() in TRUE
+# On unless it is clearly turned off: a value that isn't understood must not drop the check.
+names_text = environment.pop('strict_names', 'true')
+STRICT_NAMES = names_text.strip().lower() not in FALSE
+if STRICT_NAMES and names_text.strip().lower() not in TRUE:
+    log.warning('CHAMELEON_STRICT_NAMES must be 1 or 0, not %r: it stays on.', names_text)
 
 # Bounds the fan-out however long a `tal:repeat` the data makes. The extension reads
 # `CONCURRENT_LIMIT` once, at the first `@concurrent` call or concurrent partial.

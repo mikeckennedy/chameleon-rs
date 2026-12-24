@@ -72,15 +72,19 @@ class Settings:
         builtins: Optional[Mapping[str, Any]] = None,
     ) -> None:
         from chameleon_rs.config import STRICT_NAMES, STRICT_TAGS
+        from chameleon_rs.loader import INSIDE
         from chameleon_rs.zpt.loader import TemplateLoader
 
         self.template_folder = template_folder
         self.auto_reload = auto_reload
         self.restricted_namespace = restricted_namespace
         self.strict_tags = STRICT_TAGS if strict_tags is None else strict_tags
-        # Not a loader option: `_views.Integration.page` checks names before the loader sees them.
+        # `_views.Integration.page` checks a view's name before the loader sees it; the loader
+        # checks what the templates load (`load:`).
         self.strict_names = STRICT_NAMES if strict_names is None else strict_names
         kwargs: dict[str, Any] = {'auto_reload': auto_reload}
+        if self.strict_names:
+            kwargs[INSIDE] = (template_folder,)
         if not restricted_namespace:
             kwargs['restricted_namespace'] = False
         if self.strict_tags:
@@ -97,7 +101,7 @@ class Settings:
     def __repr__(self) -> str:
         extra = (
             (', strict_tags=True' if self.strict_tags else '')
-            + (', strict_names=True' if self.strict_names else '')
+            + ('' if self.strict_names else ', strict_names=False')
             + (f', builtins={sorted(self.builtins)!r}' if self.builtins else '')
         )
         return (
@@ -308,9 +312,9 @@ def setup_call_settings(
     error: type[Exception],
 ) -> Settings:
     """The configuration an original library's setup call (``register_extensions``,
-    ``global_init``) makes. The call has no way to ask for the opt-in checks or ``builtins``, so
-    those of ``base``, which a ``configure()`` set, stay: dropping ``strict_names`` would silently
-    open the folder again, and templates would fail without their ``builtins``."""
+    ``global_init``) makes. The call has no way to set the checks or ``builtins``, so
+    those of ``base``, which a ``configure()`` set, stay: ``strict_names=False`` too (its default would
+    refuse templates that loaded before), and templates would fail without their ``builtins``."""
     # Before `build`, which takes a folder of `None` as the base's.
     check_folder(template_folder, error)
     return build(template_folder, bool(auto_reload), bool(restricted_namespace), base=base, error=error)
@@ -401,12 +405,13 @@ def configure(
     ``False`` allows attributes such as Alpine.js's ``@click`` (chameleon-flask's option).
     ``strict_tags``: ``True`` makes an unclosed element carrying TAL, METAL or i18n attributes a
     ``ParseError`` at its start tag (default: ``CHAMELEON_STRICT_TAGS``, else off).
-    ``strict_names``: ``True`` makes the integrations' decorator and module APIs (``@template``,
-    ``render``, ``response``, ``ErrorPage.template_file``) refuse a template name that could
-    reach outside the template folder (absolute, ``..``, a backslash, a drive letter or package
-    spec, a NUL, surrounding whitespace) with the loader's ``ValueError('Template not found:
-    ...')``, as for a missing file (default: ``CHAMELEON_STRICT_NAMES``, else off: they accept
-    such names, as the original libraries do).
+    ``strict_names``: on by default, templates come only from the template folder (or another
+    configured one). A name given to the integrations' decorator and module APIs (``@template``,
+    ``render``, ``response``, ``ErrorPage.template_file``), or a ``load:`` path in one of their
+    templates or partials, that ends up outside it raises the loader's ``ValueError('Template
+    not found: ...')``, as for a missing file, and so does a package spec (``pkg:page.pt``).
+    ``load: ../shared/layout.pt`` from a subfolder is fine. ``False`` (or
+    ``CHAMELEON_STRICT_NAMES=0``) allows any path, as the original libraries do.
     ``builtins``: names every template loaded by name can use (pages and partials), as
     Chameleon's ``extra_builtins``: ``{'cache_id': build_cache_id}`` makes ``${cache_id(path)}``
     work without each view passing it. A model key of the same name wins. A new value replaces

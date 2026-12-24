@@ -7,7 +7,7 @@ import os
 import posixpath
 import stat
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any, Optional
 
 from chameleon_rs import _settings
@@ -72,6 +72,61 @@ def in_folder(spec: str, folder: str) -> bool:
     return is_inside(os.path.join(root, spec), root)
 
 
+# The template folders that are in no settings slot: a `Templates`'s or a Flask app's own, those
+# given together in one tuple (as keys, in order: there is no concurrent set). Kept for good, so what
+# loads doesn't depend on whether the object is still there.
+OWN_FOLDERS: dict[tuple[str, ...], None] = {}
+
+
+def in_templates(path: str, roots: Iterable[str]) -> bool:
+    """Whether a ``load:`` in a template of the folders ``roots`` may read ``path``: it is in one of
+    them, in a configured one (the partials' folder may be inside the views', or beside it), or in
+    those of an app or a ``Templates`` that hold one of ``roots`` (partials registered in a folder
+    of it)."""
+    roots = list(roots)
+    if in_any(path, [*roots, *configured_folders(None)]):
+        return True
+    return any(
+        in_any(path, list(folders))
+        for folders in list(OWN_FOLDERS)
+        if any(in_any(root, list(folders)) for root in roots)
+    )
+
+
+def in_any(path: str, folders: list[str]) -> bool:
+    """Whether ``path`` is in one of ``folders``: by the path, so a symlink inside the folder is
+    followed; or by the file, for a folder that has two paths (``/var`` and ``/private/var`` on
+    macOS, or another case)."""
+    if any(is_inside(path, folder) for folder in folders):
+        return True
+    if '\0' in path:
+        return False
+    try:
+        path = os.path.realpath(path)
+    except ValueError:
+        # No file has this name (a lone surrogate).
+        return False
+    return any(is_inside(path, root) or in_other_case(path, root) for root in map(os.path.realpath, folders))
+
+
+def in_other_case(path: str, root: str) -> bool:
+    """Whether ``path`` is in ``root`` spelled in another case or Unicode form, on a filesystem
+    that ignores them (both are resolved paths)."""
+    wanted = fold(root)
+    while len(path) > 1 and path != os.path.dirname(path):
+        if fold(path) == wanted:
+            try:
+                return os.path.samefile(path, root)
+            except OSError:
+                return False
+        path = os.path.dirname(path)
+    return False
+
+
+def fold(path: str) -> str:
+    return unicodedata.normalize('NFC', path).casefold()
+
+
 def is_inside(path: str, root: str) -> bool:
     try:
         root_key = path_key(root)
@@ -126,7 +181,7 @@ def stat_identity(path: str, info: os.stat_result) -> FileId:
         return (info.st_dev, os.path.normcase(os.path.realpath(path)))
     if info.st_nlink > 1:
         return (info.st_dev, info.st_ino)
-    return (info.st_dev, info.st_ino, unicodedata.normalize('NFC', os.path.realpath(path)).casefold())
+    return (info.st_dev, info.st_ino, fold(os.path.realpath(path)))
 
 
 # How many names a cache holds before it is emptied or pruned: names can come from requests.
