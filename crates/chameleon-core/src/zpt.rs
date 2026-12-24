@@ -65,6 +65,7 @@ pub(crate) fn build(src: &str, items: &[Item], options: &Options) -> Result<Tree
         interpolation: vec![true],
         raw_text: false,
         markup: Markup::Html,
+        left_foreign: false,
         macros: Vec::new(),
         registrations: 0,
         tree: Tree::default(),
@@ -101,6 +102,9 @@ struct Builder<'a> {
     /// What a browser takes the elements here for: in an `<svg>` or `<math>`, the tags in a
     /// `<script>` or `<style>` are tags.
     markup: Markup,
+    /// An element inside the current one ended the `<svg>` or `<math>` around both: what follows
+    /// is HTML, up to an element that already held HTML.
+    left_foreign: bool,
     /// `_macros`, in dictionary order: the first name token, the body, and which
     /// registration the body belongs to. Chameleon assigns `_macros[name] = slot` before
     /// visiting the element's children, so the *last registration* wins even when it is
@@ -401,15 +405,19 @@ impl Builder<'_> {
         let interpolation = self.interpolation_setting(&ns)?;
         self.interpolation.push(interpolation);
         let (outer_raw_text, outer_markup) = (self.raw_text, self.markup);
+        let outer_left_foreign = std::mem::take(&mut self.left_foreign);
         let omit = clause(&ns, TAL_NS, "omit-tag");
+        let mut leaves = false;
         // A tag that is never written changes nothing for a browser.
         if omit.as_ref().is_none_or(|omit| !omit.strip().is_empty()) {
             self.raw_text |= self.markup.holds_html() && is_raw_text(start.name.text(self.src));
-            let inside = self.markup.inside(start, self.src, clause(&ns, TAL_NS, "attributes").is_some());
+            let computed = clause(&ns, TAL_NS, "attributes").is_some();
+            let inside = self.markup.inside(start, self.src, computed);
             // One that may not be written: still SVG or `MathML`, where a value gets its quotes.
             if omit.is_none() || self.markup.holds_html() || !inside.holds_html() {
                 self.markup = inside;
             }
+            leaves = omit.is_none() && !outer_markup.holds_html() && leaves_foreign_content(start, self.src, computed);
         }
 
         let mut body = Vec::with_capacity(children.len());
@@ -422,7 +430,19 @@ impl Builder<'_> {
         self.switches.pop();
         self.interpolation.pop();
         self.raw_text = outer_raw_text;
-        self.markup = outer_markup;
+        // Whether it is always written, and its children too: otherwise the `<svg>` may go on, where
+        // a value gets its quotes.
+        let has = |namespace, names: &[&str]| names.iter().any(|name| clause(&ns, namespace, name).is_some());
+        let written = !has(TAL_NS, &["condition", "repeat", "case", "replace"])
+            && !has(METAL_NS, &["use-macro", "extend-macro", "define-slot", "fill-slot"]);
+        let left = written && (leaves || self.left_foreign && !has(TAL_NS, &["content"]));
+        if left && !outer_markup.holds_html() {
+            self.markup = Markup::Html;
+            self.left_foreign = true;
+        } else {
+            self.markup = outer_markup;
+            self.left_foreign = outer_left_foreign;
+        }
         if matches!(&shape, Shape::Macro(m) if !m.extend) {
             // Chameleon pops only for `use-macro`: an `extend-macro` element's slot list
             // stays on the stack.

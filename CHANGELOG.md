@@ -14,13 +14,15 @@ changes, and BUILD counts releases, so it goes up by one each time and never res
 
   **If your app loads templates from outside its template folder** (`../` out of it, an absolute path or `package:path`), turn it off with `CHAMELEON_STRICT_NAMES=0`, or with `chameleon_rs.configure(strict_names=False)` after the call that sets the folder. A `Templates`, `ChameleonEngine` or `ChameleonTemplate` with its own directory takes `strict_names=False` itself. Paths such as `load: ../shared/_layout.pt` that stay in the folder work as before, and other configured folders count as inside ([the full list](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#template-names-from-requests)). `PageTemplateFile` and `PageTemplateLoader` on their own are unchanged. This changes a default that 1.0 promised to keep: we made this exception because it is a security matter, and as early in 1.x as we could.
 
-- **A value in an unquoted attribute can't add attributes in an `<svg>`'s `<style>` or `<script>` either.** `<svg><style><a title=${x}>` was written without the double quotes 1.0.62 added elsewhere, as if the tag were text. It is text in an HTML `<style>`, but in an `<svg>` or `<math>` a browser reads it as a tag.
+- **A value in an unquoted attribute can't add attributes in an `<svg>`'s `<style>` or `<script>` either.** `<svg><style><a title=${x}>` was written without the double quotes 1.0.62 added elsewhere, as if the tag were text. It is text in an HTML `<style>`, but in an `<svg>` or `<math>` a browser reads it as a tag. After an HTML element such as `<p>` or `<img>` a browser takes the rest of the `<svg>` for HTML, and so does this rule.
 
 ### Changed
 
 - **`strict_names=True` refuses less than it did.** What counts is where a name ends up, so an absolute path to a file in the template folder, a `../` that stays in it, and spaces around a name are now accepted.
 
 - **Many spellings of one `load:` path share one template.** With `strict_names` on, `load: ${name}` keeps one compiled template per file, however the data spells the path. It kept one per spelling, so requests could grow the cache without limit.
+
+- **A template name over 4,096 characters is "Template not found"** right away with `strict_names` on, and always in `render_partial()`, `Templates`, `ChameleonEngine` and `ChameleonTemplate`. No system opens a longer path, and a name from a request can be megabytes long.
 
 ### Fixed
 

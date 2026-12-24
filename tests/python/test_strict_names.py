@@ -14,6 +14,7 @@ import importlib.util
 import os
 import subprocess
 import sys
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, Optional
@@ -536,6 +537,48 @@ def test_spellings_in_load_do_not_grow_the_cache(folder: Path) -> None:
         assert page(n=name) == '<i>ok</i>'
     assert len({id(template) for template in loader.registry.values()}) == 1
     # The path from the page's folder, and those with `../templates` before it.
+    assert len(loader.registry) <= 2
+    assert len(loader.__dict__['_rs_files']) == 1
+
+
+def test_a_very_long_name_is_refused_at_once(folder: Path) -> None:
+    # Names can come from a request's body.
+    site(folder, {'l.pt': '<b metal:use-macro="load: ${n}"/>', 'r.pt': '${render_partial(n)}'})
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    templates = chameleon_rs.starlette.Templates(folder)
+    start = time.perf_counter()
+    for name in ('/a' * 500_000, '../' * 300_000 + 'x.pt', './' * 500_000 + 'sub/p.pt', 'é' * 1_000_000):
+        for render in (
+            lambda n: chameleon_rs.fastapi.render('l.pt', n=n),
+            lambda n: chameleon_rs.fastapi.render('r.pt', n=n),
+            chameleon_rs.fastapi.render,
+            templates.get_template,
+        ):
+            with pytest.raises(ValueError, match='^Template not found: ') as info:
+                render(name)
+            if render != templates.get_template:
+                assert len(str(info.value).splitlines()[0]) < 400
+    # 16 of them. The time is mostly for the error's message, which has the variables.
+    assert time.perf_counter() - start < 2
+    assert name not in settings.loader.__dict__.get('_rs_names', {})
+    # The longest that are looked for.
+    start = time.perf_counter()
+    for _ in range(10):
+        with pytest.raises(ValueError, match='strict_names'):
+            chameleon_rs.fastapi.render('/a' * 2048)
+    assert time.perf_counter() - start < 2
+
+
+def test_dot_dots_past_the_root_do_not_grow_the_cache(folder: Path) -> None:
+    site(folder, {'a/l.pt': '<b metal:use-macro="load: ${n}"/>', 'ok.pt': '<i>ok</i>'})
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a/l.pt']
+    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    drive, rest = os.path.splitdrive(str(folder / 'ok.pt'))
+    for i in range(600):
+        assert page(n='../' * (len(folder.parts) + i) + rest[1:]) == '<i>ok</i>', drive
     assert len(loader.registry) <= 2
     assert len(loader.__dict__['_rs_files']) == 1
 
