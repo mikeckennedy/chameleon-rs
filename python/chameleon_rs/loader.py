@@ -148,7 +148,8 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
     template = loader.registry.get(key)
     if template is not None:
         return template
-    path = os.path.abspath(find_inside(spec, loader.search_path, loader.kwargs[INSIDE]))
+    path, as_written = find_inside(spec, loader.search_path, loader.kwargs[INSIDE])
+    path = os.path.abspath(path)
     # By path, ignoring case and Unicode form.
     files = loader.__dict__.setdefault('_rs_files', Registry())
     folded = (fold(path), *args)
@@ -167,8 +168,9 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
         first = files.setdefault(folded, template)
         if first.filename == path:
             template = first
-    if climbs_out(key[0], loader.search_path):
-        # `../` past the filesystem's root changes nothing: any number of them is this file.
+    if not as_written or climbs_out(key[0], loader.search_path):
+        # Found again each time, too: `../` past the filesystem's root changes nothing, so any
+        # number of them is this file.
         return template
     if len(loader.registry) >= FILES_LIMIT:
         # The templates themselves are in `files`.
@@ -192,11 +194,12 @@ def is_same_file(first: str, second: str) -> bool:
         return False
 
 
-def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) -> str:
+def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) -> tuple[str, bool]:
     """The file ``spec`` names, from the folders of ``search_path`` in order, if it is in a
     template folder (``inside``, the search path's own, or a configured one):
-    ``../shared/layout.pt`` is fine from its ``pages`` folder."""
-    from chameleon_rs._files import in_templates, is_package, loaded_path
+    ``../shared/layout.pt`` is fine from its ``pages`` folder. And whether that is its path as
+    written, not another one of the same file (``loaded_path``)."""
+    from chameleon_rs._files import in_any, is_package, loaded_path, template_folders
 
     outside = bool(spec)
     if spec and not is_package(spec):
@@ -207,10 +210,12 @@ def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) 
             # Normalized, and loaded as such: after a symlink the filesystem's `..` is another
             # folder than the path's.
             path = os.path.normpath(os.path.join(folder, spec))
-            if in_templates(path, roots):
+            within = next((folders for folders in template_folders(roots) if in_any(path, folders)), None)
+            if within is not None:
                 outside = False
-                if os.path.exists(path):
-                    return loaded_path(path, roots)
+                found = loaded_path(path, within) if os.path.exists(path) else None
+                if found is not None:
+                    return found, found == path
     raise not_found(spec, outside)
 
 

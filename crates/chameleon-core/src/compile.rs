@@ -347,7 +347,13 @@ impl<'a> Lower<'a> {
         let msgid = self.intern(implicit.msgid.as_bytes())?;
         let keys = implicit.keys.iter().map(|k| self.intern(k.as_bytes())).collect::<LResult<_>>()?;
         let info = index(self.tables.interp_translates.len())?;
-        self.tables.interp_translates.push(InterpTranslateInfo { msgid, keys, mapping: implicit.mapping, attr });
+        self.tables.interp_translates.push(InterpTranslateInfo {
+            msgid,
+            keys,
+            mapping: implicit.mapping,
+            attr,
+            esc: i.escape,
+        });
         self.op(Op::InterpTranslate { info, cached })?;
         Ok(())
     }
@@ -680,12 +686,12 @@ impl<'a> Lower<'a> {
                 }
                 return Ok(());
             }
-            AttrValue::Translate { msgid, value } => {
+            AttrValue::Translate { msgid, value, quote } => {
                 let attr = self.attr_info(name, prefix, suffix, default, filters)?;
                 self.tr_value(value, name, default)?;
                 let msgid = msgid.as_ref().map(|m| self.intern(m.as_bytes())).transpose()?;
                 let info = index(self.tables.attr_translates.len())?;
-                self.tables.attr_translates.push(AttrTranslateInfo { attr, msgid });
+                self.tables.attr_translates.push(AttrTranslateInfo { attr, msgid, esc: Escape::Attr(*quote) });
                 self.op(Op::AttrTranslate { info, cached })?;
                 return Ok(());
             }

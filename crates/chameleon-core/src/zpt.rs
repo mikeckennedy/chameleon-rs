@@ -62,11 +62,10 @@ pub(crate) fn build(src: &str, items: &[Item], options: &Options) -> Result<Tree
         whitespace: "\n".to_owned(),
         switches: Vec::new(),
         use_macro: Vec::new(),
-        slot_places: Vec::new(),
         interpolation: vec![true],
-        place: Place { markup: Markup::Html, raw_text: false },
-        nested: Place { markup: Markup::Html, raw_text: false },
-        left: Left::No,
+        raw_text: false,
+        foreign: false,
+        left_open: false,
         macros: Vec::new(),
         registrations: 0,
         tree: Tree::default(),
@@ -95,17 +94,18 @@ struct Builder<'a> {
     switches: Vec<Option<Value>>,
     /// `_use_macro`: the slot list of each open `use-macro` / `extend-macro` element.
     use_macro: Vec<SlotsId>,
-    /// For each of those, the place of what fills its slots.
-    slot_places: Vec<Place>,
     /// `_interpolation`: whether `${...}` is interpolated in text (`meta:interpolation`).
     interpolation: Vec<bool>,
-    /// What a browser takes the elements here for.
-    place: Place,
-    /// The same by the open elements alone, whatever an element before this one ended.
-    nested: Place,
-    /// Whether an element before this one, inside the current one, ended the `<svg>` or `<math>`
-    /// around both: what follows is HTML then, up to an element that already held HTML.
-    left: Left,
+    /// Inside a `<script>` or `<style>`, where a tag is text to a browser: its unquoted
+    /// attributes stay unquoted (see [`delimiters`]).
+    raw_text: bool,
+    /// Inside an `<svg>` or `<math>`, where a browser reads the tags in a `<script>` or `<style>`
+    /// as tags. Mostly: there can be HTML inside one too, and either may end where the
+    /// template doesn't say. So an unquoted value in both is written to be safe in a tag
+    /// and in a string ([`Quote::Encoded`]).
+    foreign: bool,
+    /// An `<svg>` or `<math>` had no end tag: it may go on to the end of the page.
+    left_open: bool,
     /// `_macros`, in dictionary order: the first name token, the body, and which
     /// registration the body belongs to. Chameleon assigns `_macros[name] = slot` before
     /// visiting the element's children, so the *last registration* wins even when it is
@@ -378,11 +378,7 @@ impl Builder<'_> {
         };
         let use_macro = nonempty_clause(&ns, METAL_NS, "use-macro");
         let extend = use_macro.is_none();
-        let macro_clause = use_macro.or_else(|| nonempty_clause(&ns, METAL_NS, "extend-macro"));
-        let (outer_place, outer_nested) = (self.place, self.nested);
-        self.start_apart(&ns);
-        let (own_place, own_nested) = (self.place, self.nested);
-        let (shape, static_attrs) = match macro_clause {
+        let (shape, static_attrs) = match use_macro.or_else(|| nonempty_clause(&ns, METAL_NS, "extend-macro")) {
             Some(clause) => (Shape::Macro(self.macro_call(clause, extend)), Vec::new()),
             None => self.tag(start, end, &ns, &attrs, translate)?,
         };
@@ -409,23 +405,13 @@ impl Builder<'_> {
         let on_error = self.on_error(&ns, start, &shape, translate);
         let interpolation = self.interpolation_setting(&ns)?;
         self.interpolation.push(interpolation);
-        let outer_left = std::mem::take(&mut self.left);
-        let written = Written::of(start, &ns);
-        let computed = clause(&ns, TAL_NS, "attributes").is_some() || clause(&ns, I18N_NS, "attributes").is_some();
-        self.place = own_place.enter(start, self.src, computed, written);
-        self.nested = own_nested.enter(start, self.src, computed, written);
-        if clause(&ns, TAL_NS, "repeat").is_some() && !self.place.markup.holds_html() {
-            // What ends the `<svg>` in one round has ended it for the next.
-            self.place.markup = Markup::Foreign;
-        }
-        if matches!(shape, Shape::Macro(_)) {
-            // The macro's element is written, not this one, and of what is in it only what fills a slot.
-            let mut place = self.place.or(self.nested);
-            place.markup = place.markup.or(own_place.markup).or(own_nested.markup);
-            (self.place, self.nested) = (place, place);
-            if let Some(slots) = self.slot_places.last_mut() {
-                *slots = place;
-            }
+        let outer_raw_text = self.raw_text;
+        let outer_foreign = self.foreign;
+        let tag_name = start.name.text(self.src);
+        self.raw_text |= is_raw_text(tag_name);
+        if is_foreign(tag_name) {
+            self.foreign = true;
+            self.left_open |= end.is_none() && !start.suffix.is_some_and(|s| s.text(self.src).ends_with("/>"));
         }
 
         let mut body = Vec::with_capacity(children.len());
@@ -437,14 +423,12 @@ impl Builder<'_> {
 
         self.switches.pop();
         self.interpolation.pop();
-        let left = left_by(own_place.markup, start, self.src, computed, written, &ns, self.left);
-        (self.place, self.nested) = (outer_place.after(left), outer_nested);
-        self.left = outer_left.max(left);
+        self.raw_text = outer_raw_text;
+        self.foreign = outer_foreign || self.left_open;
         if matches!(&shape, Shape::Macro(m) if !m.extend) {
             // Chameleon pops only for `use-macro`: an `extend-macro` element's slot list
             // stays on the stack.
             self.use_macro.pop();
-            self.slot_places.pop();
         }
 
         let mut node = wrappers.wrap(shape.into_node(body));
@@ -470,32 +454,11 @@ impl Builder<'_> {
         Ok(node)
     }
 
-    /// The place of an element that is written somewhere else than here, or without what comes
-    /// before it: a macro's body, what fills a slot, and an `i18n:name`, which a translation may
-    /// use without the others.
-    fn start_apart(&mut self, ns: &[NsEntry]) {
-        let fills = clause(ns, METAL_NS, "fill-slot").is_some();
-        if !fills && clause(ns, METAL_NS, "define-macro").is_none() && clause(ns, I18N_NS, "name").is_none() {
-            return;
-        }
-        let mut place = self.place.or(self.nested);
-        // The elements between the call and the slot aren't written. `macro_call` has not run yet.
-        if fills && let Some(slot) = self.slot_places.last() {
-            place = place.or(*slot);
-        }
-        if !place.markup.holds_html() {
-            // An SVG macro can be used in a `<math>`, where a `<title>` holds no HTML.
-            place.markup = Markup::Foreign;
-        }
-        (self.place, self.nested) = (place, place);
-    }
-
     /// `metal:use-macro` or `metal:extend-macro` (`extend`): opens the call's slot list.
     fn macro_call(&mut self, clause: Tok, extend: bool) -> UseMacro {
         let slots = SlotsId(u32::try_from(self.tree.slot_lists.len()).unwrap_or(u32::MAX));
         self.tree.slot_lists.push(Vec::new());
         self.use_macro.push(slots);
-        self.slot_places.push(self.place); // `visit_element` sets it, in the element
         let macroname = clause.text.rsplit('/').next().unwrap_or_default().to_owned();
         UseMacro { expr: self.value(clause), slots, extend, macroname }
     }
@@ -722,10 +685,10 @@ impl Builder<'_> {
                 .and_then(|n| i18n.iter().find(|(a, _)| a.text == n))
                 .map(|(_, m)| m.as_ref().map(|m| m.text.clone()));
             let computed = p.expr.is_some() || msgid.is_some() || implicit;
-            let Delimiters { eq, quote: quote_text, valueless, unquoted } =
-                delimiters(p, computed, self.place.raw_text);
+            let Delimiters { eq, quote: quote_text, valueless, unquoted } = delimiters(p, computed, self.raw_text);
             let quote = match quote_text {
                 "'" => Quote::Single,
+                "" if self.raw_text && self.foreign => Quote::Encoded,
                 "" => Quote::Unquoted,
                 _ => Quote::Double,
             };
@@ -773,7 +736,7 @@ impl Builder<'_> {
             };
             let Some(name) = name else { continue };
             let value = match msgid {
-                Some(msgid) => AttrValue::Translate { msgid, value: Box::new(value) },
+                Some(msgid) => AttrValue::Translate { msgid, value: Box::new(value), quote },
                 None => value,
             };
             let space = self.trim(Some(&p.space), Span::default())?;
@@ -911,263 +874,20 @@ fn odd_space(eq: &str) -> usize {
     after.trim_start_matches([' ', '\t', '\n', '\x0c', '\r']).len()
 }
 
-/// Whether an element's tag is written.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Written {
-    Never,
-    /// `tal:omit-tag` decides.
-    Maybe,
-    /// Wherever its children are.
-    Always,
-}
-
-impl Written {
-    fn of(tag: &Tag, ns: &[NsEntry]) -> Written {
-        let omit = clause(ns, TAL_NS, "omit-tag");
-        if DROP_NS.contains(&&*tag.namespace.uri) || omit.as_ref().is_some_and(|omit| omit.strip().is_empty()) {
-            Written::Never
-        } else if omit.is_some() {
-            Written::Maybe
-        } else {
-            Written::Always
-        }
-    }
-}
-
-/// Whether a browser has ended an `<svg>` or `<math>` before its end tag.
-#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
-enum Left {
-    #[default]
-    No,
-    /// It depends on the data, a macro or a translation.
-    Maybe,
-    Yes,
-}
-
-/// What a browser takes the elements in some place for.
-#[derive(Clone, Copy)]
-struct Place {
-    markup: Markup,
-    /// Inside a `<script>` or `<style>` of HTML, where a tag is text to a browser: its unquoted
-    /// attributes stay unquoted (see [`delimiters`]).
-    raw_text: bool,
-}
-
-impl Place {
-    /// Inside the element `tag`, which is here.
-    fn enter(mut self, tag: &Tag, src: &str, computed: bool, written: Written) -> Place {
-        let raw_text = self.markup.holds_html() && is_raw_text(tag.name.text(src));
-        let markup = self.markup.inside(tag, src, computed);
-        match written {
-            Written::Never => {}
-            Written::Maybe => self.markup = self.markup.or(markup),
-            Written::Always => {
-                self.markup = markup;
-                self.raw_text |= raw_text;
-            }
-        }
-        self
-    }
-
-    /// After an element that ended the `<svg>` or `<math>` around it, or not.
-    fn after(mut self, left: Left) -> Place {
-        self.markup = match (self.markup, left) {
-            (markup, Left::No) => markup,
-            (markup, _) if markup.holds_html() => markup,
-            (_, Left::Maybe) => Markup::Foreign,
-            // Or it is in an `<mi>`, which goes on.
-            (Markup::Foreign, Left::Yes) => Markup::MathText,
-            (_, Left::Yes) => Markup::Html,
-        };
-        self
-    }
-
-    /// One of two places: a tag is text only if it is in both.
-    fn or(self, other: Place) -> Place {
-        Place { markup: self.markup.or(other.markup), raw_text: self.raw_text && other.raw_text }
-    }
-}
-
-/// What a browser's HTML parser takes the children of an element for (the HTML standard's
-/// "tree construction dispatcher" and its integration points).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Markup {
-    Html,
-    Svg,
-    Math,
-    /// In an `<mi>`, `<mo>`, `<mn>`, `<ms>` or `<mtext>`: HTML, but for two `MathML` elements.
-    MathText,
-    /// In an `<annotation-xml>`: `MathML`, but for an `<svg>`.
-    Annotation,
-    /// It can't be told, but it may be SVG or `MathML`. A value gets its quotes, as there.
-    Foreign,
-}
-
-impl Markup {
-    fn holds_html(self) -> bool {
-        matches!(self, Markup::Html | Markup::MathText)
-    }
-
-    /// One of the two, unknown which.
-    fn or(self, other: Markup) -> Markup {
-        if self == other {
-            self
-        } else if self.holds_html() && other.holds_html() {
-            Markup::MathText
-        } else {
-            Markup::Foreign
-        }
-    }
-
-    /// What the element `tag` holds, which is itself in `self`. An `<svg>` in a `<math>`, or
-    /// the other way round, is only an element of that name. `computed`: `tal:attributes` or a
-    /// translation may remove or replace its attributes.
-    fn inside(self, tag: &Tag, src: &str, computed: bool) -> Markup {
-        let name = tag.name.text(src);
-        let is = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
-        // An `<x:title>` is an unknown element.
-        if name.contains(':') {
-            return self;
-        }
-        if self.holds_html() {
-            return if self == Markup::MathText && is(&["mglyph", "malignmark"]) {
-                Markup::Math
-            } else if is(&["svg"]) {
-                Markup::Svg
-            } else if is(&["math"]) {
-                Markup::Math
-            } else {
-                Markup::Html
-            };
-        }
-        match leaves_foreign_content(tag, src, computed) {
-            Left::Yes => return Markup::Html,
-            Left::Maybe => return Markup::Foreign,
-            Left::No => {}
-        }
-        match self {
-            Markup::Foreign => Markup::Foreign,
-            Markup::Svg if is(&SVG_HOLDS_HTML) => Markup::Html,
-            Markup::Svg => Markup::Svg,
-            Markup::Annotation if is(&["svg"]) => Markup::Svg,
-            _ if is(&MATH_HOLDS_HTML) => Markup::MathText,
-            _ if is(&["annotation-xml"]) => match html_annotation(tag, src, computed) {
-                Some(true) => Markup::Html,
-                Some(false) => Markup::Annotation,
-                None => Markup::Foreign,
-            },
-            _ => Markup::Math,
-        }
-    }
-
-    /// Whether the element `tag`, here, may hold HTML that doesn't end the `<svg>` or `<math>`.
-    fn may_hold_html(self, tag: &Tag, src: &str, computed: bool) -> bool {
-        let name = tag.name.text(src);
-        let is = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
-        self != Markup::Math && self != Markup::Annotation && is(&SVG_HOLDS_HTML)
-            || self != Markup::Svg
-                && (is(&MATH_HOLDS_HTML)
-                    || is(&["annotation-xml"]) && html_annotation(tag, src, computed) != Some(false))
-    }
-}
-
-const SVG_HOLDS_HTML: [&str; 3] = ["foreignObject", "desc", "title"];
-const MATH_HOLDS_HTML: [&str; 5] = ["mi", "mo", "mn", "ms", "mtext"];
-
-/// Whether the `<svg>` or `<math>` around the element `tag` is over after it. `here`: where the
-/// element is. `inner`: whether one of its children ended it, if they are written.
-fn left_by(
-    here: Markup,
-    tag: &Tag,
-    src: &str,
-    computed: bool,
-    written: Written,
-    ns: &[NsEntry],
-    mut inner: Left,
-) -> Left {
-    let has = |namespace, names: &[&str]| names.iter().any(|name| clause(ns, namespace, name).is_some());
-    // Its children may not be written, or not all of them; or it is where their HTML ends.
-    if has(TAL_NS, &["content"])
-        || has(I18N_NS, &["translate"])
-        || written != Written::Never && here.may_hold_html(tag, src, computed)
-    {
-        inner = inner.min(Left::Maybe);
-    }
-    let own = match (here.holds_html(), written) {
-        (true, _) | (_, Written::Never) => Left::No,
-        (false, Written::Maybe) => leaves_foreign_content(tag, src, computed).min(Left::Maybe),
-        (false, Written::Always) => leaves_foreign_content(tag, src, computed),
-    };
-    let left = own.max(inner);
-    if has(METAL_NS, &["use-macro", "extend-macro", "define-slot"]) {
-        // The macro, or what fills the slot, may hold anything.
-        return Left::Maybe;
-    }
-    // Neither may be written here; or it is in an inner `<svg>`, whose end tag may end the outer one
-    // too (`<svg><foreignObject><svg><br/></svg>`).
-    if here.holds_html()
-        || has(TAL_NS, &["condition", "repeat", "case", "replace", "on-error"])
-        || has(METAL_NS, &["define-macro", "fill-slot"])
-        || has(I18N_NS, &["name"])
-    {
-        return left.min(Left::Maybe);
-    }
-    left
-}
-
-/// Whether a browser ends the `<svg>` or `<math>` at this start tag, an HTML element's.
-fn leaves_foreign_content(tag: &Tag, src: &str, computed: bool) -> Left {
-    #[rustfmt::skip]
-    const HTML: [&str; 44] = [
-        "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1",
-        "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol",
-        "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul",
-        "var",
-    ];
-    let name = tag.name.text(src);
-    if HTML.iter().any(|n| name.eq_ignore_ascii_case(n)) {
-        return Left::Yes;
-    }
-    if !name.eq_ignore_ascii_case("font") {
-        return Left::No;
-    }
-    // A `<font>` with one of its HTML attributes.
-    let is_written = |attr| attribute(tag, src, attr).is_some();
-    let may_be = |attr| tag.attrs.iter().any(|a| a.name.text(src).eq_ignore_ascii_case(attr));
-    if !computed && ["color", "face", "size"].into_iter().any(is_written) {
-        Left::Yes
-    } else if computed || ["color", "face", "size"].into_iter().any(may_be) {
-        Left::Maybe
-    } else {
-        Left::No
-    }
-}
-
-/// The value of an attribute that is written as it is in the source (`${None}` removes one).
-fn attribute<'s>(tag: &Tag, src: &'s str, name: &str) -> Option<&'s str> {
-    let found = tag.attrs.iter().find(|a| a.name.text(src).eq_ignore_ascii_case(name))?;
-    Some(found.value.text(src)).filter(|value| !value.contains('$'))
-}
-
-/// Whether an `<annotation-xml>` says its content is HTML; `None` if that can't be told.
-fn html_annotation(tag: &Tag, src: &str, computed: bool) -> Option<bool> {
-    let given = tag.attrs.iter().any(|a| a.name.text(src).eq_ignore_ascii_case("encoding"));
-    if !given && !computed {
-        return Some(false);
-    }
-    // An entity could spell either.
-    let encoding = attribute(tag, src, "encoding").filter(|e| !computed && !e.contains('&'))?;
-    Some(encoding.eq_ignore_ascii_case("text/html") || encoding.eq_ignore_ascii_case("application/xhtml+xml"))
-}
-
 /// Whether the text of an element with this tag name is not markup to a browser. It is in a
 /// `<metal:style>` (which isn't written) or an `<x:script>` (an unknown element).
 fn is_raw_text(tag: &str) -> bool {
     tag.eq_ignore_ascii_case("script") || tag.eq_ignore_ascii_case("style")
 }
 
+/// Whether a browser reads what is in an element with this tag name by XML's rules, where a
+/// `<style>` can hold tags.
+fn is_foreign(tag: &str) -> bool {
+    tag.eq_ignore_ascii_case("svg") || tag.eq_ignore_ascii_case("math")
+}
+
 /// `computed`: its value comes from `tal:attributes` or a translation. `raw_text`: the tag is
-/// inside a `<script>` or `<style>` of HTML.
+/// inside a `<script>` or `<style>`.
 fn delimiters(p: &Prepared, computed: bool, raw_text: bool) -> Delimiters<'_> {
     // A valueless attribute (`<input disabled>`) given a value by `tal:attributes` or a
     // translation is written as an added one is, `="..."`; Chameleon keeps its empty

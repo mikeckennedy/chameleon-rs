@@ -601,7 +601,7 @@ def test_paths_through_links_do_not_grow_the_cache(folder: Path) -> None:
         path = '/'.join('r1' if i >> bit & 1 else 'r2' for bit in range(10))
         assert page(n=f'{folder.parent}/{path}/{folder.name}/sub/ok.pt') == '<i>in</i>'
     assert len(loader.__dict__['_rs_files']) == 1
-    assert len({id(template) for template in loader.registry.values()}) == 1
+    assert not loader.registry
 
 
 def test_a_link_in_the_folder_keeps_its_own_path(folder: Path) -> None:
@@ -618,6 +618,38 @@ def test_a_link_in_the_folder_keeps_its_own_path(folder: Path) -> None:
     page = settings.loader['a.pt']
     assert page(n='page.pt') == '<i>top</i>'
     assert page(n='sub/page.pt') == '<i>sub</i>'
+    # Also by another name of the folder.
+    (folder.parent / 'alias').symlink_to(folder, target_is_directory=True)
+    names = ['alias', 'TEMPLATES'] if (folder.parent / 'TEMPLATES').exists() else ['alias']
+    for name in names:
+        assert page(n=str(folder.parent / name / 'sub' / 'page.pt')) == '<i>sub</i>'
+    # By a link to the file itself, it is the file it leads to.
+    (folder.parent / 'link.pt').symlink_to(folder / 'sub' / 'in.pt')
+    assert page(n=str(folder.parent / 'link.pt')) == '<i>sub</i>'
+
+
+def test_a_path_that_leaves_the_folder_while_it_is_looked_up(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    site(folder, {'a.pt': '<b metal:use-macro="load: ${n}"/>', 'ok.pt': '<i>ok</i>'})
+    site(folder.parent / 'secret', {'ok.pt': '<i>secret</i>'})
+    flip = folder.parent / 'flip'
+    try:
+        flip.symlink_to(folder, target_is_directory=True)
+    except OSError:
+        pytest.skip('no symlinks here')
+    in_any = chameleon_rs._files.in_any
+
+    def in_any_then_flip(path: str, folders: list[str]) -> bool:
+        found = in_any(path, folders)
+        flip.unlink()
+        flip.symlink_to(folder.parent / 'secret', target_is_directory=True)
+        return found
+
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    monkeypatch.setattr(chameleon_rs._files, 'in_any', in_any_then_flip)
+    with pytest.raises(ValueError, match='^Template not found: '):
+        page(n=str(flip / 'ok.pt'))
 
 
 def test_a_loader_starts_over_when_it_is_full(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:

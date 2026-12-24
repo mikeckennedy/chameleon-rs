@@ -888,7 +888,7 @@ fn execute_rare<R: Runtime>(
             };
             let msgid = t.msgid.map(|m| program.text_str(m));
             let value = rt.translate(Translation::Attr { msgid, value }).map_err(rt_err)?;
-            write_attr(program, st, rt, a, value, Stage::Format, cached)?;
+            write_attr(program, st, rt, a, value, t.esc, cached)?;
         }
         Op::InterpTranslate { info, cached } => {
             let t = program.tables.interp_translates.get(info as usize).ok_or(VmError::Internal("bad translation"))?;
@@ -906,7 +906,7 @@ fn execute_rare<R: Runtime>(
                 Some(attr) => {
                     let a = program.tables.attrs.get(attr as usize).ok_or(VmError::Internal("bad attribute"))?;
                     let value = rt.convert_value(value).map_err(rt_err)?;
-                    write_attr(program, st, rt, a, value, Stage::Format, cached)?;
+                    write_attr(program, st, rt, a, value, t.esc, cached)?;
                 }
                 None => {
                     rt.emit(value, Escape::Structure, Stage::Content, &mut st.out).map_err(rt_err)?;
@@ -935,12 +935,12 @@ fn write_attr<R: Runtime>(
     rt: &mut R,
     a: &AttrInfo,
     value: Val<R>,
-    stage: Stage,
+    esc: Escape,
     cached: u32,
 ) -> Result<(), VmError<Err<R>>> {
     let mark = st.out.mark();
     st.out.push(text(program, a.prefix)?);
-    if rt.emit(value, Escape::Structure, stage, &mut st.out).map_err(VmError::Runtime)? == Emitted::Nothing
+    if rt.emit(value, esc, Stage::Format, &mut st.out).map_err(VmError::Runtime)? == Emitted::Nothing
         || filtered(program, st, rt, program.text_str(a.name), a.filters, cached)?
     {
         st.out.truncate(mark);

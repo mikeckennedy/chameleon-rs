@@ -4,7 +4,7 @@
 
 //! Output escaping contexts and Chameleon's exact escaping rule.
 
-use crate::output::Output;
+use crate::output::{Mark, Output};
 
 /// The quote character around an attribute value in the output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -17,6 +17,10 @@ pub enum Quote {
     /// replaced, since the tag is usually in a string of the script. (Elsewhere a computed
     /// value is always written in quotes.)
     Unquoted,
+    /// None, in a `<script>` or `<style>` in an `<svg>`: the tag may be one to the browser, or be
+    /// in a string of the script. Escaped as `Unquoted`, and then [`encode_unquoted`] replaces
+    /// what could end either.
+    Encoded,
 }
 
 impl Quote {
@@ -25,7 +29,7 @@ impl Quote {
         match self {
             Self::Double => "\"",
             Self::Single => "'",
-            Self::Unquoted => "",
+            Self::Unquoted | Self::Encoded => "",
         }
     }
 }
@@ -150,7 +154,7 @@ pub fn escape_into(s: &[u8], esc: Escape, out: &mut Output) {
         Escape::Content => (&PLAIN_TABLE, None),
         Escape::Attr(Quote::Double) => (&DOUBLE_TABLE, Some(b'"')),
         Escape::Attr(Quote::Single) => (&SINGLE_TABLE, Some(b'\'')),
-        Escape::Attr(Quote::Unquoted) => {
+        Escape::Attr(Quote::Unquoted | Quote::Encoded) => {
             escape_both_quotes(s, out);
             return;
         }
@@ -180,6 +184,37 @@ fn escape_both_quotes(mut s: &[u8], out: &mut Output) {
         s = &s[i + 1..];
     }
     out.push(s);
+}
+
+/// Replaces the characters written since `mark` that could end an unquoted attribute value or a
+/// string of a script with character references. An `&` stays: the value is already escaped,
+/// or is markup. So doing it twice changes nothing.
+pub fn encode_unquoted(out: &mut Output, mark: Mark) {
+    let value = out.take_since(mark);
+    let mut last = 0;
+    for (i, b) in value.iter().enumerate() {
+        let reference: &[u8] = match b {
+            b'\t' => b"&#9;",
+            b'\n' => b"&#10;",
+            b'\x0c' => b"&#12;",
+            b'\r' => b"&#13;",
+            b' ' => b"&#32;",
+            b'"' => b"&#34;",
+            b'$' => b"&#36;",
+            b'\'' => b"&#39;",
+            b'/' => b"&#47;",
+            b'<' => b"&#60;",
+            b'=' => b"&#61;",
+            b'>' => b"&#62;",
+            b'\\' => b"&#92;",
+            b'`' => b"&#96;",
+            _ => continue,
+        };
+        out.push(&value[last..i]);
+        out.push(reference);
+        last = i + 1;
+    }
+    out.push(&value[last..]);
 }
 
 /// Bytes of `word` that `table` replaces: `&<>` and the context's `extra` character.
@@ -311,5 +346,18 @@ mod tests {
         assert_eq!(esc("a&'\"b", Escape::Attr(Quote::Single)), "a&amp;&#39;\"b");
         assert_eq!(esc("<a&'\"b\0>", Escape::Attr(Quote::Unquoted)), "&lt;a&amp;&#39;&quot;b\0&gt;");
         assert_eq!(esc("a b", Escape::Attr(Quote::Unquoted)), "a b");
+    }
+
+    #[test]
+    fn an_encoded_value_cannot_end_a_value_or_a_string() {
+        let mut out = Output::default();
+        out.push(b"title= ");
+        let mark = out.mark();
+        escape_into("a \t\n\x0c\r\"'`=<>&\\$/\u{e9}".as_bytes(), Escape::Attr(Quote::Encoded), &mut out);
+        encode_unquoted(&mut out, mark);
+        let once = "title= a&#32;&#9;&#10;&#12;&#13;&quot;&#39;&#96;&#61;&lt;&gt;&amp;&#92;&#36;&#47;\u{e9}";
+        assert_eq!(std::str::from_utf8(out.as_bytes()).unwrap(), once);
+        encode_unquoted(&mut out, mark);
+        assert_eq!(std::str::from_utf8(out.as_bytes()).unwrap(), once);
     }
 }
