@@ -116,15 +116,14 @@ def in_any(path: str, folders: list[str]) -> bool:
 def in_other_case(path: str, root: str) -> bool:
     """Whether ``path`` is in ``root`` spelled in another case or Unicode form, on a filesystem
     that ignores them (both are resolved paths)."""
-    wanted = fold(root)
-    while len(path) > 1 and path != os.path.dirname(path):
-        if fold(path) == wanted:
-            try:
-                return os.path.samefile(path, root)
-            except OSError:
-                return False
-        path = os.path.dirname(path)
-    return False
+    # The one folder above `path` as deep as `root`.
+    path = os.sep.join(path.split(os.sep)[: root.count(os.sep) + 1])
+    if fold(path) != fold(root):
+        return False
+    try:
+        return os.path.samefile(path, root)
+    except OSError:
+        return False
 
 
 def fold(path: str) -> str:
@@ -144,6 +143,20 @@ def path_key(path: str) -> str:
     """A path as comparisons see it: absolute, normalized, case-folded where the platform
     folds (Windows), and with a leading `//` as `/`, as `commonpath` gives it."""
     return os.path.commonpath([os.path.normcase(os.path.abspath(path))])
+
+
+# The longest template name, in characters, that is looked for or remembered: past the longest path
+# systems open. Names can come from requests, which may be megabytes long.
+NAME_LENGTH = 4096
+
+
+def too_long(name: str) -> bool:
+    return len(name) > NAME_LENGTH
+
+
+def shown(name: str) -> str:
+    """``name`` for an error message."""
+    return f'{name[:200]}... ({len(name)} characters)' if too_long(name) else name
 
 
 def one_spelling(template_file: str) -> str:

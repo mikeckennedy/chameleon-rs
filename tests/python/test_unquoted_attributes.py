@@ -313,6 +313,49 @@ def test_html_inside_an_svg_is_html_again(source: str) -> None:
     assert '"<a href=ab>"' in chameleon_rs.PageTemplate(source.replace('{}', '"<a href=${v}>"'))(v='ab')
 
 
+@pytest.mark.parametrize(
+    'before',
+    [
+        '<svg><p>x</p>',
+        '<svg><br/>',
+        '<svg><br>',
+        '<svg><g><img/></g>',
+        '<svg><g><metal:x><sup>2</sup></metal:x><rect/></g>',
+        '<svg><font color="red">x</font>',
+        '<math><mrow><span>x</span></mrow>',
+        '<math><annotation-xml><svg><p/></svg></annotation-xml>',
+        '<svg><g tal:omit-tag=""><p/></g>',
+    ],
+)
+def test_after_an_html_element_an_svg_is_over(before: str) -> None:
+    """A browser reads what follows as HTML, so quotes would end the script's string."""
+    end = '</math>' if before.startswith('<math>') else '</svg>'
+    source = f'{before}<script>var s = "<a title=${{v}}>x</a>";</script>{end}'
+    assert '"<a title=;alert(1)//>x</a>"' in chameleon_rs.PageTemplate(source)(v=';alert(1)//')
+
+
+@pytest.mark.parametrize(
+    'before',
+    [
+        # HTML ends where it is expected: the SVG goes on.
+        '<svg><foreignObject><p>x</p></foreignObject>',
+        '<svg><title><b>x</b></title>',
+        '<svg><foreignObject><svg><p/></svg></foreignObject>',
+        # The element may not be written.
+        '<svg><p tal:condition="False">x</p>',
+        '<svg><g tal:condition="False"><p>x</p></g>',
+        '<svg><p tal:repeat="i ()">x</p>',
+        '<svg><p tal:replace="nothing">x</p>',
+        '<svg><p tal:omit-tag="True">x</p>',
+        '<svg><p tal:omit-tag="">x</p>',
+        '<svg><g tal:content="nothing"><p>x</p></g>',
+    ],
+)
+def test_an_svg_goes_on_after_html_it_holds(before: str) -> None:
+    source = f'{before}<style><a title=${{v}}>x</a></style></svg>'
+    assert '<a title="x onmouseover=alert(1)">' in chameleon_rs.PageTemplate(source)(v='x onmouseover=alert(1)')
+
+
 def test_script_is_where_the_tag_is_written() -> None:
     """Not where a slot or a macro puts it (docs-source/user_guide/security.qmd)."""
     layout = chameleon_rs.PageTemplate('<script metal:define-macro="m"><metal:s define-slot="js"/></script>')

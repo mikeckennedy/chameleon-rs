@@ -131,9 +131,11 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
 
     A path may come from request data, so the registry keeps one entry per path, not per
     spelling (``./a//b.pt``), and one template per file where case doesn't matter."""
-    from chameleon_rs._files import fold
+    from chameleon_rs._files import fold, too_long
 
     spec = os.fspath(spec).strip()
+    if too_long(spec):
+        raise not_found(spec)
     if loader.default_extension is not None and '.' not in spec:
         spec += loader.default_extension
     key = (os.path.normpath(spec), *args)
@@ -157,7 +159,19 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
         first = files.setdefault(folded, template)
         if first.filename == path:
             template = first
+    if climbs_out(key[0], loader.search_path):
+        # `../` past the filesystem's root changes nothing: any number of them is this file.
+        return template
     return loader.registry.setdefault(key, template)
+
+
+def climbs_out(name: str, search_path: Iterable[str]) -> bool:
+    """Whether the normalized ``name`` starts with more ``..`` than any folder is deep."""
+    if not name.startswith(os.pardir):
+        return False
+    pieces = name.split(os.sep)
+    ups = next((i for i, piece in enumerate(pieces) if piece != os.pardir), len(pieces))
+    return ups > max((os.path.abspath(folder).count(os.sep) for folder in search_path), default=0)
 
 
 def is_same_file(first: str, second: str) -> bool:
@@ -193,8 +207,10 @@ def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...], 
 def not_found(spec: str, outside: bool = False) -> ValueError:
     """The error for a template there is none of, or that ``strict_names`` refuses."""
     # `_views.is_not_found` knows it by its start.
+    from chameleon_rs._files import shown
+
     why = ' It is outside the template folder, and strict_names is on.' if outside else ''
-    return ValueError(f'Template not found: {spec}.{why}')
+    return ValueError(f'Template not found: {shown(spec)}.{why}')
 
 
 class TemplateLoader:

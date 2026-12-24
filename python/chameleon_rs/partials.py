@@ -57,6 +57,8 @@ from chameleon_rs._files import (
     one_spelling,
     remembered_spelling,
     search_folders,
+    shown,
+    too_long,
 )
 from chameleon_rs.loader import INSIDE
 from chameleon_rs.web import TemplateError
@@ -265,6 +267,8 @@ GLOBAL_CACHE: dict[str, tuple[tuple[int, bool, bool], Any, Optional[tuple[str, O
 def find_template(caller: Any, template_file: str) -> tuple[Any, str]:
     """The template for ``template_file``, and the path it was found as."""
     spec = template_file.strip()
+    if too_long(spec):
+        raise not_found(spec)
     name = one_spelling(spec)
     settings, search, owner = lookup_settings(caller)
     if settings is not None:
@@ -318,7 +322,7 @@ def own_builtins(caller: Any, settings: _settings.Settings) -> bool:
 
 def not_found(spec: str) -> ValueError:
     # The loader's own error for a missing file.
-    return ValueError(f'Template not found: {spec}.')
+    return ValueError(f'Template not found: {shown(spec)}.')
 
 
 # Templates found on a caller's search path or folders (`partial_search='caller'`), shared by

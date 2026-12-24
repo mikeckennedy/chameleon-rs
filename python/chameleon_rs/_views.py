@@ -31,6 +31,7 @@ from chameleon_rs._files import (
     one_spelling,
     remembered_spelling,
     stat_identity,
+    too_long,
 )
 from chameleon_rs.config import STRICT_NAMES
 from chameleon_rs.loader import INSIDE, import_package_resource, not_found, search_paths
@@ -163,6 +164,8 @@ class Integration:
         if settings.strict_names and isinstance(template_file, str):
             # The loader checks too, but by then `view_spelling` would remember the name.
             spec, folder = template_file.strip(), settings.template_folder
+            if too_long(spec):
+                raise not_found(spec)
             path = os.path.normpath(os.path.join(folder, spec))
             if is_package(spec) or not in_any(path, [folder, *configured_folders(None)]):
                 raise not_found(spec, outside=True)
@@ -365,6 +368,7 @@ def outside_folder(name: object) -> bool:
     spec = name if isinstance(name, str) else ''
     return (
         not spec
+        or too_long(spec)
         or spec != spec.strip()
         or spec.startswith('/')
         or os.path.isabs(spec)
@@ -506,6 +510,8 @@ def view_spelling(loader: Any, name: Any, normalize: bool) -> Any:
     found = spelling(loader, one_spelling(spec) if normalize else spec)
     if found is None:
         return name
+    if too_long(name):
+        return found
     names = loader.__dict__.setdefault('_rs_names', {})
     if len(names) >= NAMES_LIMIT:
         names.clear()
