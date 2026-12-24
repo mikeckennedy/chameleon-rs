@@ -126,11 +126,17 @@ class Registry(dict[tuple[Any, ...], Any]):
 INSIDE = '_rs_inside'
 
 
+# How many templates one loader keeps when names may come from requests, and how many names: more
+# than a site has. A link in the folder that leads back up gives its files paths without end.
+FILES_LIMIT = 4096
+
+
 def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[str], *args: Any, **kwargs: Any) -> Any:
     """``TemplateLoader.load`` when templates load only from the template folder (``INSIDE``).
 
     A path may come from request data, so the registry keeps one entry per path, not per
-    spelling (``./a//b.pt``), and one template per file where case doesn't matter."""
+    spelling (``./a//b.pt``), and one template per file where case doesn't matter. Both start
+    over when they are full."""
     from chameleon_rs._files import fold, too_long
 
     spec = os.fspath(spec).strip()
@@ -156,12 +162,17 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
         template = func(loader, path, *args, **kwargs)
         if is_missing(template):
             return template
+        if len(files) >= FILES_LIMIT:
+            files.clear()
         first = files.setdefault(folded, template)
         if first.filename == path:
             template = first
     if climbs_out(key[0], loader.search_path):
         # `../` past the filesystem's root changes nothing: any number of them is this file.
         return template
+    if len(loader.registry) >= FILES_LIMIT:
+        # The templates themselves are in `files`.
+        loader.registry.clear()
     return loader.registry.setdefault(key, template)
 
 
@@ -185,7 +196,7 @@ def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) 
     """The file ``spec`` names, from the folders of ``search_path`` in order, if it is in a
     template folder (``inside``, the search path's own, or a configured one):
     ``../shared/layout.pt`` is fine from its ``pages`` folder."""
-    from chameleon_rs._files import in_templates, is_package
+    from chameleon_rs._files import in_templates, is_package, loaded_path
 
     outside = bool(spec)
     if spec and not is_package(spec):
@@ -199,7 +210,7 @@ def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) 
             if in_templates(path, roots):
                 outside = False
                 if os.path.exists(path):
-                    return path
+                    return loaded_path(path, roots)
     raise not_found(spec, outside)
 
 

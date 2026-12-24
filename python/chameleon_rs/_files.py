@@ -109,6 +109,16 @@ def in_any(path: str, folders: list[str]) -> bool:
     return any(is_inside(path, root) or in_other_case(path, root) for root in map(os.path.realpath, folders))
 
 
+def loaded_path(path: str, roots: Iterable[str]) -> str:
+    """The path to load ``path`` by, which is in a template folder (``in_templates`` of ``roots``):
+    its real path if it isn't in one as written. Through links to a folder further up a file has
+    paths without end (``/proc/self/root/proc/self/root/...`` on Linux)."""
+    own = [folder for folders in list(OWN_FOLDERS) for folder in folders]
+    if any(is_inside(path, folder) for folder in [*roots, *configured_folders(None), *own]):
+        return path
+    return os.path.realpath(path)
+
+
 def in_other_case(path: str, root: str) -> bool:
     """Whether ``path`` is in ``root`` spelled in another case or Unicode form, on a filesystem
     that ignores them (both are resolved paths)."""

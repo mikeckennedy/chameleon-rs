@@ -340,7 +340,6 @@ def test_after_an_html_element_an_svg_is_over(before: str) -> None:
         # HTML ends where it is expected: the SVG goes on.
         '<svg><foreignObject><p>x</p></foreignObject>',
         '<svg><title><b>x</b></title>',
-        '<svg><foreignObject><svg><p/></svg></foreignObject>',
         # The element may not be written.
         '<svg><p tal:condition="False">x</p>',
         '<svg><g tal:condition="False"><p>x</p></g>',
@@ -349,11 +348,68 @@ def test_after_an_html_element_an_svg_is_over(before: str) -> None:
         '<svg><p tal:omit-tag="True">x</p>',
         '<svg><p tal:omit-tag="">x</p>',
         '<svg><g tal:content="nothing"><p>x</p></g>',
+        '<svg><g tal:on-error="nothing"><p/>${1/0}</g>',
+        '<svg><p tal:on-error="nothing">${1/0}</p>',
+        '<svg><g tal:switch="1"><g tal:case="2"><p/></g></g>',
+        '<svg><g i18n:translate=""><b i18n:name="n">x</b></g>',
+        # What holds it may be an element whose HTML ends with it.
+        '<svg><foreignObject tal:omit-tag="False"><p>x</p></foreignObject>',
+        '<svg><title tal:omit-tag="False"><b>x</b></title>',
+        '<math><mi tal:omit-tag="False"><b>x</b></mi>',
+        '<math><annotation-xml encoding="${html}"><p>x</p></annotation-xml>',
+        '<math><annotation-xml encoding="text&#47;html"><p>x</p></annotation-xml>',
+        '<math><annotation-xml tal:attributes="encoding html"><p>x</p></annotation-xml>',
+        # It can't be told: a macro and a slot may hold anything, and the inner `</svg>` ends the outer
+        # one if it is still open.
+        '<svg metal:define-macro="m"><g metal:define-slot="s"><p/></g>',
+        '<svg><g metal:define-macro="m"><p/></g>',
+        '<svg><foreignObject><svg><br/></svg></foreignObject>',
+        # An `<svg>` in a `<math>` is only an element of that name, and so is its `<title>`'s HTML.
+        '<svg><p tal:condition="True"/><math><title><style><a title=${v}>x</a></style></title></math>',
+        '<svg><g tal:repeat="i (1, 2)"><math><title><style><a title=${v}>x</a></style></title></math><p/></g>',
     ],
 )
-def test_an_svg_goes_on_after_html_it_holds(before: str) -> None:
-    source = f'{before}<style><a title=${{v}}>x</a></style></svg>'
-    assert '<a title="x onmouseover=alert(1)">' in chameleon_rs.PageTemplate(source)(v='x onmouseover=alert(1)')
+def test_an_svg_goes_on_after_html_it_may_hold(before: str) -> None:
+    end = '</math>' if before.startswith('<math>') else '</svg>'
+    source = f'{before}<style><a title=${{v}}>x</a></style>{end}'
+    got = chameleon_rs.PageTemplate(source)(v='x onmouseover=alert(1)', html='text/html')
+    assert '<a title="x onmouseover=alert(1)">' in got
+    assert '<a title=x' not in got
+
+
+STYLE = '<style><a title=${v}>x</a></style>'
+
+
+@pytest.mark.parametrize(
+    'source',
+    [
+        # What comes before a slot's content in a macro call isn't written, nor what is around it.
+        '<svg metal:use-macro="m"><p>note</p><g metal:fill-slot="s">{}</g></svg>',
+        '<svg metal:use-macro="m"><p><g metal:fill-slot="s">{}</g></p></svg>',
+        '<svg metal:use-macro="m"><title><g metal:fill-slot="s">{}</g></title></svg>',
+        '<svg><g metal:use-macro="m"><p>note</p><g metal:fill-slot="s">{}</g></g></svg>',
+        '<svg><p metal:use-macro="m"><g metal:fill-slot="s">{}</g></p></svg>',
+        '<svg metal:define-macro="n" metal:extend-macro="m"><p>note</p><g metal:fill-slot="s">{}</g></svg>',
+        '<b metal:use-macro="m"><style><metal:g fill-slot="s"><a title=${v}>x</a></metal:g></style></b>',
+        # A macro is written elsewhere too.
+        '<svg><p/><g metal:define-macro="n">{}</g></svg>',
+        '<svg><p/><style><a metal:define-macro="n" title=${v}>x</a></style></svg>',
+        '<svg><g metal:define-macro="n"><title>{}</title></g></svg>',
+        '<svg><b metal:use-macro="m"><g metal:define-macro="n">{}</g></b><g metal:use-macro="macros[\'n\']"/></svg>',
+        '<svg><p/><b metal:use-macro="m"><g metal:define-macro="n">{}</g></b><g metal:use-macro="macros[\'n\']"/></svg>',
+        # A translation may leave out the first name.
+        '<svg><g i18n:translate=""><b i18n:name="a">x</b><g i18n:name="b">{}</g></g></svg>',
+        # A tag that may not be written.
+        '<math tal:repeat="i (1, 2)"><mi><b/><mglyph>{}</mglyph></mi></math>',
+        '<math><annotation-xml><svg tal:omit-tag="True"><title>{}</title></svg></annotation-xml></math>',
+        '<style tal:omit-tag="True"><a title=${v}>x</a></style>',
+    ],
+)
+def test_where_it_cannot_be_told_a_value_gets_its_quotes(source: str) -> None:
+    macro = chameleon_rs.PageTemplate('<svg metal:define-macro="m"><g metal:define-slot="s"/></svg>').macros['m']
+    got = chameleon_rs.PageTemplate(source.replace('{}', STYLE))(v='x onmouseover=alert(1)', m=macro)
+    assert '<a title="x onmouseover=alert(1)">' in got
+    assert '<a title=x' not in got
 
 
 def test_script_is_where_the_tag_is_written() -> None:

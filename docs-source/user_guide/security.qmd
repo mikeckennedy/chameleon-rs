@@ -41,9 +41,12 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
   string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the
   string in the page. If the tag is written somewhere else and only ends up in the string, chameleon-rs
   adds double quotes, which can end the string: a tag from a partial, or from a slot or macro that is
-  itself outside the `<script>`. So does one in an `<svg>` whose `tal:` attributes decide whether a
-  browser still takes it for SVG (`<svg tal:omit-tag="x">`). An attribute that `tal:attributes` adds to a tag in the string has
-  double quotes too. Put the data in an
+  itself outside the `<script>`. So does one in an `<svg>` where the data, a macro or a translation
+  decides whether a browser still takes it for SVG (`<svg tal:omit-tag="x">`, or after a
+  `<p tal:condition="x">` in it). An attribute that `tal:attributes` adds to a tag in the string has
+  double quotes too. The other way round, a `<style>` in a partial or macro written outside any `<svg>`
+  is taken for HTML's: used inside an `<svg>`, its tags are tags, and their unquoted values can add
+  attributes. Put the data in an
   attribute instead and read it from JavaScript:
 
   ```html
