@@ -277,6 +277,10 @@ def test_prefixed_script_is_markup() -> None:
         # Without an end tag, it goes on.
         '<div><svg><path/><style>{}</style></div>',
         '<div><p><svg></p></div><style>{}</style>',
+        # The `/` is part of the value.
+        '<div><svg width=5/><style>{}</style></div>',
+        '<div><math display= /><style>{}</style></div>',
+        '<div><svg width=5 tal:attributes="width default"/><style>{}</style></div>',
     ],
 )
 def test_in_a_script_of_an_svg_a_value_is_safe_in_a_tag_and_in_a_string(source: str) -> None:
@@ -289,9 +293,12 @@ def test_in_a_script_of_an_svg_a_value_is_safe_in_a_tag_and_in_a_string(source: 
         assert unescape(written) == value
 
 
+OPTIONS = ('translate', 'boolean_attributes', 'implicit_i18n_attributes')
+
+
 def encoded(attribute: str, **variables: Any) -> str:
     """The attribute's value in an `<svg>`'s `<style>`, and the same awaited."""
-    options = {name: variables.pop(name) for name in ('translate', 'boolean_attributes') if name in variables}
+    options = {name: variables.pop(name) for name in OPTIONS if name in variables}
     template = chameleon_rs.PageTemplate(f'<svg><style><a {attribute}>x</a></style></svg>', **options)
     got = template(**variables)
     assert finish(template.render_async(**variables)) == got
@@ -330,11 +337,23 @@ def test_encoded_values(attribute: str, variables: dict[str, Any], expected: str
 
 @pytest.mark.parametrize('attribute', ['title=${v}', 'title=old tal:attributes="title v"', 'title=x${v}'])
 def test_an_encoded_translation(attribute: str) -> None:
+    seen = []
+
     def translate(msgid: Any, **kwargs: Any) -> str:
+        seen.append(str(msgid))
         return f'{msgid} "!"'
 
     got = encoded(f'{attribute} i18n:attributes="title"', v='a b', translate=translate)
     assert got.replace('=x', '=') == ' title=a&#32;b&#32;&#34;!&#34;'
+    assert {msgid.removeprefix('x') for msgid in seen} == {'a b'}
+
+
+def test_an_encoded_implicit_translation() -> None:
+    def translate(msgid: Any, mapping: Any = None, **kwargs: Any) -> str:
+        return f'"{msgid}"'.replace('${v}', mapping['v'])
+
+    options = {'translate': translate, 'implicit_i18n_attributes': {'title'}}
+    assert encoded('title=x${v}', v='a b', **options) == ' title=&#34;xa&#32;b&#34;'
 
 
 def test_an_encoded_awaited_value() -> None:

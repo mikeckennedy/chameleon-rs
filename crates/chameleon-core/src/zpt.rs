@@ -411,7 +411,10 @@ impl Builder<'_> {
         self.raw_text |= is_raw_text(tag_name);
         if is_foreign(tag_name) {
             self.foreign = true;
-            self.left_open |= end.is_none() && !start.suffix.is_some_and(|s| s.text(self.src).ends_with("/>"));
+            // In `<svg width=5/>` and `<svg width= />` the `/` is the value's.
+            let closes = start.suffix.is_some_and(|s| s.text(self.src).trim() == "/>")
+                && start.attrs.iter().all(|a| a.kind != AttrKind::Unquoted);
+            self.left_open |= end.is_none() && !closes;
         }
 
         let mut body = Vec::with_capacity(children.len());

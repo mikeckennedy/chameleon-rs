@@ -19,7 +19,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use crate::error::{CompileError, ErrorKind};
-use crate::escape::Escape;
+use crate::escape::{Escape, Quote};
 use crate::expr::{ExprCompiler, ExprId, FreeVars};
 use crate::interpolate::{Implicit, Part};
 use crate::nodes::{
@@ -727,7 +727,12 @@ impl<'a> Lower<'a> {
                     TrValue::Lone { expr: *expr, esc: interp.escape, boolean }
                 } else {
                     self.op(Op::CaptureBegin)?;
-                    self.emit_parts(parts, interp.escape, boolean.is_some())?;
+                    // The translation is encoded, not the message id.
+                    let esc = match interp.escape {
+                        Escape::Attr(Quote::Encoded) => Escape::Attr(Quote::Unquoted),
+                        esc => esc,
+                    };
+                    self.emit_parts(parts, esc, boolean.is_some())?;
                     self.op(Op::CaptureEnd { boolean })?;
                     return Ok(());
                 }
