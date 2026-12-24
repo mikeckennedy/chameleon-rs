@@ -4,10 +4,11 @@
 
 use std::cell::RefCell;
 
-use pyo3::exceptions::PyTypeError;
+use pyo3::exceptions::{PyRuntimeError, PyTypeError};
 use pyo3::intern;
 use pyo3::prelude::*;
-use pyo3::types::{PyBytes, PyDict};
+use pyo3::types::{PyBytes, PyDict, PyTuple};
+use pyo3::{PyTraverseError, PyVisit};
 
 use chameleon_core::Output;
 
@@ -109,6 +110,115 @@ impl Drop for RequestGuard {
 #[pyfunction]
 pub(crate) fn current_request(py: Python<'_>) -> Option<Py<PyAny>> {
     REQUESTS.with(|r| r.borrow().last().and_then(|req| req.as_ref().map(|req| req.clone_ref(py))))
+}
+
+/// A `@concurrent` helper's coroutine in a render with a request: it runs in a task of its own,
+/// outside the render's steps, so the request is made current for each of the coroutine's.
+/// Everything else is the coroutine's own: thrown into before it started (its task cancelled),
+/// it is closed, as without this.
+#[pyclass(module = "chameleon_rs._native")]
+pub(crate) struct RequestCoroutine {
+    /// `None` only once cleared by the garbage collector.
+    coroutine: Option<Py<PyAny>>,
+    /// `None` once the coroutine ended: a task is often kept longer than it runs.
+    req: Option<Py<PyAny>>,
+}
+
+impl RequestCoroutine {
+    pub(crate) fn new(coroutine: Bound<'_, PyAny>, req: &Bound<'_, PyAny>) -> Self {
+        Self { coroutine: Some(coroutine.unbind()), req: Some(req.clone().unbind()) }
+    }
+
+    /// Calls the coroutine with the request current. No borrow is held meanwhile: the helper
+    /// may look at its own task.
+    fn run<'py>(
+        slf: &Bound<'py, Self>,
+        call: impl FnOnce(&Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let py = slf.py();
+        let (coroutine, req) = {
+            let this = slf.try_borrow()?;
+            (this.coroutine(py)?, this.req.as_ref().map(|req| req.bind(py).clone()))
+        };
+        let guard = RequestGuard::push(req.as_ref());
+        let result = call(&coroutine);
+        drop(guard);
+        result
+    }
+
+    /// [`RequestCoroutine::run`] for a step: raising anything, `StopIteration` with the result
+    /// included, ends the coroutine.
+    fn step<'py>(
+        slf: &Bound<'py, Self>,
+        call: impl FnOnce(&Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let result = Self::run(slf, call);
+        if result.is_err() {
+            Self::release(slf);
+        }
+        result
+    }
+
+    fn release(slf: &Bound<'_, Self>) {
+        // Dropped after the borrow ends: a request's finalizer may run any code.
+        let req = slf.try_borrow_mut().ok().and_then(|mut this| this.req.take());
+        drop(req);
+    }
+
+    fn coroutine<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyAny>> {
+        let coroutine = self.coroutine.as_ref().ok_or_else(|| PyRuntimeError::new_err("coroutine cleared"))?;
+        Ok(coroutine.bind(py).clone())
+    }
+}
+
+#[pymethods]
+impl RequestCoroutine {
+    fn __await__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __iter__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __next__<'py>(slf: &Bound<'py, Self>) -> PyResult<Bound<'py, PyAny>> {
+        let py = slf.py();
+        Self::step(slf, |coroutine| coroutine.call_method1(intern!(py, "send"), (py.None(),)))
+    }
+
+    fn send<'py>(slf: &Bound<'py, Self>, value: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
+        Self::step(slf, |coroutine| coroutine.call_method1(intern!(slf.py(), "send"), (value,)))
+    }
+
+    #[pyo3(signature = (*args))]
+    fn throw<'py>(slf: &Bound<'py, Self>, args: &Bound<'py, PyTuple>) -> PyResult<Bound<'py, PyAny>> {
+        Self::step(slf, |coroutine| coroutine.call_method1(intern!(slf.py(), "throw"), args))
+    }
+
+    fn close(slf: &Bound<'_, Self>) -> PyResult<()> {
+        Self::run(slf, |coroutine| coroutine.call_method0(intern!(slf.py(), "close")))?;
+        Self::release(slf);
+        Ok(())
+    }
+
+    /// The coroutine's own (`__qualname__`, `cr_frame`, ...), which a task's `repr` and stack
+    /// show.
+    fn __getattr__<'py>(slf: &Bound<'py, Self>, name: &Bound<'py, PyAny>) -> PyResult<Bound<'py, PyAny>> {
+        let coroutine = slf.try_borrow()?.coroutine(slf.py())?;
+        coroutine.getattr(name.cast::<pyo3::types::PyString>()?)
+    }
+
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        if let Some(coroutine) = &self.coroutine {
+            visit.call(coroutine)?;
+        }
+        self.req.as_ref().map_or(Ok(()), |req| visit.call(req))
+    }
+
+    fn __clear__(&mut self) {
+        self.coroutine = None;
+        self.req = None;
+    }
 }
 
 /// `render_partial(..., req=...)` in a render that has a request: every partial sees that one

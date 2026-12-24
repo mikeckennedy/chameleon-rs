@@ -5,6 +5,7 @@ the engine's methods where the bytes do.
 Run by ``make test-kitewing``, in venvs that have Kitewing installed from a local wheel."""
 
 import asyncio
+import contextlib
 import copy
 import gc
 import inspect
@@ -211,6 +212,176 @@ def test_a_partial_rendered_by_an_awaited_helper_sees_req(tmp_path: Path, waits:
     engine = Templates(tmp_path)
     assert asyncio.run(main()) == [f'<p>[/{i}]</p>'.encode() for i in range(5)]
     assert _native.current_request() is None
+
+
+@pytest.mark.parametrize('eager', [False, True])
+@pytest.mark.parametrize('concurrent', [False, True])
+def test_concurrent_helpers_of_interleaved_pages_see_their_own_req(tmp_path: Path, concurrent: bool, eager: bool):
+    write(
+        tmp_path,
+        {
+            'page.pt': (
+                "<p>${helper(render_partial, 1)}${render_partial('part.pt', v=late(), h=helper)}"
+                '${helper(render_partial, 2)}${structure: helper(render_partial, 3)}</p>'
+            ),
+            'part.pt': '(${req.path}${v}${h(render_partial, 4)})',
+            'who.pt': '[${req.path}]',
+        },
+    )
+    engine = Templates(tmp_path, concurrent=concurrent)
+    turns = 0
+
+    @chameleon_rs.concurrent
+    async def helper(render_partial: Any, n: int) -> Any:
+        nonlocal turns
+        first = render_partial('who.pt').html_text
+        for _ in range(n):
+            await asyncio.sleep(0)
+            turns += 1
+            assert render_partial('who.pt').html_text == first
+        return Markup(render_partial('who.pt').html_text)
+
+    async def late() -> str:
+        await asyncio.sleep(0)
+        return '!'
+
+    async def page(path: str) -> bytes:
+        return await engine.render_page_async('page.pt', {'helper': helper, 'late': late}, FakeRequest(path), {})
+
+    async def main() -> list[bytes]:
+        if eager:
+            asyncio.get_running_loop().set_task_factory(asyncio.eager_task_factory)
+        return await asyncio.gather(*(page(f'/{i}') for i in range(20)))
+
+    want = [f'<p>[/{i}](/{i}![/{i}])[/{i}][/{i}]</p>'.encode() for i in range(20)]
+    assert asyncio.run(main()) == want
+    assert turns == 20 * (1 + 2 + 3 + 4)
+    assert _native.current_request() is None
+
+
+@pytest.mark.parametrize('end', ['cancelled', 'failed', 'closed'])
+def test_a_concurrent_helper_outliving_its_page_keeps_its_own_req_until_it_ends(tmp_path: Path, end: str):
+    write(
+        tmp_path,
+        {
+            'page.pt': '<p>${helper(render_partial)}${other()}</p>',
+            'later.pt': '<p>${other()}[${req.path}]</p>',
+            'who.pt': '[${req.path}]',
+        },
+    )
+    engine = Templates(tmp_path)
+    seen: list[str] = []
+    tasks: list[Any] = []
+
+    async def main() -> None:
+        started, go = asyncio.Event(), asyncio.Event()
+
+        @chameleon_rs.concurrent
+        async def helper(render_partial: Any) -> str:
+            tasks.append(asyncio.current_task())
+            started.set()
+            try:
+                await asyncio.sleep(60)
+            finally:
+                # Cancelled with its page, but takes its time.
+                await go.wait()
+                seen.append(render_partial('who.pt').html_text)
+            return ''
+
+        async def other() -> str:
+            await started.wait()
+            if end == 'failed':
+                raise ValueError('other')
+            await asyncio.sleep(60)
+            return ''
+
+        async def quick() -> str:
+            go.set()
+            for _ in range(5):
+                await asyncio.sleep(0)
+            return ''
+
+        req = FakeRequest('/first')
+        gone = weakref.ref(req)
+        page = engine.render_page_async('page.pt', {'helper': helper, 'other': other}, req, {})
+        del req
+
+        async def first() -> None:
+            nonlocal page
+            if end == 'closed':
+                # Closed by its server, not awaited to its end.
+                iterator, page = page.__await__(), None
+                iterator.send(None)
+                await started.wait()
+                iterator.close()
+            else:
+                await page
+
+        task = asyncio.create_task(first())
+        await started.wait()
+        for _ in range(3):
+            await asyncio.sleep(0)
+        if end == 'cancelled':
+            task.cancel()
+            await asyncio.sleep(0)
+        # Another visitor's page renders while the first one's helper finishes.
+        later = await engine.render_page_async('later.pt', {'other': quick}, FakeRequest('/later'), {})
+        assert later == b'<p>[/later]</p>'
+        with pytest.raises((asyncio.CancelledError, ValueError)) if end != 'closed' else contextlib.nullcontext():
+            await task
+        await asyncio.wait(tasks)
+        assert seen == ['[/first]']
+        page = task = None
+        gc.collect()
+        # The helper's task is still held here: it doesn't hold the request.
+        assert tasks[0].done()
+        assert gone() is None
+
+    asyncio.run(main())
+    assert _native.current_request() is None
+
+
+def test_a_render_without_a_request_in_a_concurrent_helper_has_no_req(tmp_path: Path):
+    write(tmp_path, {'page.pt': '<p>${mail()}</p>', **MAIL})
+    engine = Templates(tmp_path)
+    model = {'html': lambda partial: partial}
+
+    @chameleon_rs.concurrent
+    async def mail() -> Any:
+        first = engine.render('mail.pt', model)
+        await asyncio.sleep(0)
+        assert await engine.render_async('mail.pt', model) == first
+        return Markup(first)
+
+    rendered = asyncio.run(engine.render_page_async('page.pt', {'mail': mail}, FakeRequest(), {}))
+    assert rendered == b'<p><m>0 [0] [0]</m></p>'
+
+
+@pytest.mark.filterwarnings('error')
+def test_a_concurrent_helpers_task_is_its_coroutines(tmp_path: Path):
+    # What asyncio sees through the native wrapper: the helper's name, its frame, and a
+    # coroutine closed when the task is cancelled before it starts (or Python warns).
+    write(tmp_path, {'page.pt': '<p>${helper()}</p>', 'bad.pt': '<p>${helper()}${1 / 0}</p>'})
+    engine = Templates(tmp_path)
+    ran: list[str] = []
+
+    @chameleon_rs.concurrent
+    async def helper() -> str:
+        task = asyncio.current_task()
+        assert task is not None
+        ran.append(repr(task))
+        assert task.get_stack()[-1].f_code.co_name == 'helper'
+        return 'v'
+
+    async def main() -> None:
+        assert await engine.render_page_async('page.pt', {'helper': helper}, FakeRequest(), {}) == b'<p>v</p>'
+        with pytest.raises(ZeroDivisionError):
+            await engine.render_page_async('bad.pt', {'helper': helper}, FakeRequest(), {})
+
+    asyncio.run(main())
+    gc.collect()
+    assert len(ran) == 1
+    assert 'helper()' in ran[0]
 
 
 def test_a_partial_rendered_by_a_structure_conversion_sees_req(tmp_path: Path):

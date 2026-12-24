@@ -287,7 +287,7 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
         )?
         // Its partials get the request too.
         .with_view(&crate::view::View { req: self.render.req.clone(), ..Default::default() });
-        let (task, _) = crate::deferred::start_task(&event_loop, Bound::new(py, render)?.as_any())?;
+        let (task, _) = crate::deferred::start_task(&event_loop, Bound::new(py, render)?.as_any(), None)?;
         Ok(Some(self.register(task, crate::deferred::DeferKind::Partial)))
     }
 
@@ -309,7 +309,7 @@ impl<const ASYNC: bool> Eval for PyRuntime<'_, '_, ASYNC> {
             return Ok(Err(value));
         }
         let Some(event_loop) = crate::deferred::running_loop(py) else { return Ok(Err(value)) };
-        let (task, convert) = crate::deferred::start_task(&event_loop, value.bind(py))?;
+        let (task, convert) = crate::deferred::start_task(&event_loop, value.bind(py), self.render.req.as_ref())?;
         let program = self.program();
         let token = program.token_at(at, self.render.nested.get());
         let site = crate::deferred::ValueSite {

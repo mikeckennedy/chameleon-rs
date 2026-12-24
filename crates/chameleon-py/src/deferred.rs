@@ -29,6 +29,7 @@ use crate::objects::{encode_wtf8, is_type};
 use crate::program::Program;
 use crate::render::SavedFrame;
 use crate::scope::Scope;
+use crate::view::RequestCoroutine;
 
 /// Placeholders are this character (plane 16 private use), a key of [`KEY_WIDTH`] hex digits
 /// (the render's 128-bit nonce and the entry's id), and the character again.
@@ -103,22 +104,30 @@ static AWAIT: PyOnceLock<Py<PyAny>> = PyOnceLock::new();
 /// `loop.create_task(...)` for `awaitable`. A `@concurrent` call's coroutine becomes the task
 /// itself, so a task cancelled before it starts closes it (wrapped in another, it would be left
 /// never awaited, which Python warns about); anything else goes through `await_value`. Returned with
-/// the task: the call's `convert`, if its result still has to be converted.
+/// the task: the call's `convert`, if its result still has to be converted. `req`: the render's
+/// request, to be current while a call's coroutine runs (a partial's render has its own).
 pub(crate) fn start_task<'py>(
     event_loop: &Bound<'py, PyAny>,
     awaitable: &Bound<'py, PyAny>,
+    req: Option<&Bound<'py, PyAny>>,
 ) -> PyResult<(Bound<'py, PyAny>, Option<Py<PyAny>>)> {
     let py = event_loop.py();
+    let create = |coroutine: Bound<'py, PyAny>| {
+        let coroutine = match req {
+            Some(req) => Bound::new(py, RequestCoroutine::new(coroutine, req))?.into_any(),
+            None => coroutine,
+        };
+        event_loop.call_method1(intern!(py, "create_task"), (coroutine,))
+    };
     if is_concurrent_call(awaitable)? {
         let inner = awaitable.getattr(intern!(py, "awaitable"))?;
         if crate::coroutines::is_coroutine(&inner)? {
             let convert = Some(awaitable.getattr(intern!(py, "convert"))?).filter(|c| !c.is_none());
-            let task = event_loop.call_method1(intern!(py, "create_task"), (inner,))?;
-            return Ok((task, convert.map(Bound::unbind)));
+            return Ok((create(inner)?, convert.map(Bound::unbind)));
         }
     }
     let coroutine = AWAIT.import(py, "chameleon_rs._async", "await_value")?.call1((awaitable,))?;
-    Ok((event_loop.call_method1(intern!(py, "create_task"), (coroutine,))?, None))
+    Ok((create(coroutine)?, None))
 }
 
 /// Where a deferred value's text goes: what converting it needs (the frame's context when it
