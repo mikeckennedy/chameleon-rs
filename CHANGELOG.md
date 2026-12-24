@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 `MAJOR.MINOR.BUILD`: MINOR goes up for new features and changes in behaviour, MAJOR for breaking
 changes, and BUILD counts releases, so it goes up by one each time and never resets.
 
-## [Unreleased]
+## [1.1.63] - 2026-12-24
 
 ### Security
 
