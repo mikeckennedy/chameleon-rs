@@ -19,7 +19,7 @@ use std::convert::Infallible;
 use std::sync::Arc;
 
 use crate::error::{CompileError, ErrorKind};
-use crate::escape::Escape;
+use crate::escape::{Escape, Quote};
 use crate::expr::{ExprCompiler, ExprId, FreeVars};
 use crate::interpolate::{Implicit, Part};
 use crate::nodes::{
@@ -347,7 +347,13 @@ impl<'a> Lower<'a> {
         let msgid = self.intern(implicit.msgid.as_bytes())?;
         let keys = implicit.keys.iter().map(|k| self.intern(k.as_bytes())).collect::<LResult<_>>()?;
         let info = index(self.tables.interp_translates.len())?;
-        self.tables.interp_translates.push(InterpTranslateInfo { msgid, keys, mapping: implicit.mapping, attr });
+        self.tables.interp_translates.push(InterpTranslateInfo {
+            msgid,
+            keys,
+            mapping: implicit.mapping,
+            attr,
+            esc: i.escape,
+        });
         self.op(Op::InterpTranslate { info, cached })?;
         Ok(())
     }
@@ -680,12 +686,12 @@ impl<'a> Lower<'a> {
                 }
                 return Ok(());
             }
-            AttrValue::Translate { msgid, value } => {
+            AttrValue::Translate { msgid, value, quote } => {
                 let attr = self.attr_info(name, prefix, suffix, default, filters)?;
                 self.tr_value(value, name, default)?;
                 let msgid = msgid.as_ref().map(|m| self.intern(m.as_bytes())).transpose()?;
                 let info = index(self.tables.attr_translates.len())?;
-                self.tables.attr_translates.push(AttrTranslateInfo { attr, msgid });
+                self.tables.attr_translates.push(AttrTranslateInfo { attr, msgid, esc: Escape::Attr(*quote) });
                 self.op(Op::AttrTranslate { info, cached })?;
                 return Ok(());
             }
@@ -721,7 +727,12 @@ impl<'a> Lower<'a> {
                     TrValue::Lone { expr: *expr, esc: interp.escape, boolean }
                 } else {
                     self.op(Op::CaptureBegin)?;
-                    self.emit_parts(parts, interp.escape, boolean.is_some())?;
+                    // The translation is encoded, not the message id.
+                    let esc = match interp.escape {
+                        Escape::Attr(Quote::Encoded) => Escape::Attr(Quote::Unquoted),
+                        esc => esc,
+                    };
+                    self.emit_parts(parts, esc, boolean.is_some())?;
                     self.op(Op::CaptureEnd { boolean })?;
                     return Ok(());
                 }

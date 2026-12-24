@@ -24,7 +24,7 @@ use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyBytes, PyDict, PyFloat, PyInt, PyString};
 
-use chameleon_core::{Emitted, Escape, Output, Stage, escape_into};
+use chameleon_core::{Emitted, Escape, Output, Quote, Stage, encode_unquoted, escape_into};
 
 use crate::expr::TextConv;
 use crate::objects::{encode_wtf8, is_type, source_str};
@@ -48,6 +48,13 @@ pub(crate) fn emit<'py>(
     stage: Stage,
     out: &mut Output,
 ) -> PyResult<Emitted> {
+    if esc == Escape::Attr(Quote::Encoded) {
+        // Whatever the value is: markup and translations too.
+        let mark = out.mark();
+        let emitted = emit(cx, value, Escape::Attr(Quote::Unquoted), stage, out)?;
+        encode_unquoted(out, mark);
+        return Ok(emitted);
+    }
     if matches!(stage, Stage::Bool | Stage::Format | Stage::Append) {
         return emit_special(cx, value, esc, stage, out);
     }
@@ -517,9 +524,9 @@ fn escape_py<'py>(s: &Bound<'py, PyString>, esc: Escape) -> PyResult<Bound<'py, 
     let (double, single) = (("\"", "&quot;"), ("'", "&#39;"));
     let quotes: &[(&str, &str)] = match esc {
         Escape::Text => &[("\0", "&#0;")],
-        Escape::Attr(chameleon_core::Quote::Double) => &[double],
-        Escape::Attr(chameleon_core::Quote::Single) => &[single],
-        Escape::Attr(chameleon_core::Quote::Unquoted) => &[double, single],
+        Escape::Attr(Quote::Double) => &[double],
+        Escape::Attr(Quote::Single) => &[single],
+        Escape::Attr(Quote::Unquoted | Quote::Encoded) => &[double, single],
         Escape::Content | Escape::Structure => &[],
     };
     let replace = intern!(py, "replace");

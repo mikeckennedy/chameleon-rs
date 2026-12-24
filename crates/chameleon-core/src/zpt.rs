@@ -64,8 +64,8 @@ pub(crate) fn build(src: &str, items: &[Item], options: &Options) -> Result<Tree
         use_macro: Vec::new(),
         interpolation: vec![true],
         raw_text: false,
-        markup: Markup::Html,
-        left_foreign: false,
+        foreign: false,
+        left_open: false,
         macros: Vec::new(),
         registrations: 0,
         tree: Tree::default(),
@@ -96,15 +96,16 @@ struct Builder<'a> {
     use_macro: Vec<SlotsId>,
     /// `_interpolation`: whether `${...}` is interpolated in text (`meta:interpolation`).
     interpolation: Vec<bool>,
-    /// Inside a `<script>` or `<style>` (of HTML), where a tag is text to a browser: its unquoted
+    /// Inside a `<script>` or `<style>`, where a tag is text to a browser: its unquoted
     /// attributes stay unquoted (see [`delimiters`]).
     raw_text: bool,
-    /// What a browser takes the elements here for: in an `<svg>` or `<math>`, the tags in a
-    /// `<script>` or `<style>` are tags.
-    markup: Markup,
-    /// An element inside the current one ended the `<svg>` or `<math>` around both: what follows
-    /// is HTML, up to an element that already held HTML.
-    left_foreign: bool,
+    /// Inside an `<svg>` or `<math>`, where a browser reads the tags in a `<script>` or `<style>`
+    /// as tags. Mostly: there can be HTML inside one too, and either may end where the
+    /// template doesn't say. So an unquoted value in both is written to be safe in a tag
+    /// and in a string ([`Quote::Encoded`]).
+    foreign: bool,
+    /// An `<svg>` or `<math>` had no end tag: it may go on to the end of the page.
+    left_open: bool,
     /// `_macros`, in dictionary order: the first name token, the body, and which
     /// registration the body belongs to. Chameleon assigns `_macros[name] = slot` before
     /// visiting the element's children, so the *last registration* wins even when it is
@@ -404,20 +405,16 @@ impl Builder<'_> {
         let on_error = self.on_error(&ns, start, &shape, translate);
         let interpolation = self.interpolation_setting(&ns)?;
         self.interpolation.push(interpolation);
-        let (outer_raw_text, outer_markup) = (self.raw_text, self.markup);
-        let outer_left_foreign = std::mem::take(&mut self.left_foreign);
-        let omit = clause(&ns, TAL_NS, "omit-tag");
-        let mut leaves = false;
-        // A tag that is never written changes nothing for a browser.
-        if omit.as_ref().is_none_or(|omit| !omit.strip().is_empty()) {
-            self.raw_text |= self.markup.holds_html() && is_raw_text(start.name.text(self.src));
-            let computed = clause(&ns, TAL_NS, "attributes").is_some();
-            let inside = self.markup.inside(start, self.src, computed);
-            // One that may not be written: still SVG or `MathML`, where a value gets its quotes.
-            if omit.is_none() || self.markup.holds_html() || !inside.holds_html() {
-                self.markup = inside;
-            }
-            leaves = omit.is_none() && !outer_markup.holds_html() && leaves_foreign_content(start, self.src, computed);
+        let outer_raw_text = self.raw_text;
+        let outer_foreign = self.foreign;
+        let tag_name = start.name.text(self.src);
+        self.raw_text |= is_raw_text(tag_name);
+        if is_foreign(tag_name) {
+            self.foreign = true;
+            // In `<svg width=5/>` and `<svg width= />` the `/` is the value's.
+            let closes = start.suffix.is_some_and(|s| s.text(self.src).trim() == "/>")
+                && start.attrs.iter().all(|a| a.kind != AttrKind::Unquoted);
+            self.left_open |= end.is_none() && !closes;
         }
 
         let mut body = Vec::with_capacity(children.len());
@@ -430,19 +427,7 @@ impl Builder<'_> {
         self.switches.pop();
         self.interpolation.pop();
         self.raw_text = outer_raw_text;
-        // Whether it is always written, and its children too: otherwise the `<svg>` may go on, where
-        // a value gets its quotes.
-        let has = |namespace, names: &[&str]| names.iter().any(|name| clause(&ns, namespace, name).is_some());
-        let written = !has(TAL_NS, &["condition", "repeat", "case", "replace"])
-            && !has(METAL_NS, &["use-macro", "extend-macro", "define-slot", "fill-slot"]);
-        let left = written && (leaves || self.left_foreign && !has(TAL_NS, &["content"]));
-        if left && !outer_markup.holds_html() {
-            self.markup = Markup::Html;
-            self.left_foreign = true;
-        } else {
-            self.markup = outer_markup;
-            self.left_foreign = outer_left_foreign;
-        }
+        self.foreign = outer_foreign || self.left_open;
         if matches!(&shape, Shape::Macro(m) if !m.extend) {
             // Chameleon pops only for `use-macro`: an `extend-macro` element's slot list
             // stays on the stack.
@@ -706,6 +691,7 @@ impl Builder<'_> {
             let Delimiters { eq, quote: quote_text, valueless, unquoted } = delimiters(p, computed, self.raw_text);
             let quote = match quote_text {
                 "'" => Quote::Single,
+                "" if self.raw_text && self.foreign => Quote::Encoded,
                 "" => Quote::Unquoted,
                 _ => Quote::Double,
             };
@@ -753,7 +739,7 @@ impl Builder<'_> {
             };
             let Some(name) = name else { continue };
             let value = match msgid {
-                Some(msgid) => AttrValue::Translate { msgid, value: Box::new(value) },
+                Some(msgid) => AttrValue::Translate { msgid, value: Box::new(value), quote },
                 None => value,
             };
             let space = self.trim(Some(&p.space), Span::default())?;
@@ -891,100 +877,20 @@ fn odd_space(eq: &str) -> usize {
     after.trim_start_matches([' ', '\t', '\n', '\x0c', '\r']).len()
 }
 
-/// What a browser's HTML parser takes the children of an element for (the HTML standard's
-/// "tree construction dispatcher" and its integration points).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Markup {
-    Html,
-    Svg,
-    Math,
-    /// In an `<mi>`, `<mo>`, `<mn>`, `<ms>` or `<mtext>`: HTML, but for two `MathML` elements.
-    MathText,
-    /// In an `<annotation-xml>`: `MathML`, but for an `<svg>`.
-    Annotation,
-}
-
-impl Markup {
-    fn holds_html(self) -> bool {
-        matches!(self, Markup::Html | Markup::MathText)
-    }
-
-    /// What the element `tag` holds, which is itself in `self`. An `<svg>` in a `<math>`, or
-    /// the other way round, is only an element of that name. `computed`: it has `tal:attributes`,
-    /// which may remove or replace the ones here.
-    fn inside(self, tag: &Tag, src: &str, computed: bool) -> Markup {
-        let name = tag.name.text(src);
-        let is = |names: &[&str]| names.iter().any(|n| name.eq_ignore_ascii_case(n));
-        // A `<metal:block>` isn't written: what it holds is where it stands.
-        if name.contains(':') {
-            return self;
-        }
-        if self == Markup::MathText && is(&["mglyph", "malignmark"]) {
-            return Markup::Math;
-        }
-        if self.holds_html() {
-            return if is(&["svg"]) {
-                Markup::Svg
-            } else if is(&["math"]) {
-                Markup::Math
-            } else {
-                Markup::Html
-            };
-        }
-        if leaves_foreign_content(tag, src, computed) {
-            return Markup::Html;
-        }
-        if self == Markup::Svg {
-            return if is(&["foreignObject", "desc", "title"]) { Markup::Html } else { Markup::Svg };
-        }
-        if self == Markup::Annotation && is(&["svg"]) {
-            Markup::Svg
-        } else if is(&["mi", "mo", "mn", "ms", "mtext"]) {
-            Markup::MathText
-        } else if is(&["annotation-xml"]) {
-            if !computed && is_html_annotation(tag, src) { Markup::Html } else { Markup::Annotation }
-        } else {
-            Markup::Math
-        }
-    }
-}
-
-/// Whether a browser ends the `<svg>` or `<math>` at this start tag, an HTML element's.
-fn leaves_foreign_content(tag: &Tag, src: &str, computed: bool) -> bool {
-    #[rustfmt::skip]
-    const HTML: [&str; 44] = [
-        "b", "big", "blockquote", "body", "br", "center", "code", "dd", "div", "dl", "dt", "em", "embed", "h1",
-        "h2", "h3", "h4", "h5", "h6", "head", "hr", "i", "img", "li", "listing", "menu", "meta", "nobr", "ol",
-        "p", "pre", "ruby", "s", "small", "span", "strong", "strike", "sub", "sup", "table", "tt", "u", "ul",
-        "var",
-    ];
-    let name = tag.name.text(src);
-    HTML.iter().any(|n| name.eq_ignore_ascii_case(n))
-        || name.eq_ignore_ascii_case("font")
-            && !computed
-            && ["color", "face", "size"].iter().any(|attr| attribute(tag, src, attr).is_some())
-}
-
-/// The value of an attribute that is written as it is in the source (`${None}` removes one).
-fn attribute<'s>(tag: &Tag, src: &'s str, name: &str) -> Option<&'s str> {
-    let found = tag.attrs.iter().find(|a| a.name.text(src).eq_ignore_ascii_case(name))?;
-    Some(found.value.text(src)).filter(|value| !value.contains('$'))
-}
-
-/// Whether an `<annotation-xml>` says its content is HTML.
-fn is_html_annotation(tag: &Tag, src: &str) -> bool {
-    attribute(tag, src, "encoding")
-        .is_some_and(|e| e.eq_ignore_ascii_case("text/html") || e.eq_ignore_ascii_case("application/xhtml+xml"))
-}
-
 /// Whether the text of an element with this tag name is not markup to a browser. It is in a
 /// `<metal:style>` (which isn't written) or an `<x:script>` (an unknown element).
 fn is_raw_text(tag: &str) -> bool {
     tag.eq_ignore_ascii_case("script") || tag.eq_ignore_ascii_case("style")
 }
 
+/// Whether a browser reads what is in an element with this tag name by XML's rules, where a
+/// `<style>` can hold tags.
+fn is_foreign(tag: &str) -> bool {
+    tag.eq_ignore_ascii_case("svg") || tag.eq_ignore_ascii_case("math")
+}
+
 /// `computed`: its value comes from `tal:attributes` or a translation. `raw_text`: the tag is
-/// inside a `<script>` or `<style>` of HTML.
+/// inside a `<script>` or `<style>`.
 fn delimiters(p: &Prepared, computed: bool, raw_text: bool) -> Delimiters<'_> {
     // A valueless attribute (`<input disabled>`) given a value by `tal:attributes` or a
     // translation is written as an added one is, `="..."`; Chameleon keeps its empty

@@ -246,7 +246,7 @@ pub enum AttrValue {
     Static(String),
     /// `i18n:attributes` or implicit attribute translation (`Translate(msgid, value)`):
     /// `translate(msgid or value, default=value)`.
-    Translate { msgid: Option<String>, value: Box<AttrValue> },
+    Translate { msgid: Option<String>, value: Box<AttrValue>, quote: Quote },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -375,7 +375,7 @@ impl Dumper<'_> {
                 )
             }
             AttrValue::Static(s) => format!("static {s:?}"),
-            AttrValue::Translate { msgid, value } => format!("translate {msgid:?} ({})", self.attr_value(value)),
+            AttrValue::Translate { msgid, value, .. } => format!("translate {msgid:?} ({})", self.attr_value(value)),
         }
     }
 

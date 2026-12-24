@@ -7,7 +7,7 @@ import os
 import posixpath
 import stat
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from typing import Any, Optional
 
 from chameleon_rs import _settings
@@ -82,19 +82,16 @@ def in_folder(spec: str, folder: str) -> bool:
 OWN_FOLDERS: dict[tuple[str, ...], None] = {}
 
 
-def in_templates(path: str, roots: Iterable[str]) -> bool:
-    """Whether a ``load:`` in a template of the folders ``roots`` may read ``path``: it is in one of
-    them, in a configured one (the partials' folder may be inside the views', or beside it), or in
-    those of an app or a ``Templates`` that hold one of ``roots`` (partials registered in a folder
-    of it)."""
+def template_folders(roots: Iterable[str]) -> Iterator[list[str]]:
+    """The folders a ``load:`` in a template of the folders ``roots`` may read from: these, a
+    configured one (the partials' folder may be inside the views', or beside it), or those of an app
+    or a ``Templates`` that hold one of ``roots`` (partials registered in a folder of it)."""
     roots = list(roots)
-    if in_any(path, [*roots, *configured_folders(None)]):
-        return True
-    return any(
-        in_any(path, list(folders))
-        for folders in list(OWN_FOLDERS)
-        if any(in_any(root, list(folders)) for root in roots)
-    )
+    yield [*roots, *configured_folders(None)]
+    for own in list(OWN_FOLDERS):
+        folders = list(own)
+        if any(in_any(root, folders) for root in roots):
+            yield folders
 
 
 def in_any(path: str, folders: list[str]) -> bool:
@@ -111,6 +108,27 @@ def in_any(path: str, folders: list[str]) -> bool:
         # No file has this name (a lone surrogate).
         return False
     return any(is_inside(path, root) or in_other_case(path, root) for root in map(os.path.realpath, folders))
+
+
+def loaded_path(path: str, folders: list[str]) -> Optional[str]:
+    """The path to load ``path`` by, which is ``in_any`` of ``folders``. One that is in a folder only
+    by the file is spelled from that folder: through links to a folder further up a file has paths
+    without end (``/proc/self/root/proc/self/root/...`` on Linux). ``None`` if it has left the
+    folders since."""
+    if any(is_inside(path, folder) for folder in folders):
+        return path
+    head, rest = os.path.split(path)
+    while rest:
+        for folder in folders:
+            try:
+                if os.path.samefile(head, folder):
+                    return os.path.normpath(os.path.join(folder, os.path.relpath(path, head)))
+            except OSError:
+                continue
+        head, rest = os.path.split(head)
+    # A link to the file itself.
+    path = os.path.realpath(path)
+    return path if any(is_inside(path, os.path.realpath(folder)) for folder in folders) else None
 
 
 def in_other_case(path: str, root: str) -> bool:

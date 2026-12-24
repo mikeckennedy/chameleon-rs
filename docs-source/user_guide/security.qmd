@@ -31,9 +31,8 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
   attribute dictionaries from fixed names only.
 - **Unquoted attributes, in Chameleon and in chameleon-rs up to 0.4.61.** In `<p title=${x}>`, a
   space in the value starts a new attribute (`a onmouseover=alert(1)`). Later versions write the
-  value in double quotes, so it stays one attribute, except in a tag inside an HTML `<script>` or
-  `<style>` (see below). In an `<svg>` or `<math>`, a browser reads such a tag as a tag, so it gets the
-  quotes there too, from 1.1.63 on. Quote attribute values anyway: a template that does is safe with either
+  value in double quotes, so it stays one attribute, except in a tag inside a `<script>` or
+  `<style>` (see below). Quote attribute values anyway: a template that does is safe with either
   engine.
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 - **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a
@@ -41,16 +40,20 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
   string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the
   string in the page. If the tag is written somewhere else and only ends up in the string, chameleon-rs
   adds double quotes, which can end the string: a tag from a partial, or from a slot or macro that is
-  itself outside the `<script>`. So does one in an `<svg>` whose `tal:` attributes decide whether a
-  browser still takes it for SVG (`<svg tal:omit-tag="x">`). An attribute that `tal:attributes` adds to a tag in the string has
-  double quotes too. Put the data in an
-  attribute instead and read it from JavaScript:
+  itself outside the `<script>`. An attribute that `tal:attributes` adds to a tag in the string has
+  double quotes too. Put the data in an attribute instead and read it from JavaScript:
 
   ```html
   <div id="app" data-user="${user_json}"></div>
   ```
 
   where `user_json` is `json.dumps(...)` of what the script needs.
+- **Tags in a `<style>` or `<script>` that a browser reads as tags.** In an `<svg>` or `<math>` it
+  does. From 1.1.63 on, a value without quotes there, `<a title=${x}>`, has its spaces, quotes and
+  other characters that could end it written as character references (`&#32;`). chameleon-rs can't
+  tell when only the template that uses a partial, a macro or a slot's content has the `<svg>`, when
+  `tal:omit-tag` leaves out the `<script>` tag itself, or when a macro defined in a `<script>` is
+  used outside it. Then a value with a space adds an attribute: quote it.
 - **URLs.** `href="${url}"` is escaped, but a `javascript:` URL is still a script. Check the
   scheme of any URL that comes from users before you render it.
 - **Translations.** The text a translation function returns is written as markup, as in
