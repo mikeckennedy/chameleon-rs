@@ -20,13 +20,13 @@ template's author can do with it isn't a vulnerability. Never build template sou
 - `markdown:` output with a script, an unsafe link or raw HTML, when the profile doesn't allow it;
 - a render or a Markdown conversion that crashes the process, or takes far more time or memory than the
   size of its data explains;
-- a template name that reaches outside the folder through `render_partial()`, or through the
-  integrations with `strict_names` on.
+- a template name or a `load:` path that reaches outside the template folder, through `render_partial()`
+  or the integrations (unless `strict_names` is off).
 
 These aren't, because they work as documented (and as in Chameleon): the cases the security guide lists
 under [Where escaping isn't enough](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#where-escaping-isnt-enough),
 `structure:` and objects with an `__html__` method, text templates (`PageTextTemplate`), and a template
-name that your code builds from a request without `strict_names`.
+name that your code builds from a request with `strict_names` off.
 
 The [security guide](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html) says how to use
 the package safely.

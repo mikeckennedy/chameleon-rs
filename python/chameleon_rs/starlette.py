@@ -342,7 +342,9 @@ class Templates:
     ``configure`` in this module), looked up at each render. ``context_processors``: functions
     taking the request and returning a dict added to each template's context.
     ``auto_reload`` / ``restricted_namespace`` (with ``directory``): the loader's options
-    (``None``: Chameleon's defaults, ``CHAMELEON_RELOAD`` for reloading)."""
+    (``None``: Chameleon's defaults, ``CHAMELEON_RELOAD`` for reloading). ``strict_names`` (with a directory): whether
+    ``load:`` in the templates finds only files in the directory (``None``:
+    ``CHAMELEON_STRICT_NAMES``, else yes)."""
 
     def __init__(
         self,
@@ -351,6 +353,7 @@ class Templates:
         context_processors: Optional[list[Callable[[Request], dict[str, Any]]]] = None,
         auto_reload: Optional[bool] = None,
         restricted_namespace: Optional[bool] = None,
+        strict_names: Optional[bool] = None,
     ) -> None:
         self.context_processors = context_processors or []
         # Jinja's `env.globals`: variables of every template, below the context.
@@ -358,15 +361,15 @@ class Templates:
         self.globals.setdefault('url_for', URL_FOR)
         self._loader: Optional[TemplateLoader] = None
         if directory is None:
-            if auto_reload is not None or restricted_namespace is not None:
-                msg = 'auto_reload and restricted_namespace are loader options: pass a directory, or configure() them'
+            if auto_reload is not None or restricted_namespace is not None or strict_names is not None:
+                msg = 'auto_reload, restricted_namespace and strict_names are loader options: pass a directory, or configure() them'
                 raise TypeError(msg)
             return
         if isinstance(directory, (str, PathLike)):
             search_path: Any = str(directory)
         else:
             search_path = [str(folder) for folder in directory]
-        self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace)
+        self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace, strict_names)
 
     @property
     def loader(self) -> TemplateLoader:

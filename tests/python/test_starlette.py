@@ -715,10 +715,13 @@ def test_names_with_surrounding_whitespace_are_not_found_as_in_jinja(
         ours.Templates(directory=folder).get_template(name)
 
 
-def test_decorator_render_keeps_the_original_libraries_lookup(folder: Path) -> None:
-    # On purpose: render() and @template resolve names as chameleon-flask and fastapi-chameleon do,
-    # with no guard, so a name must not come from a request.
+def test_decorator_render_can_keep_the_original_libraries_lookup(folder: Path) -> None:
+    # render() and @template resolve names as chameleon-flask and fastapi-chameleon do, with no
+    # guard, once `strict_names` is off.
     (folder.parent / 'outside.pt').write_text('<p>outside</p>')
+    with pytest.raises(ValueError, match='Template not found: ../outside.pt'):
+        ours.render('../outside.pt')
+    chameleon_rs.configure(strict_names=False)
     assert ours.render('../outside.pt') == '<p>outside</p>'
 
 

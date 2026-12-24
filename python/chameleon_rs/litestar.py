@@ -206,7 +206,9 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
     render (``TemplateConfig(engine=ChameleonEngine())``). ``auto_reload`` /
     ``restricted_namespace`` (with ``directory``): the loader's options (``None``: Chameleon's
     defaults, ``CHAMELEON_RELOAD`` for reloading); pass an instance to set them
-    (``TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))``).
+    (``TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))``). ``strict_names``
+    (with ``directory``): whether ``load:`` in the templates finds only files in it (``None``:
+    ``CHAMELEON_STRICT_NAMES``, else yes).
 
     Registers Litestar's ``url_for``, ``csrf_token`` and ``url_for_static_asset``, as its Jinja
     and Mako engines do."""
@@ -218,20 +220,21 @@ class ChameleonEngine(TemplateEngineProtocol[ChameleonTemplate, TemplateContext]
         *,
         auto_reload: Optional[bool] = None,
         restricted_namespace: Optional[bool] = None,
+        strict_names: Optional[bool] = None,
     ) -> None:
         if directory is not None and engine_instance is not None:
             msg = 'You must provide either a directory or a chameleon_rs PageTemplateLoader, not both.'
             raise ImproperlyConfiguredException(msg)
         self._loader: Optional[TemplateLoader] = engine_instance
-        if directory is None and (auto_reload is not None or restricted_namespace is not None):
-            msg = 'auto_reload and restricted_namespace are loader options: pass a directory, or configure() them'
+        if directory is None and not (auto_reload is restricted_namespace is strict_names is None):
+            msg = 'auto_reload, restricted_namespace and strict_names are loader options: pass a directory, or configure() them'
             raise TypeError(msg)
         if directory is not None:
             if isinstance(directory, (str, os.PathLike)):
                 search_path: Any = os.fspath(directory)
             else:
                 search_path = [os.fspath(folder) for folder in directory]
-            self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace)
+            self._loader = _views.folder_loader(search_path, auto_reload, restricted_namespace, strict_names)
         # Replaced whole when a callable is registered (templates already handed out keep theirs).
         self.template_callables: Mapping[str, Callable[..., Any]] = dict(DEFAULT_CALLABLES)
         # Compiled `render_string` templates by (loader, string). The lock guards them because

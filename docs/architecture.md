@@ -1551,7 +1551,9 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   (absolute, `..`, backslash, drive letter, `package:` spec) with
   `chameleon_rs.web.TemplateNotFound`, as Jinja's `split_template_path` does; the decorator
   paths, error pages and partials deliberately keep the original libraries' lookup (owner's
-  rule: default behaviour matches them; documented as "names come from your code").
+  rule: default behaviour matches them; documented as "names come from your code"). *(1.1.63:)*
+  `strict_names` is on by default, a security exception to that rule: names and `load:` paths that
+  end up outside the template folder are not found (`loader.find_inside`, `_files.in_templates`).
   `TemplateNotFound(TemplateError, ValueError, LookupError)` is raised by `Templates` only, for
   a missing template (checked against its folders before loading); the loaders and the other
   integrations keep Chameleon's plain `ValueError`. Error pages get `view_context` too (`{**extra, **data}`). The debug event's
@@ -1629,7 +1631,7 @@ Release blockers. Each behaviour checked against Chameleon's generated code firs
   callable win; documented). The callables mapping is replaced whole on registration
   (free-threading). `get_template` raises Litestar's `TemplateNotFoundException` for a missing
   file and for any name `_views.outside_folder` refuses (the Starlette guard, moved to the core
-  so both Jinja-shaped APIs share it); the decorator API keeps the original libraries' lookup.
+  so both Jinja-shaped APIs share it); the decorator API goes by `strict_names`.
 - **Media type.** Litestar's `Template.to_asgi_response` guesses from the name's suffixes with
   `mimetypes` and falls back to `text/plain`; `.pt` is unknown. The engine cannot fix that (the
   response chooses), so `chameleon_rs.litestar.Template` subclasses the response and passes

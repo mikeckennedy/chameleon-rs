@@ -90,7 +90,7 @@ A test compares it with `Jinja2Templates` request by request (status, headers, b
 background tasks), and its HTML with stock Chameleon's.
 
 `directory` can be a list of folders, searched in order, and `Templates` also takes
-`auto_reload=` and `restricted_namespace=` (the loader's options). Without `directory`, it uses
+`auto_reload=`, `restricted_namespace=` and `strict_names=` (the loader's options). Without `directory`, it uses
 the process-wide configuration, looked up at each render:
 
 ```python
@@ -200,14 +200,17 @@ Errors are `chameleon_rs.web.TemplateError`, `NotFound`, `ErrorPage` and
 `DecoratorOrderError`, also importable from `chameleon_rs.starlette` (a missing template here
 is Chameleon's `ValueError`, as in the other integrations).
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` and `Templates` always refuse them.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request. `Templates` refuses every absolute path and every name with a `..` in
+it, whatever the setting.
 :::
 
 ## Decorator order

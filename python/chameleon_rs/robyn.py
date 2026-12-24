@@ -77,7 +77,6 @@ from robyn import Headers, Response, status_codes
 from chameleon_rs import _settings, _views
 from chameleon_rs.template import render_async_with
 from chameleon_rs.web import ErrorPage, NotFound, TemplateError, TemplateNotFound
-from chameleon_rs.zpt.loader import TemplateLoader
 
 __all__ = [
     'ChameleonRobynException',
@@ -596,7 +595,9 @@ class ChameleonTemplate(EngineBase):
 
     ``directory``: the template folder. ``auto_reload``: recompile a template when its file
     changes (development). ``encoding``: the output encoding. ``restricted_namespace=False``
-    allows Alpine.js/htmx-style attributes (``@click``, ``:class``)."""
+    allows Alpine.js/htmx-style attributes (``@click``, ``:class``). ``strict_names``: whether
+    ``load:`` in the templates finds only files in the directory (``None``:
+    ``CHAMELEON_STRICT_NAMES``, else yes)."""
 
     def __init__(
         self,
@@ -604,8 +605,9 @@ class ChameleonTemplate(EngineBase):
         auto_reload: bool = False,
         encoding: str = 'utf-8',
         restricted_namespace: bool = True,
+        strict_names: Optional[bool] = None,
     ) -> None:
-        self.loader = TemplateLoader(directory, auto_reload=auto_reload, restricted_namespace=restricted_namespace)
+        self.loader = _views.folder_loader(directory, auto_reload, restricted_namespace, strict_names)
         self.encoding = encoding
 
     def render_template(self, template_name: str, **kwargs: Any) -> Response:

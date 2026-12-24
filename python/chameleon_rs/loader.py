@@ -2,7 +2,8 @@
 # `TemplateLoader`, `MemoryLoader`, `ModuleLoader`), modified: type annotations; `cache`
 # stores with `setdefault`, so concurrent loads share one template, and doesn't store one with no
 # file; a loader can be deep-copied while it loads; search paths and specs may be `os.PathLike`
-# (malthe/chameleon#342). chameleon-rs does not compile templates into Python modules, so
+# (malthe/chameleon#342); templates loaded by name load others only from the template folder, unless
+# `strict_names` is off (`load_inside`). chameleon-rs does not compile templates into Python modules, so
 # `MemoryLoader` and `ModuleLoader` are kept only for code that uses them directly (and as a
 # template's `loader` attribute).
 """Template loading by path spec: what the ``load:`` expression type calls (as the
@@ -53,6 +54,8 @@ def cache[F: Callable[..., Any]](func: F) -> F:
     def load(self: Any, *args: Any, **kwargs: Any) -> Any:
         template = self.registry.get(args)
         if template is None:
+            if self.kwargs.get(INSIDE) is not None:
+                return load_inside(func, self, *args, **kwargs)
             # Threads loading the same spec at once may each create a template; `setdefault`
             # (atomic on a dict, free-threaded builds included) makes them all use the first.
             template = func(self, *args, **kwargs)
@@ -117,6 +120,82 @@ class Registry(dict[tuple[Any, ...], Any]):
         return registry
 
 
+# The template setting that keeps what templates load inside its folders: a tuple of them, set
+# wherever templates load by name unless `strict_names` is off. Like any setting, a template passes
+# it on to its own loader, and so to the templates it loads, and to the partials it finds.
+INSIDE = '_rs_inside'
+
+
+def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[str], *args: Any, **kwargs: Any) -> Any:
+    """``TemplateLoader.load`` when templates load only from the template folder (``INSIDE``).
+
+    A path may come from request data, so the registry keeps one entry per path, not per
+    spelling (``./a//b.pt``), and one template per file where case doesn't matter."""
+    from chameleon_rs._files import fold
+
+    spec = os.fspath(spec).strip()
+    if loader.default_extension is not None and '.' not in spec:
+        spec += loader.default_extension
+    key = (os.path.normpath(spec), *args)
+    template = loader.registry.get(key)
+    if template is not None:
+        return template
+    path = os.path.abspath(find_inside(spec, loader.search_path, loader.kwargs[INSIDE]))
+    # By path, ignoring case and Unicode form.
+    files = loader.__dict__.setdefault('_rs_files', Registry())
+    folded = (fold(path), *args)
+    template = files.get(folded)
+    if template is not None and template.filename != path:
+        if is_same_file(template.filename, path):
+            # Found again each time: there are too many spellings to keep.
+            return template
+        template = None
+    if template is None:
+        template = func(loader, path, *args, **kwargs)
+        if is_missing(template):
+            return template
+        first = files.setdefault(folded, template)
+        if first.filename == path:
+            template = first
+    return loader.registry.setdefault(key, template)
+
+
+def is_same_file(first: str, second: str) -> bool:
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
+def find_inside(spec: str, search_path: Iterable[str], inside: tuple[str, ...]) -> str:
+    """The file ``spec`` names, from the folders of ``search_path`` in order, if it is in a
+    template folder (``inside``, the search path's own, or a configured one):
+    ``../shared/layout.pt`` is fine from its ``pages`` folder."""
+    from chameleon_rs._files import in_templates, is_package
+
+    outside = bool(spec)
+    if spec and not is_package(spec):
+        # The search path as it is now: code may append to it, and it has a template's own folder.
+        folders = [folder for folder in search_path if not is_package(folder)]
+        roots = (*inside, *folders)
+        for folder in [''] if os.path.isabs(spec) else folders:
+            # Normalized, and loaded as such: after a symlink the filesystem's `..` is another
+            # folder than the path's.
+            path = os.path.normpath(os.path.join(folder, spec))
+            if in_templates(path, roots):
+                outside = False
+                if os.path.exists(path):
+                    return path
+    raise not_found(spec, outside)
+
+
+def not_found(spec: str, outside: bool = False) -> ValueError:
+    """The error for a template there is none of, or that ``strict_names`` refuses."""
+    # `_views.is_not_found` knows it by its start.
+    why = ' It is outside the template folder, and strict_names is on.' if outside else ''
+    return ValueError(f'Template not found: {spec}.{why}')
+
+
 class TemplateLoader:
     """Template loader class.
 
@@ -162,8 +241,13 @@ class TemplateLoader:
             spec += self.default_extension
 
         package_name = None
+        kwargs = self.kwargs
 
-        if not os.path.isabs(spec):
+        if INSIDE in kwargs:
+            # `load_inside` found the file. The template keeps its folders if the process changes
+            # directory.
+            kwargs = {**kwargs, INSIDE: tuple(map(os.path.abspath, kwargs[INSIDE]))}
+        elif not os.path.isabs(spec):
             if ':' in spec:
                 package_name, spec = spec.split(':', 1)
             else:
@@ -184,9 +268,9 @@ class TemplateLoader:
                             spec = path
                             break
                 else:
-                    raise ValueError(f'Template not found: {spec}.')
+                    raise not_found(spec)
 
-        return cls(spec, search_path=self.search_path, package_name=package_name, **self.kwargs)
+        return cls(spec, search_path=self.search_path, package_name=package_name, **kwargs)
 
     def bind(self, cls: Any) -> Callable[[str], Any]:
         return functools.partial(self.load, cls=cls)
