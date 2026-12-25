@@ -123,7 +123,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="./chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -214,9 +214,9 @@ ul.task-list li input[type="checkbox"] {
 <li>a value that comes out unescaped, or adds a tag or an attribute, where it should be escaped;</li>
 <li><code>markdown:</code> output with a script, an unsafe link or raw HTML, when the profile doesn’t allow it;</li>
 <li>a render or a Markdown conversion that crashes the process, or takes far more time or memory than the size of its data explains;</li>
-<li>a template name that reaches outside the folder through <a href="./reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a>, or through the integrations with <code>strict_names</code> on.</li>
+<li>a template name or a <code>load:</code> path that reaches outside the template folder, through <a href="./reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> or the integrations (unless <code>strict_names</code> is off).</li>
 </ul>
-<p>These aren’t, because they work as documented (and as in Chameleon): the cases the security guide lists under <a href="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#where-escaping-isnt-enough">Where escaping isn’t enough</a>, <code>structure:</code> and objects with an <code>__html__</code> method, text templates (<a href="./reference/PageTextTemplate.html#chameleon_rs.PageTextTemplate" class="gdls-link gdls-code">PageTextTemplate</a>), and a template name that your code builds from a request without <code>strict_names</code>.</p>
+<p>These aren’t, because they work as documented (and as in Chameleon): the cases the security guide lists under <a href="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#where-escaping-isnt-enough">Where escaping isn’t enough</a>, <code>structure:</code> and objects with an <code>__html__</code> method, text templates (<a href="./reference/PageTextTemplate.html#chameleon_rs.PageTextTemplate" class="gdls-link gdls-code">PageTextTemplate</a>), and a template name that your code builds from a request with <code>strict_names</code> off.</p>
 <p>The <a href="https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html">security guide</a> says how to use the package safely.</p>
 <p>If the same problem exists in <a href="https://github.com/malthe/chameleon">Chameleon</a> itself, say so if you know: we’ll work out with its maintainers when to publish.</p>
 

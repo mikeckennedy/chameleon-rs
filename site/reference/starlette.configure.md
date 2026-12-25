@@ -4,7 +4,7 @@ Configures where templates live and how they load, for the whole process (the sa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L460-L494)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L463-L497)
 
 ``` python
 starlette.configure(

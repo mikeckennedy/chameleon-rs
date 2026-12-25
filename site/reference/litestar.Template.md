@@ -4,7 +4,7 @@ Litestar's [Template](../reference/litestar.Template.md#chameleon_rs.litestar.Te
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L330-L365)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L333-L368)
 
 ``` python
 litestar.Template()

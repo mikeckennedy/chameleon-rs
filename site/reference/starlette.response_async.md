@@ -4,7 +4,7 @@
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L571-L576)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L574-L579)
 
 ``` python
 starlette.response_async(

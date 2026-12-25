@@ -4,7 +4,7 @@ Forgets the handlers' process-wide folder and settings, so a later `global_init(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L412-L416)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L414-L418)
 
 ``` python
 robyn.clear()

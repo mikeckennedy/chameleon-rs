@@ -4,7 +4,7 @@ Litestar's `TemplateEngineProtocol` for chameleon-rs templates: `TemplateConfig(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L198-L312)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L198-L315)
 
 ``` python
 litestar.ChameleonEngine(
@@ -13,10 +13,11 @@ litestar.ChameleonEngine(
     *,
     auto_reload=None,
     restricted_namespace=None,
+    strict_names=None,
 )
 ```
 
-`directory`: the template folder (or a list of folders, searched in order). `engine_instance`: a [chameleon_rs.PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) to use instead (or `ChameleonEngine.from_loader(loader)`). Neither: the templates come from the process-wide configuration ([chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) / [configure](../reference/configure.md#chameleon_rs.configure) in this module), looked up at each render (`TemplateConfig(engine=ChameleonEngine())`). `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading); pass an instance to set them (`TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))`).
+`directory`: the template folder (or a list of folders, searched in order). `engine_instance`: a [chameleon_rs.PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) to use instead (or `ChameleonEngine.from_loader(loader)`). Neither: the templates come from the process-wide configuration ([chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) / [configure](../reference/configure.md#chameleon_rs.configure) in this module), looked up at each render (`TemplateConfig(engine=ChameleonEngine())`). `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading); pass an instance to set them (`TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))`). `strict_names` (with `directory`): whether `load:` in the templates finds only files in it (`None`: `CHAMELEON_STRICT_NAMES`, else yes).
 
 Registers Litestar's `url_for`, `csrf_token` and `url_for_static_asset`, as its Jinja and Mako engines do.
 
@@ -47,7 +48,7 @@ An engine over an existing [chameleon_rs.PageTemplateLoader](../reference/PageTe
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L242-L246)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L245-L249)
 
 ``` python
 from_loader(loader)
@@ -59,7 +60,7 @@ The page template `template_name` (relative to the template folder).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L260-L278)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L263-L281)
 
 ``` python
 get_template(template_name)
@@ -73,7 +74,7 @@ Makes `template_callable` a variable `key` of every template; called from a temp
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L307-L312)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L310-L315)
 
 ``` python
 register_template_callable(
@@ -88,7 +89,7 @@ Renders a template given as a string (`Template(template_str=...)`) with `contex
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L280-L305)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L283-L308)
 
 ``` python
 render_string(

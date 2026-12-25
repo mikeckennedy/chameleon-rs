@@ -4,7 +4,7 @@ File-based text template whose `render()` returns `bytes`, as Chameleon's does.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L1002-L1022)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L1097-L1117)
 
 ``` python
 PageTextTemplateFile(

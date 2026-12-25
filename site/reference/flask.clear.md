@@ -4,7 +4,7 @@ Forgets the views' process-wide folder and settings, so a later `global_init()` 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L270-L274)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L272-L276)
 
 ``` python
 flask.clear()

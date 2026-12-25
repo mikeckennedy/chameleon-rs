@@ -4,7 +4,7 @@ Starlette's `Jinja2Templates` for chameleon-rs templates.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L454)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L337-L457)
 
 ``` python
 starlette.Templates(
@@ -13,10 +13,11 @@ starlette.Templates(
     context_processors=None,
     auto_reload=None,
     restricted_namespace=None,
+    strict_names=None,
 )
 ```
 
-`directory`: the template folder (or a list of folders, searched in order). Left out, the templates come from the process-wide configuration ([chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) / [configure](../reference/configure.md#chameleon_rs.configure) in this module), looked up at each render. `context_processors`: functions taking the request and returning a dict added to each template's context. `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading).
+`directory`: the template folder (or a list of folders, searched in order). Left out, the templates come from the process-wide configuration ([chameleon_rs.configure](../reference/configure.md#chameleon_rs.configure) / [configure](../reference/configure.md#chameleon_rs.configure) in this module), looked up at each render. `context_processors`: functions taking the request and returning a dict added to each template's context. `auto_reload` / `restricted_namespace` (with `directory`): the loader's options (`None`: Chameleon's defaults, `CHAMELEON_RELOAD` for reloading). `strict_names` (with a directory): whether `load:` in the templates finds only files in the directory (`None`: `CHAMELEON_STRICT_NAMES`, else yes).
 
 ## Attributes
 
@@ -44,7 +45,7 @@ Renders a template to an HTML response (Starlette's [TemplateResponse](../refere
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L414-L430)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L417-L433)
 
 ``` python
 TemplateResponse(
@@ -64,7 +65,7 @@ TemplateResponse(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L432-L454)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L435-L457)
 
 ``` python
 TemplateResponse_async(
@@ -87,7 +88,7 @@ The page template `name` (relative to the template folder).
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L383-L396)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L386-L399)
 
 ``` python
 get_template(name)

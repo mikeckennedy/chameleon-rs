@@ -4,7 +4,7 @@ Constructor for the page template language, rendered by the Rust VM.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L613-L894)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L708-L989)
 
 ``` python
 PageTemplate(

@@ -4,7 +4,7 @@ Raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderErr
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L419-L431)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L421-L433)
 
 ``` python
 robyn.check_views(

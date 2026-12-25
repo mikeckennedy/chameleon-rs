@@ -4,7 +4,7 @@ Decorates a Litestar route handler function (sync or async; a `Controller` metho
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L710-L742)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L713-L745)
 
 ``` python
 litestar.template(

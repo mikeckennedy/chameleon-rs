@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -641,17 +641,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="at">@chameleon.template</span>(<span class="st">'page.pt'</span>)  <span class="co"># ...then @template</span></span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> index(): ...</span></code></pre></div>
 <p>Written the other way round, the router registers the bare view, the template never renders and the route quietly returns the view’s dict as JSON. Pass <code>app=</code> to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> and the mistake fails loudly with a <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">DecoratorOrderError</a> that names the view and the fix: when the app starts (FastAPI, Starlette, Quart, Robyn, Litestar) or on the first request (Flask, which has no startup hook). Each guide has the details.</p>
-<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Template names come from your code
+<span class="screen-reader-only">Note</span>Templates come from the template folder
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and the error pages are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a>, Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> and Robyn’s <code>ChameleonTemplate</code> always refuse them.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and the error pages load only files in the template folder, or in another one you configured. <code>../</code> is fine as long as the path ends up inside; one that leaves the folder is “not found”. The same goes for <code>load:</code> paths in your templates. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> <a href="../user-guide/partials.html#how-a-path-is-found">looks in a few more places</a>, all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a> off, and then never build a name from a request. Starlette’s <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, Litestar’s <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> and Robyn’s <code>ChameleonTemplate</code> refuse every absolute path and every name with a <code>..</code> in it, whatever the setting.</p>
 </div>
 </div>
 

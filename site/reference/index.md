@@ -211,7 +211,7 @@ Renders a template (path relative to the template folder) to a `str` (no respons
 `render` as a coroutine: the template's `render_async`, which awaits awaitable values where the template uses them (see [PageTemplate.render_async](../reference/chameleon_rs.PageTemplate.render_async.md)).
 
 [robyn.response()](robyn.response.md#chameleon_rs.robyn.response)  
-Renders a template into a `robyn.Response` with `Content-Type: {content_type}; charset=utf-8`. (As in chameleon-robyn, every other keyword goes to the model.)
+Renders a template into a `robyn.Response` with `Content-Type: {content_type}; charset=utf-8` (`content_type` alone if it names a charset). As in chameleon-robyn, every other keyword goes to the model.
 
 [robyn.response_async()](robyn.response_async.md#chameleon_rs.robyn.response_async)  
 `response` as a coroutine, rendering with `render_async`.
@@ -340,7 +340,7 @@ Raised by `error()`: the `@template` decorator renders `template_file` (with `me
 Make `import chameleon` resolve to chameleon-rs, or check both engines side by side.
 
 [compat.install()](compat.install.md#chameleon_rs.compat.install)  
-Makes `import chameleon` (and its submodules) resolve to chameleon-rs and, with `integrations` (the default), `import chameleon_partials` / `import chameleon_flask` / `import fastapi_chameleon` / `import chameleon_robyn` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a `RuntimeWarning` naming them (code that imported them keeps its references). Idempotent; returns the module that `import chameleon` now gives.
+Makes `import chameleon` (and its submodules) resolve to chameleon-rs and, with `integrations` (the default), `import chameleon_partials` / `import chameleon_flask` / `import fastapi_chameleon` / `import chameleon_robyn` to the built-ins (see the module docs). Without it, those names import the original packages, even if an earlier call mapped them. Modules already imported under these names are replaced, with a `RuntimeWarning` naming them (code that imported them keeps its references). Idempotent; returns the module that `import chameleon` now gives.
 
 [compat.installed()](compat.installed.md#chameleon_rs.compat.installed)  
 Whether `import chameleon` currently gives chameleon-rs.

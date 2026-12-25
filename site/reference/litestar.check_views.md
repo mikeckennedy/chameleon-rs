@@ -4,7 +4,7 @@ Raises [chameleon_rs.web.DecoratorOrderError](../reference/web.DecoratorOrderErr
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L626-L638)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L629-L641)
 
 ``` python
 litestar.check_views(

@@ -44,7 +44,7 @@ with TestClient(app) as client:
     <li><b>async</b></li></ul>
     <a href="/videos/intro">intro</a>
 
-`ChameleonEngine(directory=None, engine_instance=None, *, auto_reload=None, restricted_namespace=None)` implements Litestar's `TemplateEngineProtocol`, as its Jinja, Mako and MiniJinja engines do:
+`ChameleonEngine(directory=None, engine_instance=None, *, auto_reload=None, restricted_namespace=None, strict_names=None)` implements Litestar's `TemplateEngineProtocol`, as its Jinja, Mako and MiniJinja engines do:
 
 - `directory` is a folder or a list of folders, searched in order. `engine_instance` (or `ChameleonEngine.from_loader(loader)`) uses a [chameleon_rs.PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) of your own. With neither, the engine uses the process-wide configuration, looked up at each render: `TemplateConfig(engine=ChameleonEngine())` after `chameleon_rs.configure(template_folder=...)`. To set the loader options, pass an instance: `TemplateConfig(engine=ChameleonEngine('templates', auto_reload=dev_mode))`.
 - A template gets Litestar's context: what you pass in `context`, plus `request` and `csrf_input` (a hidden form field; write `${structure: csrf_input}`).
@@ -152,9 +152,9 @@ Annotations are not evaluated when `@template` runs (a forward reference to a cl
 
 Errors are [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound), [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage) and [DecoratorOrderError](../reference/web.DecoratorOrderError.md#chameleon_rs.web.DecoratorOrderError), also importable from `chameleon_rs.litestar` (a missing template here is Chameleon's `ValueError`, as in the other integrations; [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) raises Litestar's `TemplateNotFoundException`).
 
-> **Warning: Template names come from your code**
+> **Note: Templates come from the template folder**
 >
-> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) and [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) always refuse them.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load only files in the template folder, or in another one you configured. `../` is fine as long as the path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) [looks in a few more places](partials.md#how-a-path-is-found), all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn [`strict_names`](security.md#template-names-from-requests) off, and then never build a name from a request. [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) refuses every absolute path and every name with a `..` in it, whatever the setting.
 
 ## Decorator order
 

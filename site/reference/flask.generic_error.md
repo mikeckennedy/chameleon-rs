@@ -4,7 +4,7 @@ fastapi-chameleon's name and signature for `error()`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L435-L438)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L437-L440)
 
 ``` python
 flask.generic_error(

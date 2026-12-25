@@ -168,12 +168,13 @@ file changes (checked at most once per file per render for partials). ``restrict
 ``False`` allows attributes such as Alpine.js's ``@click`` (chameleon-flask's option).
 ``strict_tags``: ``True`` makes an unclosed element carrying TAL, METAL or i18n attributes a
 ``ParseError`` at its start tag (default: ``CHAMELEON_STRICT_TAGS``, else off).
-``strict_names``: ``True`` makes the integrations' decorator and module APIs (``@template``,
-``render``, ``response``, ``ErrorPage.template_file``) refuse a template name that could
-reach outside the template folder (absolute, ``..``, a backslash, a drive letter or package
-spec, a NUL, surrounding whitespace) with the loader's ``ValueError('Template not found:
-...')``, as for a missing file (default: ``CHAMELEON_STRICT_NAMES``, else off: they accept
-such names, as the original libraries do).
+``strict_names``: on by default, templates come only from the template folder (or another
+configured one). A name given to the integrations' decorator and module APIs (``@template``,
+``render``, ``response``, ``ErrorPage.template_file``), or a ``load:`` path in one of their
+templates or partials, that ends up outside it raises the loader's ``ValueError('Template
+not found: ...')``, as for a missing file, and so does a package spec (``pkg:page.pt``).
+``load: ../shared/layout.pt`` from a subfolder is fine. ``False`` (or
+``CHAMELEON_STRICT_NAMES=0``) allows any path, as the original libraries do.
 ``builtins``: names every template loaded by name can use (pages and partials), as
 Chameleon's ``extra_builtins``: ``{'cache_id': build_cache_id}`` makes ``${cache_id(path)}``
 work without each view passing it. A model key of the same name wins. A new value replaces
@@ -479,7 +480,7 @@ functions in ``ignore``.
 Jinja2Templates' API for chameleon-rs, and the decorator API. Imports Starlette only when imported itself.
 
 
-Templates(directory: Optional[str | PathLike[str] | Sequence[str | PathLike[str]]] = None, *, context_processors: Optional[list[Callable[[Request], dict[str, Any]]]] = None, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None)
+Templates(directory: Optional[str | PathLike[str] | Sequence[str | PathLike[str]]] = None, *, context_processors: Optional[list[Callable[[Request], dict[str, Any]]]] = None, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, strict_names: Optional[bool] = None)
 
 Starlette's ``Jinja2Templates`` for chameleon-rs templates.
 
@@ -490,7 +491,9 @@ templates come from the process-wide configuration (``chameleon_rs.configure`` /
 ``configure`` in this module), looked up at each render. ``context_processors``: functions
 taking the request and returning a dict added to each template's context.
 ``auto_reload`` / ``restricted_namespace`` (with ``directory``): the loader's options
-(``None``: Chameleon's defaults, ``CHAMELEON_RELOAD`` for reloading).
+(``None``: Chameleon's defaults, ``CHAMELEON_RELOAD`` for reloading). ``strict_names`` (with a directory): whether
+``load:`` in the templates finds only files in the directory (``None``:
+``CHAMELEON_STRICT_NAMES``, else yes).
 :::
 
 TemplateResponse(self, request: Request, name: str, context: Optional[dict[str, Any]] = None, status_code: int = 200, headers: Optional[Mapping[str, str]] = None, media_type: Optional[str] = None, background: Optional[BackgroundTask] = None) -> _TemplateResponse
@@ -694,7 +697,7 @@ render_async(template_file: str, **template_data: Any) -> str
 
 response(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> Response
 
-Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type}; charset=utf-8``. (As in chameleon-robyn, every other keyword goes to the model.)
+Renders a template into a ``robyn.Response`` with ``Content-Type: {content_type}; charset=utf-8`` (``content_type`` alone if it names a charset). As in chameleon-robyn, every other keyword goes to the model.
 
 response_async(template_file: str, content_type: str = 'text/html', status_code: int = 200, **template_data: Any) -> Response
 
@@ -733,7 +736,7 @@ wrapper is used elsewhere (called from another handler, or routed on another app
 such functions in ``ignore``.
 :::
 
-ChameleonTemplate(directory: str, auto_reload: bool = False, encoding: str = 'utf-8', restricted_namespace: bool = True)
+ChameleonTemplate(directory: str, auto_reload: bool = False, encoding: str = 'utf-8', restricted_namespace: bool = True, strict_names: Optional[bool] = None)
 
 Chameleon templates through Robyn's ``TemplateInterface``, as its ``JinjaTemplate``: owns its own loader and needs no ``global_init()``.
 
@@ -741,7 +744,9 @@ Chameleon templates through Robyn's ``TemplateInterface``, as its ``JinjaTemplat
 
 ``directory``: the template folder. ``auto_reload``: recompile a template when its file
 changes (development). ``encoding``: the output encoding. ``restricted_namespace=False``
-allows Alpine.js/htmx-style attributes (``@click``, ``:class``).
+allows Alpine.js/htmx-style attributes (``@click``, ``:class``). ``strict_names``: whether
+``load:`` in the templates finds only files in the directory (``None``:
+``CHAMELEON_STRICT_NAMES``, else yes).
 :::
 
 render_template(self, template_name: str, **kwargs: Any) -> Response
@@ -758,7 +763,7 @@ render_template_async(self, template_name: str, **kwargs: Any) -> Response
 Litestar's template engine interface for chameleon-rs, and the decorator API. Imports Litestar only when imported itself.
 
 
-ChameleonEngine(directory: Optional[str | os.PathLike[str] | Sequence[str | os.PathLike[str]]] = None, engine_instance: Optional[TemplateLoader] = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None)
+ChameleonEngine(directory: Optional[str | os.PathLike[str] | Sequence[str | os.PathLike[str]]] = None, engine_instance: Optional[TemplateLoader] = None, *, auto_reload: Optional[bool] = None, restricted_namespace: Optional[bool] = None, strict_names: Optional[bool] = None)
 
 Litestar's ``TemplateEngineProtocol`` for chameleon-rs templates: ``TemplateConfig(engine=ChameleonEngine, directory='templates')``.
 
@@ -771,7 +776,9 @@ configuration (``chameleon_rs.configure`` / ``configure`` in this module), looke
 render (``TemplateConfig(engine=ChameleonEngine())``). ``auto_reload`` /
 ``restricted_namespace`` (with ``directory``): the loader's options (``None``: Chameleon's
 defaults, ``CHAMELEON_RELOAD`` for reloading); pass an instance to set them
-(``TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))``).
+(``TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))``). ``strict_names``
+(with ``directory``): whether ``load:`` in the templates finds only files in it (``None``:
+``CHAMELEON_STRICT_NAMES``, else yes).
 
 Registers Litestar's ``url_for``, ``csrf_token`` and ``url_for_static_asset``, as its Jinja
 and Mako engines do.
@@ -1008,7 +1015,7 @@ Make `import chameleon` resolve to chameleon-rs, or check both engines side by s
 
 install(*, integrations: bool = True) -> ModuleType
 
-Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module that ``import chameleon`` now gives.
+Makes ``import chameleon`` (and its submodules) resolve to chameleon-rs and, with ``integrations`` (the default), ``import chameleon_partials`` / ``import chameleon_flask`` / ``import fastapi_chameleon`` / ``import chameleon_robyn`` to the built-ins (see the module docs). Without it, those names import the original packages, even if an earlier call mapped them. Modules already imported under these names are replaced, with a ``RuntimeWarning`` naming them (code that imported them keeps its references). Idempotent; returns the module that ``import chameleon`` now gives.
 
 installed() -> bool
 
@@ -2355,7 +2362,6 @@ chameleon_rs.configure(
     auto_reload=False,
     restricted_namespace=True,
     strict_tags=True,
-    strict_names=True,
     builtins={'cache_id': build_cache_id},
     partial_search='caller',
     markdown=True,
@@ -2369,7 +2375,7 @@ chameleon_rs.configure(
 | `auto_reload` | `False` | Recompile a template when its file changes. For partials, each file is checked at most once per render. Use it in development only. |
 | `restricted_namespace` | `True` | `False` allows attributes with other namespaces or prefixes, such as Alpine.js's `@click` or Vue's `v-on:click`. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | `True` makes an unclosed element carrying template attributes a `ParseError` that points at it. Recommended. See [Catching unclosed tags](strict-tags.qmd). |
-| `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, `render`, `response`, `ErrorPage`'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.qmd#template-names-from-requests). |
+| `strict_names` | `True` (or `CHAMELEON_STRICT_NAMES`) | Templates come only from the template folder: a name given to the decorator APIs (`@template`, `render`, `response`, `ErrorPage`'s template), or a `load:` path in their templates, that ends up outside it is refused, with the same `ValueError` as a missing template. `load: ../shared/_layout.pt` inside the folder is fine. `False` allows any path, as the original libraries do. See [Security](security.qmd#template-names-from-requests). |
 | `builtins` | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
 | `partial_search` | `'caller'` | Where `render_partial` looks: `'caller'` searches the template folder, then the calling template's search path and folders. `'registered'` searches the template folder only, as chameleon_partials does. See [Partials](partials.qmd#how-a-path-is-found). |
 | `markdown` | none | The `markdown:` expression: `True` for the defaults, or a dict of profiles (prefix → options). `False` removes it. See [Markdown](markdown.qmd). |
@@ -2542,7 +2548,7 @@ These are read once, when chameleon-rs is imported, as Chameleon reads them. The
 | `CHAMELEON_EAGER` | File templates compile when they're created, not on first use. Handy in a test that checks every template in a project compiles. |
 | `CHAMELEON_DEBUG` | Templates keep their body and a dump of their compiled program, and use a module loader in a temporary directory. |
 | `CHAMELEON_STRICT_TAGS` | chameleon-rs only. The default for `strict_tags`, for `configure()` and every template: unclosed elements carrying template attributes are errors. See [Catching unclosed tags](strict-tags.qmd). |
-| `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`: the decorator APIs refuse template names that could leave the template folder. See [Security](security.qmd#template-names-from-requests). |
+| `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`, on unless this is `0` (or `false`, `no`, `off`): templates come only from the template folder. It also covers `Templates`, `ChameleonEngine` and `ChameleonTemplate`, and needs no `configure()` call. See [Security](security.qmd#template-names-from-requests). |
 | `CHAMELEON_CONCURRENT_LIMIT` | chameleon-rs only. How many tasks one `render_async` starts at most for concurrent calls and partials (default 64). See [Async rendering](async.qmd#running-helpers-concurrently). |
 | `CHAMELEON_CACHE` | A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn't write compiled programs to disk: compiling is fast enough not to need it. |
 
@@ -2774,15 +2780,18 @@ mistake fails loudly with a `DecoratorOrderError` that names the view and the fi
 starts (FastAPI, Starlette, Quart, Robyn, Litestar) or on the first request (Flask, which has
 no startup hook). Each guide has the details.
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and the error pages are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()`, Starlette's `Templates`, Litestar's `ChameleonEngine` and
-Robyn's `ChameleonTemplate` always refuse them.
+The names given to `@template`, `render()`, `response()` and the error pages load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request. Starlette's `Templates`, Litestar's `ChameleonEngine` and Robyn's
+`ChameleonTemplate` refuse every absolute path and every name with a `..` in it, whatever the
+setting.
 :::
 
 
@@ -2923,14 +2932,16 @@ print(response.status_code, response.text)
 They raise `chameleon_rs.web.NotFound` and `chameleon_rs.web.ErrorPage`, which the decorator
 turns into the response.
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` always refuses them.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request.
 :::
 
 ## Rendering without the decorator
@@ -3182,14 +3193,16 @@ print(response.status_code, response.text)
 - `generic_error(template_file, status_code, template_data)` is fastapi-chameleon's name and
   signature for `error()`.
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` always refuses them.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request.
 :::
 
 ## Rendering without the decorator
@@ -3308,7 +3321,7 @@ A test compares it with `Jinja2Templates` request by request (status, headers, b
 background tasks), and its HTML with stock Chameleon's.
 
 `directory` can be a list of folders, searched in order, and `Templates` also takes
-`auto_reload=` and `restricted_namespace=` (the loader's options). Without `directory`, it uses
+`auto_reload=`, `restricted_namespace=` and `strict_names=` (the loader's options). Without `directory`, it uses
 the process-wide configuration, looked up at each render:
 
 ```python
@@ -3418,14 +3431,17 @@ Errors are `chameleon_rs.web.TemplateError`, `NotFound`, `ErrorPage` and
 `DecoratorOrderError`, also importable from `chameleon_rs.starlette` (a missing template here
 is Chameleon's `ValueError`, as in the other integrations).
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` and `Templates` always refuse them.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request. `Templates` refuses every absolute path and every name with a `..` in
+it, whatever the setting.
 :::
 
 ## Decorator order
@@ -3574,6 +3590,9 @@ def login(request):
 @chameleon.template                                        # no arguments
 ```
 
+A content type without a charset gets `; charset=utf-8`. chameleon-robyn adds it to every content
+type, even one that already has a charset.
+
 With no path, it renders `{module}/{function}.html`, where `{module}` is the last part of the
 handler's module name; if there's no `.html` file in the template folder, it uses
 `{module}/{function}.pt`. As in chameleon-robyn, the choice is made at the first request, once
@@ -3601,15 +3620,17 @@ async def video(name):
 - `generic_error(template_file, status_code, template_data)` is fastapi-chameleon's name and
   signature for `error()`.
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` and `ChameleonTemplate` always refuse them (`ChameleonTemplate` with
-`chameleon_rs.web.TemplateNotFound`, as for a missing template).
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request. `ChameleonTemplate` refuses every absolute path and every name with a
+`..` in it, whatever the setting (with `chameleon_rs.web.TemplateNotFound`, as for a missing template).
 :::
 
 ## Rendering without the decorator
@@ -3722,7 +3743,7 @@ with TestClient(app) as client:
 ```
 
 `ChameleonEngine(directory=None, engine_instance=None, *, auto_reload=None,
-restricted_namespace=None)` implements Litestar's `TemplateEngineProtocol`, as its Jinja, Mako
+restricted_namespace=None, strict_names=None)` implements Litestar's `TemplateEngineProtocol`, as its Jinja, Mako
 and MiniJinja engines do:
 
 - `directory` is a folder or a list of folders, searched in order. `engine_instance` (or
@@ -3895,14 +3916,17 @@ Errors are `chameleon_rs.web.TemplateError`, `NotFound`, `ErrorPage` and
 Chameleon's `ValueError`, as in the other integrations; `ChameleonEngine` raises Litestar's
 `TemplateNotFoundException`).
 
-::: {.callout-warning}
-## Template names come from your code
+::: {.callout-note}
+## Templates come from the template folder
 
-The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked
-up as the original libraries look them up, which allows `..` and absolute paths. Write them in
-your code; never build one from a request (a path or query parameter, a header), or turn on
-[`strict_names`](security.qmd#template-names-from-requests), which refuses names that leave the
-folder. `render_partial()` and `ChameleonEngine` always refuse them.
+The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load
+only files in the template folder, or in another one you configured. `../` is fine as long as the
+path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates.
+`render_partial()` [looks in a few more places](partials.qmd#how-a-path-is-found), all of them
+folders of your templates. To load templates from anywhere, as the original libraries do, turn
+[`strict_names`](security.qmd#template-names-from-requests) off, and then never build a name
+from a request. `ChameleonEngine` refuses every absolute path and every
+name with a `..` in it, whatever the setting.
 :::
 
 ## Decorator order
@@ -4109,6 +4133,8 @@ Each of these gets a changelog entry:
   Chameleon by mistake, or Chameleon's output is clearly broken, a fix changes what a template that met
   the bug renders.
 - **Security fixes**, including lower default limits, when there is no safe way to keep the old behaviour.
+  1.1.63 made one: `strict_names` is on by default, so templates come only from the
+  [template folder](security.qmd#template-names-from-requests).
 - **Supported versions of Python and of the web frameworks.** New ones are added. A Python that no longer
   gets security fixes may be dropped, and so may a framework version that its own project has replaced.
   When a new major version of a framework (or any version of one still at 0.x, as Robyn is) changes what
@@ -4201,8 +4227,6 @@ each call, which differs in a few ways:
   template: after `class Item:` with a `def url(self)`, `${url}` is a `NameError` even when the render
   data has a `url`.
 - **`import os.path`** binds `os`, as in Python. In Chameleon, reading `os` afterwards is a `NameError`.
-- **An expression type of your own that subclasses `PythonExpr`** doesn't see a block's `def`s and
-  imports. It reads the render data only.
 
 ### `render_partial` in `econtext`
 
@@ -4227,12 +4251,17 @@ test that fails if the behaviour changes.
 ### Behaviour of the helper libraries
 
 The built-ins differ from chameleon_partials, chameleon-flask, fastapi-chameleon and
-chameleon-robyn in a few ways that don't affect templates that worked before:
+chameleon-robyn in a few ways. Only the second can break an app that worked before, one that
+loads templates from a folder it didn't configure:
 
 - **Partial paths.** A path that isn't in the configured template folder is also looked for
   next to the calling template, where chameleon_partials would raise.
   `configure(partial_search='registered')` restores the original lookup. See
   [Partials](partials.qmd#how-a-path-is-found).
+- **Templates come from the template folder.** A name given to `@template` or `render()`, or a
+  `load:` path in a page or partial, that ends up outside it is "not found". The original
+  libraries load any file. `configure(strict_names=False)` restores that. See
+  [Security](security.qmd#template-names-from-requests).
 - **Async views await model values.** An async view renders with `render_async`, so a model
   value that is awaitable (a coroutine, task or future, or a test double such as
   `AsyncMock()`) is awaited where the template uses it. The original libraries rendered the
@@ -4257,7 +4286,7 @@ are Chameleon issues that chameleon-rs adopted.
 | Template | Chameleon | chameleon-rs |
 |---|---|---|
 | A valueless attribute given a value: `<input disabled tal:attributes="disabled True">` or `<img alt i18n:attributes="alt">` ([#429](https://github.com/malthe/chameleon/issues/429)) | `<input disableddisabled>`, `<img altAlt>` | `<input disabled="disabled">`, `<img alt="Alt">` |
-| A computed or translated value in an unquoted attribute: `<a href=${x}>` or `<a href=old tal:attributes="href x">` | Written unquoted, so `x onmouseover=alert(1)` adds an attribute. With any of `& < > " '` in it, `a&b` is written `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. | Always in double quotes, even when the value is harmless: `<a href="a&amp;b">`. Text right after the tag's last expression is inside them: `<a href=${x}/about>` gives `href="a/about"`. Inside a `<script>` or `<style>` the value stays unquoted, as quotes would end the script's string, and `& < > " '` in it are escaped. |
+| A computed or translated value in an unquoted attribute: `<a href=${x}>` or `<a href=old tal:attributes="href x">` | Written unquoted, so `x onmouseover=alert(1)` adds an attribute. With any of `& < > " '` in it, `a&b` is written `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. | Always in double quotes, even when the value is harmless: `<a href="a&amp;b">`. Text right after the tag's last expression is inside them: `<a href=${x}/about>` gives `href="a/about"`. Inside a `<script>` or `<style>` the value stays unquoted, as quotes would end the script's string, and `& < > " '` in it are escaped. In an `<svg>` or `<math>`, where a browser reads the tags in a `<style>` as tags, so are spaces and everything else that could end the value ([more](security.qmd#where-escaping-isnt-enough)). |
 | A loop inside a loop of the same name, as in a recursive macro ([#177](https://github.com/malthe/chameleon/issues/177)) | After the inner loop ends, `repeat.item` is still the inner loop's, so the outer loop's next items get its `index` and `length` (often `-1` and `0`). | `repeat.item` is the outer loop's again. |
 | A local variable with the same name as a global, then a macro call inside it ([#445](https://github.com/malthe/chameleon/issues/445)) | The macro call resets the local to the global's value. So it does for a loop variable, or a name a `<?python ?>` block assigned. | The local keeps its value, unless the macro sets the global. |
 | An error inside a `metal:fill-slot` body ([#447](https://github.com/malthe/chameleon/issues/447), [#291](https://github.com/malthe/chameleon/issues/291), [#259](https://github.com/malthe/chameleon/issues/259)) | The error message points at the page's `metal:use-macro`, often after the macro's last expression, which didn't fail. | The message leads with the fill's failing expression, then the `metal:use-macro`. |
@@ -4329,15 +4358,22 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 - **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a
   `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a
   string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the
-  string in the page. If the tag comes from a slot or macro that is itself outside the `<script>`,
-  chameleon-rs adds double quotes, which can end the string. Put the data in an
-  attribute instead and read it from JavaScript:
+  string in the page. If the tag is written somewhere else and only ends up in the string, chameleon-rs
+  adds double quotes, which can end the string: a tag from a partial, or from a slot or macro that is
+  itself outside the `<script>`. An attribute that `tal:attributes` adds to a tag in the string has
+  double quotes too. Put the data in an attribute instead and read it from JavaScript:
 
   ```html
   <div id="app" data-user="${user_json}"></div>
   ```
 
   where `user_json` is `json.dumps(...)` of what the script needs.
+- **Tags in a `<style>` or `<script>` that a browser reads as tags.** In an `<svg>` or `<math>` it
+  does. From 1.1.63 on, a value without quotes there, `<a title=${x}>`, has its spaces, quotes and
+  other characters that could end it written as character references (`&#32;`). chameleon-rs can't
+  tell when only the template that uses a partial, a macro or a slot's content has the `<svg>`, when
+  `tal:omit-tag` leaves out the `<script>` tag itself, or when a macro defined in a `<script>` is
+  used outside it. Then a value with a space adds an attribute: quote it.
 - **URLs.** `href="${url}"` is escaped, but a `javascript:` URL is still a script. Check the
   scheme of any URL that comes from users before you render it.
 - **Translations.** The text a translation function returns is written as markup, as in
@@ -4353,23 +4389,47 @@ A name that comes from a request must never reach a lookup that accepts any path
   specs, backslashes on the Jinja-style APIs. A refused name is "not found", like a missing
   file. The check is on the name, so a symlink that you put inside the folder is still
   followed, wherever it points (Jinja's `FileSystemLoader` does the same).
-- **Names from code only**: the decorator APIs (`@template`, `render`, `response` in each
-  integration), `PageTemplateLoader` and `load:` expressions. They accept `../` and absolute
-  paths, as the original libraries and Chameleon do.
-- **Opt in for the decorator APIs**: with `chameleon_rs.configure(strict_names=True)` (or
-  `CHAMELEON_STRICT_NAMES=1`), the decorator APIs refuse the same names: absolute paths, `..`
-  segments, backslashes, drive letters and `package:path` specs, a NUL, and surrounding
-  whitespace. A refused name raises the `ValueError` a missing template raises
-  (`Template not found: ...`), so existing `except` clauses still apply. It's off by default,
-  as in the original libraries. chameleon-rs only.
+- **Safe since 1.1.63, by default**: the decorator APIs (`@template`, `render`, `response` in each
+  integration), and `load:` in every page and partial loaded by name. What counts is where the path
+  ends up: `load: ../shared/_layout.pt` works from any subfolder, and so does an absolute path to a
+  file in the template folder. A path that ends up outside it, or a `package:path` spec, raises the
+  `ValueError` a missing template raises (`Template not found: ...`), so existing `except` clauses
+  still apply, and its message says why. Symlinks inside the folder are followed.
+- **Names from code only**: `PageTemplateFile`, `PageTemplateLoader`, and `load:` in templates they
+  load. They have no template folder to stay in and accept any path, as Chameleon does.
+
+Every folder set with `configure()`, `global_init()` or `register_extensions()` counts as the
+template folder, so a partials folder can be beside the views' one. For a `load:` path, these count
+too:
+
+- the folder that the template itself is in, and the others on its search path;
+- the folders of a `Templates`, a `ChameleonEngine`, a `ChameleonTemplate` or a Flask app's own
+  configuration, if one of them is or holds the template's own template folder. That way partials
+  registered in `templates/partials` can load the rest of `templates` with `Templates('templates')`.
+
+To load from any other folder of your app, `configure()` it. That includes a folder you only gave
+to your own `PageTemplateLoader`, one that another `Templates` has beside this one, and folders
+above the configured one where `render_partial` found the template.
+
+The setting is `strict_names`. If your app loads templates from outside its template folder, any
+of these allows every path again, as the original libraries do, and as chameleon-rs did up to
+1.0.62. With it off, no part of a name may come from a request.
+
+- `CHAMELEON_STRICT_NAMES=0` in the environment, for everything in the process.
+- `chameleon_rs.configure(strict_names=False)`, once the template folder is set. Before that, give
+  the folder as well: `configure(template_folder='templates', strict_names=False)`. A Flask app
+  with a configuration of its own starts from this one, so call it before
+  `chameleon_rs.flask.configure(..., app=app)`.
+- `strict_names=False` for a `Templates`, `ChameleonEngine` or `ChameleonTemplate` with a directory
+  of its own, which `configure()` doesn't change. It covers their `load:` paths. The names you give
+  to them are checked either way.
 
 The decorator APIs always keep one compiled template per file, however a name spells it
 (`./pages/a.pt`, `pages//a.pt`, an absolute path), and the names they remember for that are
 bounded, so `response(f'pages/{slug}.pt')` can't grow the template cache past one template
 per file. A name with no file behind it (a missing absolute path or package resource, which
-Chameleon's loader caches) isn't kept either. Without `strict_names` those names can still
-reach files outside the template folder, so turn it on if any part of a name comes from a
-request.
+Chameleon's loader caches) isn't kept either. A request can still choose any template in the
+folder, such as a partial or an admin page.
 
 If a page is chosen by the request, map the request value to a name you wrote:
 

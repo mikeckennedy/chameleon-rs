@@ -4,7 +4,7 @@ Chameleon templates through Robyn's `TemplateInterface`, as its `JinjaTemplate`:
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L589-L634)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L592-L640)
 
 ``` python
 robyn.ChameleonTemplate(
@@ -12,10 +12,11 @@ robyn.ChameleonTemplate(
     auto_reload=False,
     encoding="utf-8",
     restricted_namespace=True,
+    strict_names=None,
 )
 ```
 
-`directory`: the template folder. `auto_reload`: recompile a template when its file changes (development). `encoding`: the output encoding. `restricted_namespace=False` allows Alpine.js/htmx-style attributes (`@click`, `:class`).
+`directory`: the template folder. `auto_reload`: recompile a template when its file changes (development). `encoding`: the output encoding. `restricted_namespace=False` allows Alpine.js/htmx-style attributes (`@click`, `:class`). `strict_names`: whether `load:` in the templates finds only files in the directory (`None`: `CHAMELEON_STRICT_NAMES`, else yes).
 
 ## Methods
 
@@ -30,7 +31,7 @@ Renders `template_name` (relative to the directory) with `kwargs` as its model i
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L607-L615)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L613-L621)
 
 ``` python
 render_template(
@@ -45,7 +46,7 @@ render_template(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L628-L634)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L634-L640)
 
 ``` python
 render_template_async(

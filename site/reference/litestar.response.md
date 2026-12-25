@@ -4,7 +4,7 @@ Renders a template into a `litestar.Response` (every keyword but `content_type` 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L665-L671)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L668-L674)
 
 ``` python
 litestar.response(

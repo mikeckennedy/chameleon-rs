@@ -4,7 +4,7 @@ Raised by `not_found()`: the decorator renders `template_file` (`errors/404.pt` 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L41-L51)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L47-L57)
 
 ``` python
 web.NotFound(

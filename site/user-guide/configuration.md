@@ -16,7 +16,6 @@ chameleon_rs.configure(
     auto_reload=False,
     restricted_namespace=True,
     strict_tags=True,
-    strict_names=True,
     builtins={'cache_id': build_cache_id},
     partial_search='caller',
     markdown=True,
@@ -30,7 +29,7 @@ chameleon_rs.configure(
 | `auto_reload` | `False` | Recompile a template when its file changes. For partials, each file is checked at most once per render. Use it in development only. |
 | `restricted_namespace` | `True` | `False` allows attributes with other namespaces or prefixes, such as Alpine.js's `@click` or Vue's `v-on:click`. |
 | `strict_tags` | `False` (or `CHAMELEON_STRICT_TAGS`) | `True` makes an unclosed element carrying template attributes a `ParseError` that points at it. Recommended. See [Catching unclosed tags](strict-tags.md). |
-| `strict_names` | `False` (or `CHAMELEON_STRICT_NAMES`) | `True` makes the decorator APIs (`@template`, `render`, `response`, [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage)'s template) refuse names that could leave the template folder, with the same `ValueError` as a missing template. For apps that build template names from request data. See [Security](security.md#template-names-from-requests). |
+| `strict_names` | `True` (or `CHAMELEON_STRICT_NAMES`) | Templates come only from the template folder: a name given to the decorator APIs (`@template`, `render`, `response`, [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage)'s template), or a `load:` path in their templates, that ends up outside it is refused, with the same `ValueError` as a missing template. `load: ../shared/_layout.pt` inside the folder is fine. `False` allows any path, as the original libraries do. See [Security](security.md#template-names-from-requests). |
 | [builtins](../reference/chameleon_rs.PageTemplate.builtins.md) | none | Names every template loaded by name can use without the view passing them, such as a helper function. See [Names in every template](#names-in-every-template). |
 | `partial_search` | `'caller'` | Where [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) looks: `'caller'` searches the template folder, then the calling template's search path and folders. `'registered'` searches the template folder only, as chameleon_partials does. See [Partials](partials.md#how-a-path-is-found). |
 | `markdown` | none | The `markdown:` expression: `True` for the defaults, or a dict of profiles (prefix → options). `False` removes it. See [Markdown](markdown.md). |
@@ -159,7 +158,7 @@ These are read once, when chameleon-rs is imported, as Chameleon reads them. The
 | `CHAMELEON_EAGER` | File templates compile when they're created, not on first use. Handy in a test that checks every template in a project compiles. |
 | `CHAMELEON_DEBUG` | Templates keep their body and a dump of their compiled program, and use a module loader in a temporary directory. |
 | `CHAMELEON_STRICT_TAGS` | chameleon-rs only. The default for `strict_tags`, for [configure()](../reference/configure.md#chameleon_rs.configure) and every template: unclosed elements carrying template attributes are errors. See [Catching unclosed tags](strict-tags.md). |
-| `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`: the decorator APIs refuse template names that could leave the template folder. See [Security](security.md#template-names-from-requests). |
+| `CHAMELEON_STRICT_NAMES` | chameleon-rs only. The default for `strict_names`, on unless this is `0` (or `false`, `no`, `off`): templates come only from the template folder. It also covers [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) and `ChameleonTemplate`, and needs no [configure()](../reference/configure.md#chameleon_rs.configure) call. See [Security](security.md#template-names-from-requests). |
 | `CHAMELEON_CONCURRENT_LIMIT` | chameleon-rs only. How many tasks one `render_async` starts at most for concurrent calls and partials (default 64). See [Async rendering](async.md#running-helpers-concurrently). |
 | `CHAMELEON_CACHE` | A directory, which must exist. Chameleon writes the generated Python modules there. chameleon-rs checks the directory but doesn't write compiled programs to disk: compiling is fast enough not to need it. |
 

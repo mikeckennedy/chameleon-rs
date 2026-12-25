@@ -4,7 +4,7 @@ Forgets everything [configure()](../reference/configure.md#chameleon_rs.configur
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/_settings.py#L490-L502)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/_settings.py#L495-L507)
 
 ``` python
 clear()

@@ -266,9 +266,10 @@ html = templates['home/index.pt'](title='Home', videos=videos)
 ```
 
 `strict_tags=True` (or `CHAMELEON_STRICT_TAGS=1` in the environment) makes an unclosed
-element that carries TAL/METAL/i18n attributes an error at compile time, at its start tag. `strict_names=True` (or `CHAMELEON_STRICT_NAMES=1`)
-makes the framework integrations' `@template`, `render` and `response` reject template names
-that could escape `template_folder`.
+element that carries TAL/METAL/i18n attributes an error at compile time, at its start tag. Templates load
+only from `template_folder`: a name or a `load:` path that ends up outside it is "Template not found"
+(`load: ../shared/_layout.pt` inside it is fine). `strict_names=False` (or
+`CHAMELEON_STRICT_NAMES=0`) allows any path.
 
 Every template has `render_partial` built in, with no `extend_model` and no `BeforeRender`
 subscriber:

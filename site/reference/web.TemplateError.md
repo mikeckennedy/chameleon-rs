@@ -4,7 +4,7 @@ A template integration was configured or used incorrectly: no template folder co
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L17-L20)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L18-L21)
 
 ``` python
 web.TemplateError()

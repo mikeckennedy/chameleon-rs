@@ -20,13 +20,15 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 
 - **CDATA sections.** `<![CDATA[${x}]]>` is written unescaped. Keep data out of CDATA.
 
-- **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the string in the page. If the tag comes from a slot or macro that is itself outside the `<script>`, chameleon-rs adds double quotes, which can end the string. Put the data in an attribute instead and read it from JavaScript:
+- **Inside `<script>` and `<style>`.** `${x}` there is HTML-escaped, which stops a `</script>` but not a quote: `var name = "${x}";` can be broken out of. Neither is a tag in a string safe, `"<a href=${x}>"`: a value with a space adds an attribute when the script puts the string in the page. If the tag is written somewhere else and only ends up in the string, chameleon-rs adds double quotes, which can end the string: a tag from a partial, or from a slot or macro that is itself outside the `<script>`. An attribute that `tal:attributes` adds to a tag in the string has double quotes too. Put the data in an attribute instead and read it from JavaScript:
 
   ``` html
   <div id="app" data-user="${user_json}"></div>
   ```
 
   where `user_json` is `json.dumps(...)` of what the script needs.
+
+- **Tags in a `<style>` or `<script>` that a browser reads as tags.** In an `<svg>` or `<math>` it does. From 1.1.63 on, a value without quotes there, `<a title=${x}>`, has its spaces, quotes and other characters that could end it written as character references (`&#32;`). chameleon-rs can't tell when only the template that uses a partial, a macro or a slot's content has the `<svg>`, when `tal:omit-tag` leaves out the `<script>` tag itself, or when a macro defined in a `<script>` is used outside it. Then a value with a space adds an attribute: quote it.
 
 - **URLs.** `href="${url}"` is escaped, but a `javascript:` URL is still a script. Check the scheme of any URL that comes from users before you render it.
 
@@ -37,10 +39,23 @@ These are the HTML contexts where escaping `&`, `<`, `>` and the quote doesn't m
 A name that comes from a request must never reach a lookup that accepts any path.
 
 - **Safe with request data**: [render_partial](../reference/render_partial.md#chameleon_rs.render_partial), [chameleon_rs.starlette.Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), [chameleon_rs.litestar.ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) and [chameleon_rs.robyn.ChameleonTemplate](../reference/robyn.ChameleonTemplate.md#chameleon_rs.robyn.ChameleonTemplate). They refuse names that leave their folder: absolute paths, `..` out of it, `package:path` specs, backslashes on the Jinja-style APIs. A refused name is "not found", like a missing file. The check is on the name, so a symlink that you put inside the folder is still followed, wherever it points (Jinja's `FileSystemLoader` does the same).
-- **Names from code only**: the decorator APIs (`@template`, `render`, `response` in each integration), [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader) and `load:` expressions. They accept `../` and absolute paths, as the original libraries and Chameleon do.
-- **Opt in for the decorator APIs**: with `chameleon_rs.configure(strict_names=True)` (or `CHAMELEON_STRICT_NAMES=1`), the decorator APIs refuse the same names: absolute paths, `..` segments, backslashes, drive letters and `package:path` specs, a NUL, and surrounding whitespace. A refused name raises the `ValueError` a missing template raises (`Template not found: ...`), so existing `except` clauses still apply. It's off by default, as in the original libraries. chameleon-rs only.
+- **Safe since 1.1.63, by default**: the decorator APIs (`@template`, `render`, `response` in each integration), and `load:` in every page and partial loaded by name. What counts is where the path ends up: `load: ../shared/_layout.pt` works from any subfolder, and so does an absolute path to a file in the template folder. A path that ends up outside it, or a `package:path` spec, raises the `ValueError` a missing template raises (`Template not found: ...`), so existing `except` clauses still apply, and its message says why. Symlinks inside the folder are followed.
+- **Names from code only**: [PageTemplateFile](../reference/PageTemplateFile.md#chameleon_rs.PageTemplateFile), [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader), and `load:` in templates they load. They have no template folder to stay in and accept any path, as Chameleon does.
 
-The decorator APIs always keep one compiled template per file, however a name spells it (`./pages/a.pt`, `pages//a.pt`, an absolute path), and the names they remember for that are bounded, so `response(f'pages/{slug}.pt')` can't grow the template cache past one template per file. A name with no file behind it (a missing absolute path or package resource, which Chameleon's loader caches) isn't kept either. Without `strict_names` those names can still reach files outside the template folder, so turn it on if any part of a name comes from a request.
+Every folder set with [configure()](../reference/configure.md#chameleon_rs.configure), `global_init()` or [register_extensions()](../reference/partials.register_extensions.md#chameleon_rs.partials.register_extensions) counts as the template folder, so a partials folder can be beside the views' one. For a `load:` path, these count too:
+
+- the folder that the template itself is in, and the others on its search path;
+- the folders of a [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), a [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine), a `ChameleonTemplate` or a Flask app's own configuration, if one of them is or holds the template's own template folder. That way partials registered in `templates/partials` can load the rest of `templates` with `Templates('templates')`.
+
+To load from any other folder of your app, [configure()](../reference/configure.md#chameleon_rs.configure) it. That includes a folder you only gave to your own [PageTemplateLoader](../reference/PageTemplateLoader.md#chameleon_rs.PageTemplateLoader), one that another [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) has beside this one, and folders above the configured one where [render_partial](../reference/render_partial.md#chameleon_rs.render_partial) found the template.
+
+The setting is `strict_names`. If your app loads templates from outside its template folder, any of these allows every path again, as the original libraries do, and as chameleon-rs did up to 1.0.62. With it off, no part of a name may come from a request.
+
+- `CHAMELEON_STRICT_NAMES=0` in the environment, for everything in the process.
+- `chameleon_rs.configure(strict_names=False)`, once the template folder is set. Before that, give the folder as well: `configure(template_folder='templates', strict_names=False)`. A Flask app with a configuration of its own starts from this one, so call it before `chameleon_rs.flask.configure(..., app=app)`.
+- `strict_names=False` for a [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates), [ChameleonEngine](../reference/litestar.ChameleonEngine.md#chameleon_rs.litestar.ChameleonEngine) or `ChameleonTemplate` with a directory of its own, which [configure()](../reference/configure.md#chameleon_rs.configure) doesn't change. It covers their `load:` paths. The names you give to them are checked either way.
+
+The decorator APIs always keep one compiled template per file, however a name spells it (`./pages/a.pt`, `pages//a.pt`, an absolute path), and the names they remember for that are bounded, so `response(f'pages/{slug}.pt')` can't grow the template cache past one template per file. A name with no file behind it (a missing absolute path or package resource, which Chameleon's loader caches) isn't kept either. A request can still choose any template in the folder, such as a partial or an admin page.
 
 If a page is chosen by the request, map the request value to a name you wrote:
 

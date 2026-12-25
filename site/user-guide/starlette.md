@@ -58,7 +58,7 @@ with TestClient(app) as client:
 
 A test compares it with `Jinja2Templates` request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon's.
 
-`directory` can be a list of folders, searched in order, and [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) also takes `auto_reload=` and `restricted_namespace=` (the loader's options). Without `directory`, it uses the process-wide configuration, looked up at each render:
+`directory` can be a list of folders, searched in order, and [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) also takes `auto_reload=`, `restricted_namespace=` and `strict_names=` (the loader's options). Without `directory`, it uses the process-wide configuration, looked up at each render:
 
 ``` python
 chameleon_rs.configure(template_folder='templates', auto_reload=dev_mode)
@@ -145,9 +145,9 @@ It is the API of `chameleon_rs.flask` and `chameleon_rs.fastapi`:
 
 Errors are [chameleon_rs.web.TemplateError](../reference/web.TemplateError.md#chameleon_rs.web.TemplateError), [NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound), [ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage) and [DecoratorOrderError](../reference/web.DecoratorOrderError.md#chameleon_rs.web.DecoratorOrderError), also importable from `chameleon_rs.starlette` (a missing template here is Chameleon's `ValueError`, as in the other integrations).
 
-> **Warning: Template names come from your code**
+> **Note: Templates come from the template folder**
 >
-> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) and [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) always refuse them.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load only files in the template folder, or in another one you configured. `../` is fine as long as the path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) [looks in a few more places](partials.md#how-a-path-is-found), all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn [`strict_names`](security.md#template-names-from-requests) off, and then never build a name from a request. [Templates](../reference/starlette.Templates.md#chameleon_rs.starlette.Templates) refuses every absolute path and every name with a `..` in it, whatever the setting.
 
 ## Decorator order
 

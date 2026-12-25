@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -426,7 +426,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import Starlette. Only <code>import chameleon_rs.starlette</code> does, and it uses the Starlette your app already has (1.x, and 0.46 or later).</p>
 <section id="templates-jinja2templates-for-chameleon-rs" class="level1">
 <h1>Templates: Jinja2Templates for chameleon-rs</h1>
-<div id="beb3cd98" class="cell" data-execution_count="2">
+<div id="0e3531cd" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.applications <span class="im">import</span> Starlette</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.routing <span class="im">import</span> Route</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> starlette.testclient <span class="im">import</span> TestClient</span>
@@ -474,7 +474,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <li>A name that could reach outside the template folder (absolute, a <code>..</code> segment, a backslash, a drive letter or a <code>package:</code> spec) is refused with <a href="../reference/web.TemplateNotFound.html#chameleon_rs.web.TemplateNotFound" class="gdls-link gdls-code">TemplateNotFound</a>, as Jinja’s <code>FileSystemLoader</code> refuses it.</li>
 </ul>
 <p>A test compares it with <code>Jinja2Templates</code> request by request (status, headers, body, context, background tasks), and its HTML with stock Chameleon’s.</p>
-<p><code>directory</code> can be a list of folders, searched in order, and <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> also takes <code>auto_reload=</code> and <code>restricted_namespace=</code> (the loader’s options). Without <code>directory</code>, it uses the process-wide configuration, looked up at each render:</p>
+<p><code>directory</code> can be a list of folders, searched in order, and <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> also takes <code>auto_reload=</code>, <code>restricted_namespace=</code> and <code>strict_names=</code> (the loader’s options). Without <code>directory</code>, it uses the process-wide configuration, looked up at each render:</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>chameleon_rs.configure(template_folder<span class="op">=</span><span class="st">'templates'</span>, auto_reload<span class="op">=</span>dev_mode)</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>templates <span class="op">=</span> Templates()</span></code></pre></div>
 <p><code>templates.get_template(name)</code> returns the page template, and <code>templates.loader</code> the loader. There is no <code>env=</code> (a Jinja <code>Environment</code>): Jinja’s environment settings have no chameleon-rs equivalent. <code>templates.env.globals[...]</code> becomes <code>templates.globals[...]</code>; for the rest, use <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure()</a> (Markdown, partial lookup) or the loader options.</p>
@@ -486,7 +486,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <section id="awaiting-data-while-a-page-renders" class="level1">
 <h1>Awaiting data while a page renders</h1>
 <p><a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse" class="gdls-link gdls-code">TemplateResponse</a> is synchronous, as Jinja’s is, so everything it shows must be loaded first. <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates.TemplateResponse_async" class="gdls-link gdls-code">TemplateResponse_async</a> takes the same arguments and renders with <code>render_async</code>: a value that’s awaitable is awaited where the template uses it, and other requests run while it waits. (A page that is all CPU work still holds the event loop while it renders: see <a href="../user-guide/async.html#offloading-a-render-to-a-thread">Offloading</a>.)</p>
-<div id="1741c582" class="cell" data-execution_count="3">
+<div id="bdca10a0" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -517,7 +517,7 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="04465db8" class="cell" data-execution_count="4">
+<div id="d7c1d1ad" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.starlette <span class="im">as</span> chameleon</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>chameleon.configure(template_folder<span class="op">=</span>template_folder)</span>
@@ -553,17 +553,17 @@ home/index.pt ['request', 'site', 'title', 'videos']</code></pre>
 <li><code>render()</code>, <code>render_async()</code>, <code>response()</code>, <code>response_async()</code>, <code class="gd-no-link">clear()</code>, <code>check_views(app)</code>. In <code>response()</code>, every keyword but <code>content_type</code> and <code>status_code</code> is a template variable, <code>mimetype</code> too.</li>
 </ul>
 <p>Errors are <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a> and <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">DecoratorOrderError</a>, also importable from <code>chameleon_rs.starlette</code> (a missing template here is Chameleon’s <code>ValueError</code>, as in the other integrations).</p>
-<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Template names come from your code
+<span class="screen-reader-only">Note</span>Templates come from the template folder
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> and <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> always refuse them.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> load only files in the template folder, or in another one you configured. <code>../</code> is fine as long as the path ends up inside; one that leaves the folder is “not found”. The same goes for <code>load:</code> paths in your templates. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> <a href="../user-guide/partials.html#how-a-path-is-found">looks in a few more places</a>, all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a> off, and then never build a name from a request. <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a> refuses every absolute path and every name with a <code>..</code> in it, whatever the setting.</p>
 </div>
 </div>
 </section>

@@ -4,7 +4,7 @@ Configures where templates live and how they load, for the whole process (the sa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L352-L388)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L354-L390)
 
 ``` python
 robyn.configure(

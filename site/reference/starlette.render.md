@@ -4,7 +4,7 @@ Renders a template (path relative to the template folder) to a `str`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L549-L554)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L552-L557)
 
 ``` python
 starlette.render(

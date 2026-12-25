@@ -4,7 +4,7 @@ Forgets the handlers' process-wide folder and settings, so a later `global_init(
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L619-L623)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L622-L626)
 
 ``` python
 litestar.clear()
