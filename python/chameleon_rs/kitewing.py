@@ -197,8 +197,12 @@ class Templates:
         self.count_lock = threading.Lock()
         # name -> template, the render's hot path (`page`).
         self.pages: dict[str, KitewingTemplate] = {}
-        # file -> its one template (`shared`).
+        # file -> its one template (`shared`). Paths can come from requests, and a link in the
+        # folder that leads back up gives its files paths without end, so this and the counts
+        # start over when they are full (`is_full`).
         self.files: dict[Any, Any] = {}
+        # Those that `start` compiled, which `files` always keeps: their names come from code.
+        self.started: dict[Any, Any] = {}
         config: dict[str, Any] = {'_rs_owner': self}
         if strict_names:
             config[INSIDE] = (self._folder,)
@@ -257,7 +261,8 @@ class Templates:
 
     @property
     def compiles(self) -> dict[str, int]:
-        """How many times each template was compiled, by its path in the folder (a copy)."""
+        """How many times each template was compiled, by its path in the folder (a copy). The
+        counts start over past 4,096 templates more than ``start`` compiled."""
         with self.count_lock:
             return dict(self._compiles)
 
@@ -328,10 +333,18 @@ class Templates:
     def shared(self, template: Any) -> Any:
         """The one template for ``template``'s file: the first loaded, whichever way (a name, a
         partial, ``load:``)."""
-        filename = getattr(template, 'filename', None)
-        if not isinstance(filename, str) or getattr(template, 'package_name', None) is not None:
+        key = file_key(template)
+        if key is None:
             return template
-        return self.files.setdefault((type(template), filename), template)
+        found = self.files.get(key)
+        if found is not None:
+            return found
+        if self.is_full(self.files):
+            self.files = dict(self.started)
+        return self.files.setdefault(key, template)
+
+    def is_full(self, entries: dict[Any, Any]) -> bool:
+        return len(entries) >= base_loader.FILES_LIMIT + len(self.started)
 
     def compiled(self, template: Any) -> None:
         """Counts a compile of ``template`` (``compiles``)."""
@@ -342,6 +355,8 @@ class Templates:
             relative = filename
         key = filename if relative.startswith('..') else relative.replace(os.sep, '/')
         with self.count_lock:
+            if key not in self._compiles and self.is_full(self._compiles):
+                self._compiles.clear()
             self._compiles[key] = self._compiles.get(key, 0) + 1
 
     def compile_tree(self, root: Any) -> None:
@@ -355,12 +370,23 @@ class Templates:
                 continue
             seen.add(id(current))
             current.cook_check()
+            key = file_key(current)
+            if key is not None:
+                self.started.setdefault(key, current)
             program = current._compiled[0]
             for kind, path in program.literal_paths():
                 if kind == 'partial':
                     pending.append(resolve(current, path))
                 else:
                     pending.append(current._loader(path))
+
+
+def file_key(template: Any) -> Optional[tuple[type[Any], str]]:
+    """What ``Templates`` keeps ``template`` under: ``None`` for one from a package, or without a file."""
+    filename = getattr(template, 'filename', None)
+    if not isinstance(filename, str) or getattr(template, 'package_name', None) is not None:
+        return None
+    return type(template), filename
 
 
 def as_dict(model: Optional[Mapping[str, Any]]) -> dict[str, Any]:

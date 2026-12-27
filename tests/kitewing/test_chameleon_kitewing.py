@@ -9,6 +9,7 @@ import contextlib
 import copy
 import gc
 import inspect
+import os
 import subprocess
 import sys
 import threading
@@ -18,8 +19,9 @@ from pathlib import Path
 from typing import Any
 
 import chameleon_rs
+import chameleon_rs.kitewing
 import pytest
-from chameleon_rs import _native, _settings
+from chameleon_rs import _native, _settings, loader
 from chameleon_rs.exc import ExpressionError, ParseError
 from chameleon_rs.kitewing import Templates, template
 from kitewing import App, HTTPError, Request
@@ -537,6 +539,96 @@ def test_start_compiles_layouts_and_partials_once_for_the_whole_object(tmp_path:
     assert engine.compiles == {'a.pt': 1, 'b.pt': 1, 'layout.pt': 1, 'p.pt': 1}
 
 
+@pytest.mark.parametrize('how', ['view', 'load', 'partial'])
+@pytest.mark.parametrize('strict_names', [True, False])
+def test_the_caches_start_over_when_they_are_full(
+    tmp_path: Path, how: str, strict_names: bool, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setattr(loader, 'FILES_LIMIT', 5)
+    write(tmp_path, {'load.pt': '<b metal:use-macro="load: ${n}"/>', 'partial.pt': '${render_partial(n, x=x)}'})
+    write(tmp_path, {f'n{i}.pt': f'<i>{i} ${{x}}</i>' for i in range(20)})
+    engine = Templates(tmp_path, strict_names=strict_names)
+    most = 0
+    for x in range(3):
+        for i in range(20):
+            name = f'n{i}.pt' if how == 'view' else f'{how}.pt'
+            assert engine.render(name, {'n': f'n{i}.pt', 'x': x}).strip() == f'<i>{i} {x}</i>'
+            most = max(most, len(engine.files), len(engine.compiles))
+    assert most == 5
+
+
+def test_paths_through_a_link_do_not_grow_the_caches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(loader, 'FILES_LIMIT', 5)
+    write(tmp_path, {'page.pt': '<b metal:use-macro="load: ${n}"/>', 'n.pt': '<i>${x}</i>'})
+    try:
+        (tmp_path / 'up').symlink_to(tmp_path, target_is_directory=True)
+    except OSError:
+        pytest.skip('no symlinks here')
+    engine = Templates(tmp_path)
+    for i in range(20):
+        assert engine.render('page.pt', {'n': 'up/' * i + 'n.pt', 'x': i}) == f'<i>{i}</i>'
+        assert len(engine.files) <= 5
+        assert len(engine.compiles) <= 5
+
+
+def test_a_full_cache_keeps_what_it_has(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    # Exactly full: nothing starts over, and nothing compiles again but a changed file.
+    monkeypatch.setattr(loader, 'FILES_LIMIT', 5)
+    names = [f'n{i}.pt' for i in range(4)]
+    write(tmp_path, {'page.pt': '<b metal:use-macro="load: ${n}"/>', **dict.fromkeys(names, '<i>${x}</i>')})
+    engine = Templates(tmp_path)
+    engine.start((), dev=True)
+
+    def render_all(x: int) -> None:
+        for name in names:
+            assert engine.render('page.pt', {'n': name, 'x': x}) == f'<i>{x}</i>'
+            assert not kept or engine.files == kept
+
+    kept: dict[Any, Any] = {}
+    render_all(0)
+    kept = dict(engine.files)
+    assert len(kept) == 5
+    render_all(1)
+    assert engine.compiles == dict.fromkeys(['page.pt', *names], 1)
+    changed = tmp_path / 'n0.pt'
+    os.utime(changed, (changed.stat().st_atime, changed.stat().st_mtime + 5))
+    render_all(2)
+    assert engine.compiles == {**dict.fromkeys(['page.pt', *names], 1), 'n0.pt': 2}
+
+
+def test_what_start_compiled_stays_when_the_caches_start_over(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    # A site with more templates than the caches hold: `start` compiles ahead for good.
+    monkeypatch.setattr(loader, 'FILES_LIMIT', 5)
+    monkeypatch.setattr(chameleon_rs.kitewing, 'NAMES_LIMIT', 3)
+    pages = [f'page{i}.pt' for i in range(20)]
+    write(tmp_path, {name: '<b metal:use-macro="load: layout.pt"/>${render_partial("p.pt")}' for name in pages})
+    write(tmp_path, {'layout.pt': '<i>${x}</i>', 'p.pt': '<s/>', 'any.pt': '<b metal:use-macro="load: ${n}"/>'})
+    write(tmp_path, {f'n{i}.pt': '<u>${x}</u>' for i in range(20)})
+    engine = Templates(tmp_path)
+    compiled: list[str] = []
+    count = engine.compiled
+
+    def record(template: Any) -> None:
+        compiled.append(Path(template.filename).name)
+        count(template)
+
+    monkeypatch.setattr(engine, 'compiled', record)
+    engine.start(tuple(pages), dev=False)
+    started = {*pages, 'layout.pt', 'p.pt'}
+    assert sorted(compiled) == sorted(started)
+    assert engine.compiles == dict.fromkeys(started, 1)
+    compiled.clear()
+    for x in range(3):
+        for i, name in enumerate(pages):
+            assert engine.render(name, {'x': x}) == f'<i>{x}</i><s/>'
+            assert engine.render('any.pt', {'n': f'n{i}.pt', 'x': x}) == f'<u>{x}</u>'
+            assert len(engine.files) <= 5 + len(started)
+            assert len(engine.compiles) <= 5 + len(started)
+        engine.start(tuple(pages), dev=False)
+    assert 'n0.pt' in compiled
+    assert not started & set(compiled)
+
+
 def test_a_computed_partial_path_is_not_followed_at_start(tmp_path: Path):
     write(tmp_path, {'page.pt': '<main>${render_partial(name)}</main>', 'x.pt': '<x/>'})
     engine = Templates(tmp_path)
@@ -553,8 +645,6 @@ def test_dev_reloads_a_changed_file(tmp_path: Path):
     write(tmp_path, {'page.pt': '<p>two</p>'})
     page = tmp_path / 'page.pt'
     stat = page.stat()
-    import os
-
     os.utime(page, (stat.st_atime, stat.st_mtime + 5))
     assert engine.render('page.pt') == '<p>two</p>'
 
