@@ -4,7 +4,7 @@
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L659-L662)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L662-L665)
 
 ``` python
 litestar.render_async(

@@ -20,7 +20,7 @@ A change that breaks one of these waits for 2.0.
 Each of these gets a changelog entry:
 
 - **Bug fixes.** When Chameleon fixes a bug, chameleon-rs may follow. Where chameleon-rs differs from Chameleon by mistake, or Chameleon's output is clearly broken, a fix changes what a template that met the bug renders.
-- **Security fixes**, including lower default limits, when there is no safe way to keep the old behaviour.
+- **Security fixes**, including lower default limits, when there is no safe way to keep the old behaviour. 1.1.63 made one: `strict_names` is on by default, so templates come only from the [template folder](security.md#template-names-from-requests).
 - **Supported versions of Python and of the web frameworks.** New ones are added. A Python that no longer gets security fixes may be dropped, and so may a framework version that its own project has replaced. When a new major version of a framework (or any version of one still at 0.x, as Robyn is) changes what an integration is built on, the integration changes with it.
 - **The platforms with ready-made wheels.** Anywhere else, the package builds from source.
 

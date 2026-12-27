@@ -90,6 +90,8 @@ def login(request):
 @chameleon.template                                        # no arguments
 ```
 
+A content type without a charset gets `; charset=utf-8`. chameleon-robyn adds it to every content type, even one that already has a charset.
+
 With no path, it renders `{module}/{function}.html`, where `{module}` is the last part of the handler's module name; if there's no `.html` file in the template folder, it uses `{module}/{function}.pt`. As in chameleon-robyn, the choice is made at the first request, once a template folder is configured, so handlers can be decorated at import time and `global_init()` called later from `main()`.
 
 ## Error pages
@@ -109,9 +111,9 @@ async def video(name):
 - `error(template_file, status_code=500, **data)` renders any error page.
 - `generic_error(template_file, status_code, template_data)` is fastapi-chameleon's name and signature for `error()`.
 
-> **Warning: Template names come from your code**
+> **Note: Templates come from the template folder**
 >
-> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) and `ChameleonTemplate` always refuse them (`ChameleonTemplate` with [chameleon_rs.web.TemplateNotFound](../reference/web.TemplateNotFound.md#chameleon_rs.web.TemplateNotFound), as for a missing template).
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load only files in the template folder, or in another one you configured. `../` is fine as long as the path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) [looks in a few more places](partials.md#how-a-path-is-found), all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn [`strict_names`](security.md#template-names-from-requests) off, and then never build a name from a request. `ChameleonTemplate` refuses every absolute path and every name with a `..` in it, whatever the setting (with [chameleon_rs.web.TemplateNotFound](../reference/web.TemplateNotFound.md#chameleon_rs.web.TemplateNotFound), as for a missing template).
 
 ## Rendering without the decorator
 

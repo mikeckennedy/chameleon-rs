@@ -29,6 +29,7 @@ import chameleon_rs._settings
 import chameleon_rs._views
 import chameleon_rs.fastapi
 import chameleon_rs.flask
+import chameleon_rs.loader
 import chameleon_rs.partials
 import chameleon_rs.starlette
 import chameleon_rs.web
@@ -539,6 +540,32 @@ def test_spellings_in_load_do_not_grow_the_cache(folder: Path) -> None:
     # The path from the page's folder, and those with `../templates` before it.
     assert len(loader.registry) <= 2
     assert len(loader.__dict__['_rs_files']) == 1
+
+
+@pytest.mark.parametrize('spelling', ['n.pt', ' n.pt', '\n  n.pt ', './n.pt', ' sub/../n.pt'])
+def test_a_loaded_template_is_found_again_at_once(folder: Path, spelling: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Any spelling, and above all the usual one, with a space after `load:`, which no longer costs a
+    # full lookup for the space.
+    site(folder, {'a.pt': f'<b metal:use-macro="load:{spelling}"/>', 'n.pt': '<i>${x}</i>'})
+    settings = chameleon_rs.configure(template_folder=str(folder))
+    assert settings is not None
+    page = settings.loader['a.pt']
+    assert page(x=1) == '<i>1</i>'
+    slow: list[str] = []
+    looked_up = chameleon_rs.loader.load_inside
+
+    def lookup(*args: Any, **kwargs: Any) -> Any:
+        slow.append(args[2])
+        return looked_up(*args, **kwargs)
+
+    def not_again(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError('looked for the file again')
+
+    monkeypatch.setattr(chameleon_rs.loader, 'load_inside', lookup)
+    monkeypatch.setattr(chameleon_rs.loader, 'find_inside', not_again)
+    assert page(x=2) == '<i>2</i>'
+    assert len(slow) == (0 if spelling.strip() == 'n.pt' else 1)
+    assert list(page._loader.func.__self__.registry) == [('n.pt',)]  # ty: ignore[unresolved-attribute]
 
 
 def test_a_very_long_name_is_refused_at_once(folder: Path) -> None:

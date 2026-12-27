@@ -4,7 +4,7 @@ Rendered markup, as [render_partial](../reference/render_partial.md#chameleon_rs
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L84-L94)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L87-L97)
 
 ``` python
 partials.HTML(html_text)

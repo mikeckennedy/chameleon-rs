@@ -4,7 +4,7 @@ Forgets the views' process-wide folder and settings, so a later `global_init()` 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L517-L521)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L520-L524)
 
 ``` python
 starlette.clear()

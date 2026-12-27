@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -432,12 +432,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    auto_reload<span class="op">=</span><span class="va">False</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    restricted_namespace<span class="op">=</span><span class="va">True</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    strict_tags<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    strict_names<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    builtins<span class="op">=</span>{<span class="st">'cache_id'</span>: build_cache_id},</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    partial_search<span class="op">=</span><span class="st">'caller'</span>,</span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    markdown<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    markdown_cache<span class="op">=</span><span class="dv">1024</span>,</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    builtins<span class="op">=</span>{<span class="st">'cache_id'</span>: build_cache_id},</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    partial_search<span class="op">=</span><span class="st">'caller'</span>,</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    markdown<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    markdown_cache<span class="op">=</span><span class="dv">1024</span>,</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -469,8 +468,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="odd">
 <td><code>strict_names</code></td>
-<td><code>False</code> (or <code>CHAMELEON_STRICT_NAMES</code>)</td>
-<td><code>True</code> makes the decorator APIs (<code>@template</code>, <code>render</code>, <code>response</code>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a>’s template) refuse names that could leave the template folder, with the same <code>ValueError</code> as a missing template. For apps that build template names from request data. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
+<td><code>True</code> (or <code>CHAMELEON_STRICT_NAMES</code>)</td>
+<td>Templates come only from the template folder: a name given to the decorator APIs (<code>@template</code>, <code>render</code>, <code>response</code>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a>’s template), or a <code>load:</code> path in their templates, that ends up outside it is refused, with the same <code>ValueError</code> as a missing template. <code>load: ../shared/_layout.pt</code> inside the folder is fine. <code>False</code> allows any path, as the original libraries do. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
 </tr>
 <tr class="even">
 <td><a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a></td>
@@ -503,7 +502,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <li><strong><code>partial_search</code> and the Markdown settings don’t need a folder.</strong> Every other option needs one, on the first call.</li>
 <li>It returns the settings in use: an object with an attribute for each folder option, for reading only, or <code>None</code> when no folder is configured yet (after only Markdown or <code>partial_search</code> settings). It raises <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a> for a missing folder, or <code>ValueError</code> for an unknown <code>partial_search</code>, an invalid Markdown setting or an invalid <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a> name (<code>TypeError</code> for a setting of the wrong type). A call that raises changes nothing.</li>
 </ul>
-<div id="279d6995" class="cell" data-execution_count="2">
+<div id="bafc85ea" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>settings <span class="op">=</span> chameleon_rs.configure(template_folder<span class="op">=</span>template_folder, auto_reload<span class="op">=</span><span class="va">True</span>)</span>
@@ -523,7 +522,7 @@ True</code></pre>
 <section id="names-in-every-template" class="level2">
 <h2 class="anchored" data-anchor-id="names-in-every-template">Names in every template</h2>
 <p>Some names belong in every page: a cache-busting helper for static files, the site name, a date formatter. Instead of putting them in every view’s model, give them to <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> once at startup with <a href="../reference/chameleon_rs.PageTemplate.builtins.html" class="gdls-link gdls-code">builtins</a>. This is what Jinja’s <code>env.globals</code> does.</p>
-<div id="de5b8160" class="cell" data-execution_count="3">
+<div id="f82b2cf6" class="cell" data-execution_count="3">
 <div class="cell-output cell-output-display" data-execution_count="3">
 <pre><code>97</code></pre>
 </div>
@@ -531,7 +530,7 @@ True</code></pre>
 <p>A template in the folder uses it like any other name:</p>
 <div class="sourceCode" id="cb5"><pre class="sourceCode html"><code class="sourceCode html"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="dt">&lt;</span><span class="kw">link</span><span class="ot"> rel</span><span class="op">=</span><span class="st">"stylesheet"</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="ot">      href</span><span class="op">=</span><span class="st">"/static/css/site.css?cache_id=${cache_id('/static/css/site.css')}"</span><span class="dt">/&gt;</span></span></code></pre></div>
-<div id="457fb107" class="cell" data-execution_count="4">
+<div id="16c98e63" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs</span>
@@ -701,7 +700,7 @@ True</code></pre>
 </tr>
 <tr class="odd">
 <td><code>CHAMELEON_STRICT_NAMES</code></td>
-<td>chameleon-rs only. The default for <code>strict_names</code>: the decorator APIs refuse template names that could leave the template folder. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
+<td>chameleon-rs only. The default for <code>strict_names</code>, on unless this is <code>0</code> (or <code>false</code>, <code>no</code>, <code>off</code>): templates come only from the template folder. It also covers <a href="../reference/starlette.Templates.html#chameleon_rs.starlette.Templates" class="gdls-link gdls-code">Templates</a>, <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> and <code>ChameleonTemplate</code>, and needs no <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure()</a> call. See <a href="../user-guide/security.html#template-names-from-requests">Security</a>.</td>
 </tr>
 <tr class="even">
 <td><code>CHAMELEON_CONCURRENT_LIMIT</code></td>

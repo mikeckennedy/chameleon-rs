@@ -4,7 +4,7 @@ chameleon-robyn's setup call: configures the handlers' templates only (partials 
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L391-L409)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L393-L411)
 
 ``` python
 robyn.global_init(

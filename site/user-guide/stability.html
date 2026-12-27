@@ -125,7 +125,7 @@ ul.task-list li input[type="checkbox"] {
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -401,7 +401,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Each of these gets a changelog entry:</p>
 <ul>
 <li><strong>Bug fixes.</strong> When Chameleon fixes a bug, chameleon-rs may follow. Where chameleon-rs differs from Chameleon by mistake, or Chameleon’s output is clearly broken, a fix changes what a template that met the bug renders.</li>
-<li><strong>Security fixes</strong>, including lower default limits, when there is no safe way to keep the old behaviour.</li>
+<li><strong>Security fixes</strong>, including lower default limits, when there is no safe way to keep the old behaviour. 1.1.63 made one: <code>strict_names</code> is on by default, so templates come only from the <a href="../user-guide/security.html#template-names-from-requests">template folder</a>.</li>
 <li><strong>Supported versions of Python and of the web frameworks.</strong> New ones are added. A Python that no longer gets security fixes may be dropped, and so may a framework version that its own project has replaced. When a new major version of a framework (or any version of one still at 0.x, as Robyn is) changes what an integration is built on, the integration changes with it.</li>
 <li><strong>The platforms with ready-made wheels.</strong> Anywhere else, the package builds from source.</li>
 </ul>

@@ -160,7 +160,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -430,7 +430,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p><code>import chameleon_rs</code> doesn’t import Litestar. Only <code>import chameleon_rs.litestar</code> does, and it uses the Litestar your app already has (2.x; tested with 2.25).</p>
 <section id="chameleonengine-litestars-templating" class="level1">
 <h1>ChameleonEngine: Litestar’s templating</h1>
-<div id="19d70513" class="cell" data-execution_count="2">
+<div id="af63d1af" class="cell" data-execution_count="2">
 <div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar <span class="im">import</span> Litestar, Request, get</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.template <span class="im">import</span> TemplateConfig</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.testing <span class="im">import</span> TestClient</span>
@@ -465,7 +465,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 &lt;a href="/videos/intro"&gt;intro&lt;/a&gt;</code></pre>
 </div>
 </div>
-<p><code>ChameleonEngine(directory=None, engine_instance=None, *, auto_reload=None, restricted_namespace=None)</code> implements Litestar’s <code>TemplateEngineProtocol</code>, as its Jinja, Mako and MiniJinja engines do:</p>
+<p><code>ChameleonEngine(directory=None, engine_instance=None, *, auto_reload=None, restricted_namespace=None, strict_names=None)</code> implements Litestar’s <code>TemplateEngineProtocol</code>, as its Jinja, Mako and MiniJinja engines do:</p>
 <ul>
 <li><code>directory</code> is a folder or a list of folders, searched in order. <code>engine_instance</code> (or <code>ChameleonEngine.from_loader(loader)</code>) uses a <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">chameleon_rs.PageTemplateLoader</a> of your own. With neither, the engine uses the process-wide configuration, looked up at each render: <code>TemplateConfig(engine=ChameleonEngine())</code> after <code>chameleon_rs.configure(template_folder=...)</code>. To set the loader options, pass an instance: <code>TemplateConfig(engine=ChameleonEngine('templates', auto_reload=dev_mode))</code>.</li>
 <li>A template gets Litestar’s context: what you pass in <code>context</code>, plus <code>request</code> and <code>csrf_input</code> (a hidden form field; write <code>${structure: csrf_input}</code>).</li>
@@ -478,7 +478,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="pt-and-the-media-type" class="level2">
 <h2 class="anchored" data-anchor-id="pt-and-the-media-type"><code>.pt</code> and the media type</h2>
 <p>Litestar picks a <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">Template</a> response’s media type from the template name’s suffix, and Python’s <code>mimetypes</code> doesn’t know <code>.pt</code>: with <code>litestar.response.Template</code>, a <code>.pt</code> page is served as <code>text/plain</code>, and the browser shows its source. On a system with a MIME table of its own it can be worse: Debian’s and Ubuntu’s says <code>.pt</code> is <code>application/vnd.snesdev-page-table</code>, which a browser downloads. <a href="../reference/litestar.Template.html#chameleon_rs.litestar.Template" class="gdls-link gdls-code">chameleon_rs.litestar.Template</a> is a subclass that serves template names (<code>.pt</code>, <code>.cpt</code>, <code>.zpt</code>), and names Litestar can’t guess, as <code>text/html</code> everywhere:</p>
-<div id="d648d1bc" class="cell" data-execution_count="3">
+<div id="212d9c8e" class="cell" data-execution_count="3">
 <div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> litestar.response <span class="im">import</span> Template <span class="im">as</span> LitestarTemplate</span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -509,7 +509,7 @@ stock: text/plain; charset=utf-8</code></pre>
 </section>
 <section id="the-decorator-api" class="level1">
 <h1>The decorator API</h1>
-<div id="80b232bb" class="cell" data-execution_count="4">
+<div id="ddfc21b0" class="cell" data-execution_count="4">
 <div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> asyncio</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> chameleon_rs.litestar <span class="im">as</span> chameleon</span>
@@ -569,17 +569,17 @@ stock: text/plain; charset=utf-8</code></pre>
 </ul>
 <p>Annotations are not evaluated when <code>@template</code> runs (a forward reference to a class defined later in the module resolves when Litestar registers the route). The OpenAPI schema describes the response as <code>application/json</code>, as for any handler returning <code>Response</code>; pass <code>@get(..., media_type=MediaType.HTML)</code> for an accurate schema.</p>
 <p>Errors are <a href="../reference/web.TemplateError.html#chameleon_rs.web.TemplateError" class="gdls-link gdls-code">chameleon_rs.web.TemplateError</a>, <a href="../reference/web.NotFound.html#chameleon_rs.web.NotFound" class="gdls-link gdls-code">NotFound</a>, <a href="../reference/web.ErrorPage.html#chameleon_rs.web.ErrorPage" class="gdls-link gdls-code">ErrorPage</a> and <a href="../reference/web.DecoratorOrderError.html#chameleon_rs.web.DecoratorOrderError" class="gdls-link gdls-code">DecoratorOrderError</a>, also importable from <code>chameleon_rs.litestar</code> (a missing template here is Chameleon’s <code>ValueError</code>, as in the other integrations; <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> raises Litestar’s <code>TemplateNotFoundException</code>).</p>
-<div class="callout callout-style-default callout-warning callout-titled">
+<div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
 <i class="callout-icon"></i>
 </div>
 <div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Template names come from your code
+<span class="screen-reader-only">Note</span>Templates come from the template folder
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> are looked up as the original libraries look them up, which allows <code>..</code> and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a>, which refuses names that leave the folder. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> and <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> always refuse them.</p>
+<p>The names given to <code>@template</code>, <code>render()</code>, <code>response()</code> and <code>not_found()</code> / <code>error()</code> load only files in the template folder, or in another one you configured. <code>../</code> is fine as long as the path ends up inside; one that leaves the folder is “not found”. The same goes for <code>load:</code> paths in your templates. <a href="../reference/render_partial.html#chameleon_rs.render_partial" class="gdls-link gdls-code">render_partial()</a> <a href="../user-guide/partials.html#how-a-path-is-found">looks in a few more places</a>, all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn <a href="../user-guide/security.html#template-names-from-requests"><code>strict_names</code></a> off, and then never build a name from a request. <a href="../reference/litestar.ChameleonEngine.html#chameleon_rs.litestar.ChameleonEngine" class="gdls-link gdls-code">ChameleonEngine</a> refuses every absolute path and every name with a <code>..</code> in it, whatever the setting.</p>
 </div>
 </div>
 </section>

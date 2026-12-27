@@ -4,7 +4,7 @@ Render template to string, awaiting awaitable values.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L838-L859)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L933-L954)
 
 ``` python
 PageTemplate.render_async(

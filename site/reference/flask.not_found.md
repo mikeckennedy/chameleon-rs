@@ -4,7 +4,7 @@ Ends the current `@template` view with a 404 page: `template_file` (`errors/404.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L410-L425)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L412-L427)
 
 ``` python
 flask.not_found(

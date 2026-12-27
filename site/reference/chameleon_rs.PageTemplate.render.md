@@ -4,7 +4,7 @@ Render template to string.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L824-L836)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L919-L931)
 
 ``` python
 PageTemplate.render(

@@ -15,9 +15,9 @@ Security fixes go into a new release of the latest version. Older versions don't
 - a value that comes out unescaped, or adds a tag or an attribute, where it should be escaped;
 - `markdown:` output with a script, an unsafe link or raw HTML, when the profile doesn't allow it;
 - a render or a Markdown conversion that crashes the process, or takes far more time or memory than the size of its data explains;
-- a template name that reaches outside the folder through [render_partial()](./reference/render_partial.md#chameleon_rs.render_partial), or through the integrations with `strict_names` on.
+- a template name or a `load:` path that reaches outside the template folder, through [render_partial()](./reference/render_partial.md#chameleon_rs.render_partial) or the integrations (unless `strict_names` is off).
 
-These aren't, because they work as documented (and as in Chameleon): the cases the security guide lists under [Where escaping isn't enough](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#where-escaping-isnt-enough), `structure:` and objects with an `__html__` method, text templates ([PageTextTemplate](./reference/PageTextTemplate.md#chameleon_rs.PageTextTemplate)), and a template name that your code builds from a request without `strict_names`.
+These aren't, because they work as documented (and as in Chameleon): the cases the security guide lists under [Where escaping isn't enough](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#where-escaping-isnt-enough), `structure:` and objects with an `__html__` method, text templates ([PageTextTemplate](./reference/PageTextTemplate.md#chameleon_rs.PageTextTemplate)), and a template name that your code builds from a request with `strict_names` off.
 
 The [security guide](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html) says how to use the package safely.
 

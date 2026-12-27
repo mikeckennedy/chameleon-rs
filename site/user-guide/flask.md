@@ -107,9 +107,9 @@ print(response.status_code, response.text)
 
 They raise [chameleon_rs.web.NotFound](../reference/web.NotFound.md#chameleon_rs.web.NotFound) and [chameleon_rs.web.ErrorPage](../reference/web.ErrorPage.md#chameleon_rs.web.ErrorPage), which the decorator turns into the response.
 
-> **Warning: Template names come from your code**
+> **Note: Templates come from the template folder**
 >
-> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` are looked up as the original libraries look them up, which allows `..` and absolute paths. Write them in your code; never build one from a request (a path or query parameter, a header), or turn on [`strict_names`](security.md#template-names-from-requests), which refuses names that leave the folder. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) always refuses them.
+> The names given to `@template`, `render()`, `response()` and `not_found()` / `error()` load only files in the template folder, or in another one you configured. `../` is fine as long as the path ends up inside; one that leaves the folder is "not found". The same goes for `load:` paths in your templates. [render_partial()](../reference/render_partial.md#chameleon_rs.render_partial) [looks in a few more places](partials.md#how-a-path-is-found), all of them folders of your templates. To load templates from anywhere, as the original libraries do, turn [`strict_names`](security.md#template-names-from-requests) off, and then never build a name from a request.
 
 ## Rendering without the decorator
 

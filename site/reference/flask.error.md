@@ -4,7 +4,7 @@ Ends the current `@template` view with an error page: `template_file` rendered w
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L428-L432)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L430-L434)
 
 ``` python
 flask.error(

@@ -4,7 +4,7 @@ Renders a template (path relative to the template folder) to a `str`.
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L299-L304)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L301-L306)
 
 ``` python
 flask.render(

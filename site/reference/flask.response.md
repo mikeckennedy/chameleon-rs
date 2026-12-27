@@ -4,7 +4,7 @@ Renders a template to a `flask.Response`. (Unlike `@template`, `mimetype` is not
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L313-L322)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L315-L324)
 
 ``` python
 flask.response(

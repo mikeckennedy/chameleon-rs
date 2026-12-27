@@ -2,6 +2,38 @@
 
 This changelog is generated automatically from [GitHub Releases](https://github.com/mikeckennedy/chameleon-rs/releases).
 
+## v1.1.63
+
+*2026-12-24* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v1.1.63)
+
+#### Security
+
+- **Templates come only from the template folder, by default.** `strict_names` is now on, and it covers `load:`. A name given to `@template`, `render()` or `response()`, or a `load:` path in a page or partial, that ends up outside the template folder raises the "Template not found" `ValueError` that a missing file raises, and the message says why. Before, `load: ${name}` could read any file the process can, even with `strict_names=True`. Starlette's `Templates`, Litestar's `ChameleonEngine` and Robyn's `ChameleonTemplate` check `load:` too, and take a new `strict_names` argument.
+
+  **If your app loads templates from outside its template folder** (`../` out of it, an absolute path or `package:path`), turn it off with `CHAMELEON_STRICT_NAMES=0`, or with `chameleon_rs.configure(strict_names=False)` after the call that sets the folder. A `Templates`, `ChameleonEngine` or `ChameleonTemplate` with its own directory takes `strict_names=False` itself. Paths such as `load: ../shared/_layout.pt` that stay in the folder work as before, and other configured folders count as inside ([the full list](https://mkennedy.codes/docs/chameleon-rs/user-guide/security.html#template-names-from-requests)). `PageTemplateFile` and `PageTemplateLoader` on their own are unchanged. This changes a default that 1.0 promised to keep: we made this exception because it is a security matter, and as early in 1.x as we could.
+
+- **A value in an unquoted attribute can't add attributes in an `<svg>`'s `<style>` or `<script>` either.** `<svg><style><a title=${x}>` was written without the double quotes 1.0.62 added elsewhere, as if the tag were text. It is text in an HTML `<style>`, but in an `<svg>` or `<math>` a browser reads it as a tag. Quotes would be wrong where it is in a script's string after all, so there each character of the value that could end the attribute or the string is now written as a character reference: a space is `&#32;`, a `/` is `&#47;`. HTML reads the same value; a script that uses the string as plain text sees the references. Quotes in a `structure:` or `__html__` value become part of it there, instead of going around it. Templates without an `<svg>` or `<math>` are written as before.
+
+#### Changed
+
+- **`strict_names=True` refuses less than it did.** What counts is where a name ends up, so an absolute path to a file in the template folder, a `../` that stays in it, and spaces around a name are now accepted.
+
+- **Many spellings of one `load:` path share one template.** With `strict_names` on, `load: ${name}` keeps one compiled template per file, however the data spells the path, also through links outside the folder such as `/proc/self/root`. It kept one per spelling, so requests could grow the cache without limit.
+
+- **A template name over 4,096 characters is "Template not found"** right away with `strict_names` on, and always in `render_partial()`, `Templates`, `ChameleonEngine` and `ChameleonTemplate`. No system opens a longer path, and a name from a request can be megabytes long.
+
+#### Fixed
+
+- **`copy.deepcopy()` works on templates**, as in Chameleon ([\#30](https://github.com/mikeckennedy/chameleon-rs/issues/30)). It raised a `TypeError` for file templates, for templates from a string, for a loader that had loaded one, and for a model holding a template or a macro. A deep or shallow copy of a file template has a lock of its own, and one made while another thread reloads the template waits for the reload to finish. A loader can be copied while other threads load templates from it.
+
+- **Expression types of your own see what a `<?python ?>` block defined** ([\#31](https://github.com/mikeckennedy/chameleon-rs/issues/31)). With a subclass of `PythonExpr`, as z3c.pt has, or any other type whose code reads names, `<?python def f(): return 5 ?>${f()}` raised `NameError: f`. So did an imported module or a class. `locals()` and `eval('f()')` in such an expression didn't have the block's names either, and a builtin that a block replaced (`len = ...`) kept its old value. All of these now work as in Chameleon.
+
+- **`ErrorPage` can be unpickled and copied** ([\#33](https://github.com/mikeckennedy/chameleon-rs/issues/33)), so it survives `multiprocessing` or a task queue. Loading it raised a `TypeError` about a missing `status_code`. This covers its subclasses too, also those with constructor arguments of their own.
+
+- **Robyn: a content type that names a charset keeps it** ([\#34](https://github.com/mikeckennedy/chameleon-rs/issues/34)). `content_type='text/html; charset=utf-8'` was sent as `text/html; charset=utf-8; charset=utf-8`.
+
+- **`compat.install(integrations=False)` undoes the integrations of an earlier `install()`** ([\#32](https://github.com/mikeckennedy/chameleon-rs/issues/32)). `import chameleon_partials`, `chameleon_flask` and the others kept giving chameleon-rs's modules. Now they import the original packages.
+
 ## v1.0.62
 
 *2026-12-23* · [GitHub](https://github.com/mikeckennedy/chameleon-rs/releases/tag/v1.0.62)

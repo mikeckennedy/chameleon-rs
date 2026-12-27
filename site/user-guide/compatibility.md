@@ -46,7 +46,6 @@ Chameleon compiles `<?python ... ?>` blocks into the template's render function,
 - **A block that rebinds a builtin** (`len = 5`). In Chameleon the name is then a local of the whole template, so reading it before the block, or in some cases after it, is an error (`UnboundLocalError`), and `${len | "none"}` is `none`. Here it is the builtin until the block runs.
 - **Names bound in a class body** end with the class. In Chameleon a method's name stays a local of the template: after `class Item:` with a `def url(self)`, `${url}` is a `NameError` even when the render data has a `url`.
 - **`import os.path`** binds `os`, as in Python. In Chameleon, reading `os` afterwards is a `NameError`.
-- **An expression type of your own that subclasses `PythonExpr`** doesn't see a block's `def`s and imports. It reads the render data only.
 
 ### `render_partial` in `econtext`
 
@@ -61,9 +60,10 @@ Two cases, both involving the slot fills of a macro call together with `tal:on-e
 
 ### Behaviour of the helper libraries
 
-The built-ins differ from chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn in a few ways that don't affect templates that worked before:
+The built-ins differ from chameleon_partials, chameleon-flask, fastapi-chameleon and chameleon-robyn in a few ways. Only the second can break an app that worked before, one that loads templates from a folder it didn't configure:
 
 - **Partial paths.** A path that isn't in the configured template folder is also looked for next to the calling template, where chameleon_partials would raise. `configure(partial_search='registered')` restores the original lookup. See [Partials](partials.md#how-a-path-is-found).
+- **Templates come from the template folder.** A name given to `@template` or `render()`, or a `load:` path in a page or partial, that ends up outside it is "not found". The original libraries load any file. `configure(strict_names=False)` restores that. See [Security](security.md#template-names-from-requests).
 - **Async views await model values.** An async view renders with `render_async`, so a model value that is awaitable (a coroutine, task or future, or a test double such as `AsyncMock()`) is awaited where the template uses it. The original libraries rendered the object itself.
 - **Setup.** Every [configure()](../reference/configure.md#chameleon_rs.configure) call applies ([register_extensions](../reference/partials.register_extensions.md#chameleon_rs.partials.register_extensions) ignored later calls), and `configure(..., app=app)` checks the decorator order at startup.
 
@@ -78,7 +78,7 @@ Where Chameleon's output is clearly broken, chameleon-rs writes what the templat
 | Template | Chameleon | chameleon-rs |
 |----|----|----|
 | A valueless attribute given a value: `<input disabled tal:attributes="disabled True">` or `<img alt i18n:attributes="alt">` ([\#429](https://github.com/malthe/chameleon/issues/429)) | `<input disableddisabled>`, `<img altAlt>` | `<input disabled="disabled">`, `<img alt="Alt">` |
-| A computed or translated value in an unquoted attribute: `<a href=${x}>` or `<a href=old tal:attributes="href x">` | Written unquoted, so `x onmouseover=alert(1)` adds an attribute. With any of `& < > " '` in it, `a&b` is written `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. | Always in double quotes, even when the value is harmless: `<a href="a&amp;b">`. Text right after the tag's last expression is inside them: `<a href=${x}/about>` gives `href="a/about"`. Inside a `<script>` or `<style>` the value stays unquoted, as quotes would end the script's string, and `& < > " '` in it are escaped. |
+| A computed or translated value in an unquoted attribute: `<a href=${x}>` or `<a href=old tal:attributes="href x">` | Written unquoted, so `x onmouseover=alert(1)` adds an attribute. With any of `& < > " '` in it, `a&b` is written `&#0;a&#0;&&#0;a&#0;m&#0;p&#0;;&#0;b&#0;`. | Always in double quotes, even when the value is harmless: `<a href="a&amp;b">`. Text right after the tag's last expression is inside them: `<a href=${x}/about>` gives `href="a/about"`. Inside a `<script>` or `<style>` the value stays unquoted, as quotes would end the script's string, and `& < > " '` in it are escaped. In an `<svg>` or `<math>`, where a browser reads the tags in a `<style>` as tags, so are spaces and everything else that could end the value ([more](security.md#where-escaping-isnt-enough)). |
 | A loop inside a loop of the same name, as in a recursive macro ([\#177](https://github.com/malthe/chameleon/issues/177)) | After the inner loop ends, `repeat.item` is still the inner loop's, so the outer loop's next items get its `index` and `length` (often `-1` and `0`). | `repeat.item` is the outer loop's again. |
 | A local variable with the same name as a global, then a macro call inside it ([\#445](https://github.com/malthe/chameleon/issues/445)) | The macro call resets the local to the global's value. So it does for a loop variable, or a name a `<?python ?>` block assigned. | The local keeps its value, unless the macro sets the global. |
 | An error inside a `metal:fill-slot` body ([\#447](https://github.com/malthe/chameleon/issues/447), [\#291](https://github.com/malthe/chameleon/issues/291), [\#259](https://github.com/malthe/chameleon/issues/259)) | The error message points at the page's `metal:use-macro`, often after the macro's last expression, which didn't fail. | The message leads with the fill's failing expression, then the `metal:use-macro`. |

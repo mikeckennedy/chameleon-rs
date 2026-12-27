@@ -159,7 +159,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <img src="../chameleon-rs-logo-light.png" alt="chameleon-rs" class="navbar-logo dark-content">
     </a>
     <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-23">v1.0.62</span></span>
+    <span class="navbar-title">chameleon-rs <span class="version-badge" title="Released 2026-12-24">v1.1.63</span></span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -278,7 +278,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L198-L312" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L198-L315" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-class">
 <div class="sourceCode" id="cb1"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="dt">litestar</span><span class="op">.</span><span class="fu">ChameleonEngine</span>(</span>
@@ -287,10 +287,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">*</span>,</span>
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="va">auto_reload</span><span class="op">=</span><span class="cn">None</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="va">restricted_namespace</span><span class="op">=</span><span class="cn">None</span>,</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="va">strict_names</span><span class="op">=</span><span class="cn">None</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div>
 </div>
 <div class="doc-text">
-<p><code>directory</code>: the template folder (or a list of folders, searched in order). <code>engine_instance</code>: a <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">chameleon_rs.PageTemplateLoader</a> to use instead (or <code>ChameleonEngine.from_loader(loader)</code>). Neither: the templates come from the process-wide configuration (<a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> / <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure</a> in this module), looked up at each render (<code>TemplateConfig(engine=ChameleonEngine())</code>). <code>auto_reload</code> / <code>restricted_namespace</code> (with <code>directory</code>): the loader’s options (<code>None</code>: Chameleon’s defaults, <code>CHAMELEON_RELOAD</code> for reloading); pass an instance to set them (<code>TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))</code>).</p>
+<p><code>directory</code>: the template folder (or a list of folders, searched in order). <code>engine_instance</code>: a <a href="../reference/PageTemplateLoader.html#chameleon_rs.PageTemplateLoader" class="gdls-link gdls-code">chameleon_rs.PageTemplateLoader</a> to use instead (or <code>ChameleonEngine.from_loader(loader)</code>). Neither: the templates come from the process-wide configuration (<a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">chameleon_rs.configure</a> / <a href="../reference/configure.html#chameleon_rs.configure" class="gdls-link gdls-code">configure</a> in this module), looked up at each render (<code>TemplateConfig(engine=ChameleonEngine())</code>). <code>auto_reload</code> / <code>restricted_namespace</code> (with <code>directory</code>): the loader’s options (<code>None</code>: Chameleon’s defaults, <code>CHAMELEON_RELOAD</code> for reloading); pass an instance to set them (<code>TemplateConfig(engine=ChameleonEngine('templates', auto_reload=True))</code>). <code>strict_names</code> (with <code>directory</code>): whether <code>load:</code> in the templates finds only files in it (<code>None</code>: <code>CHAMELEON_STRICT_NAMES</code>, else yes).</p>
 <p>Registers Litestar’s <code>url_for</code>, <code>csrf_token</code> and <code>url_for_static_asset</code>, as its Jinja and Mako engines do.</p>
 </div>
 <section id="attributes" class="level2 doc-attributes">
@@ -360,7 +361,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L242-L246" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L245-L249" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb2"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">from_loader</span>(<span class="va">loader</span>)</span></code></pre></div>
@@ -376,7 +377,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L260-L278" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L263-L281" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb3"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="fu">get_template</span>(<span class="va">template_name</span>)</span></code></pre></div>
@@ -395,7 +396,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L307-L312" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L310-L315" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb4"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">register_template_callable</span>(</span>
@@ -414,7 +415,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 <div class="doc-usage-source">
 <p>Usage</p>
-<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L280-L305" target="_blank" rel="noopener">Source</a></p>
+<p><a href="https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L283-L308" target="_blank" rel="noopener">Source</a></p>
 </div>
 <div class="doc-signature doc-function">
 <div class="sourceCode" id="cb5"><pre class="sourceCode pythonsignature"><code class="sourceCode pythonsignature"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">render_string</span>(</span>

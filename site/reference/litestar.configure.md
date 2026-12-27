@@ -4,7 +4,7 @@ Configures where templates live and how they load, for the whole process (the sa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L563-L596)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/litestar.py#L566-L599)
 
 ``` python
 litestar.configure(

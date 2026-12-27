@@ -4,7 +4,7 @@ Ends the current `@template` handler with a 404 page: `template_file` (`errors/4
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L540-L556)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/robyn.py#L543-L559)
 
 ``` python
 robyn.not_found(

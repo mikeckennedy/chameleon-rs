@@ -4,7 +4,7 @@ Text-based template class: only `${...}` interpolation, no markup, nothing escap
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L991-L999)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/template.py#L1086-L1094)
 
 ``` python
 PageTextTemplate(

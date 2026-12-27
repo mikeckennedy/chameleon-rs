@@ -4,7 +4,7 @@ Configures where templates live and how they load: for the whole process (the sa
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L193-L248)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/flask.py#L193-L250)
 
 ``` python
 flask.configure(

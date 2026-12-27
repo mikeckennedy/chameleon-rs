@@ -4,7 +4,7 @@ No template of that name, or a name reaching outside the template folder: raised
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L54-L61)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/web.py#L60-L67)
 
 ``` python
 web.TemplateNotFound()

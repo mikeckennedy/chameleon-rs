@@ -4,7 +4,7 @@ Renders a template to an `HTMLResponse` (every keyword but `content_type` and `s
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L563-L568)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/starlette.py#L566-L571)
 
 ``` python
 starlette.response(

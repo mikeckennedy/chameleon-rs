@@ -4,7 +4,7 @@ Adds [render_partial](../reference/render_partial.md#chameleon_rs.render_partial
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L154-L163)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L162-L171)
 
 ``` python
 partials.extend_model(model)

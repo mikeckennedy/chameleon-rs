@@ -4,7 +4,7 @@ Raised when partials are configured or used incorrectly: registering a folder th
 
 Usage
 
-[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L78-L81)
+[Source](https://github.com/mikeckennedy/chameleon-rs/blob/main/python/chameleon_rs/partials.py#L81-L84)
 
 ``` python
 partials.PartialsException()
