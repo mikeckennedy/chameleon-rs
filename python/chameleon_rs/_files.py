@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Any, Optional
 
 from chameleon_rs import _settings
+from chameleon_rs.loader import NAME_LENGTH
 
 
 def search_folders(caller: Any, settings: Optional[_settings.Settings]) -> list[tuple[str, str]]:
@@ -157,11 +158,6 @@ def path_key(path: str) -> str:
     """A path as comparisons see it: absolute, normalized, case-folded where the platform
     folds (Windows), and with a leading `//` as `/`, as `commonpath` gives it."""
     return os.path.commonpath([os.path.normcase(os.path.abspath(path))])
-
-
-# The longest template name, in characters, that is looked for or remembered: past the longest path
-# systems open. Names can come from requests, which may be megabytes long.
-NAME_LENGTH = 4096
 
 
 def too_long(name: str) -> bool:

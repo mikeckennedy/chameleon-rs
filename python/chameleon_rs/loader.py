@@ -55,6 +55,11 @@ def cache[F: Callable[..., Any]](func: F) -> F:
         template = self.registry.get(args)
         if template is None:
             if self.kwargs.get(INSIDE) is not None:
+                # The usual `load: x.pt` comes with its space, and the registry has names without.
+                if args and isinstance(args[0], str):
+                    template = self.registry.get((args[0].strip(), *args[1:]))
+                    if template is not None:
+                        return template
                 return load_inside(func, self, *args, **kwargs)
             # Threads loading the same spec at once may each create a template; `setdefault`
             # (atomic on a dict, free-threaded builds included) makes them all use the first.
@@ -126,6 +131,11 @@ class Registry(dict[tuple[Any, ...], Any]):
 INSIDE = '_rs_inside'
 
 
+# The longest template name, in characters, that is looked for or remembered: past the longest path
+# systems open. Names can come from requests, which may be megabytes long.
+NAME_LENGTH = 4096
+
+
 # How many templates one loader keeps when names may come from requests, and how many names: more
 # than a site has. A link in the folder that leads back up gives its files paths without end.
 FILES_LIMIT = 4096
@@ -137,10 +147,10 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
     A path may come from request data, so the registry keeps one entry per path, not per
     spelling (``./a//b.pt``), and one template per file where case doesn't matter. Both start
     over when they are full."""
-    from chameleon_rs._files import fold, too_long
-
+    # Every render comes here for a spelling that isn't the one kept, such as `load: ./x.pt`:
+    # nothing slow, an import included, before the lookup.
     spec = os.fspath(spec).strip()
-    if too_long(spec):
+    if len(spec) > NAME_LENGTH:
         raise not_found(spec)
     if loader.default_extension is not None and '.' not in spec:
         spec += loader.default_extension
@@ -148,6 +158,8 @@ def load_inside(func: Callable[..., Any], loader: Any, spec: str | os.PathLike[s
     template = loader.registry.get(key)
     if template is not None:
         return template
+    from chameleon_rs._files import fold
+
     path, as_written = find_inside(spec, loader.search_path, loader.kwargs[INSIDE])
     path = os.path.abspath(path)
     # By path, ignoring case and Unicode form.
