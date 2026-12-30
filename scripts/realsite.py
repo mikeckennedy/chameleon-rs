@@ -111,7 +111,7 @@ def reseed(url: str) -> None:
         return generator.randbytes(n)
 
     os.urandom = urandom  # ty: ignore[invalid-assignment] - monkeypatched for the run
-    random._urandom = urandom  # ty: ignore[unresolved-attribute] - SystemRandom, hence `secrets`
+    random._urandom = urandom  # ty: ignore[missing-attribute] - SystemRandom, hence `secrets`
 
 
 # ---------------------------------------------------------------------------------------------

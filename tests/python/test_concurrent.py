@@ -126,7 +126,7 @@ def test_concurrent_values_in_a_sync_render_are_values() -> None:
     try:
         assert PageTemplate('${v}').render(v=call).startswith('&lt;ConcurrentCall')
     finally:
-        call.awaitable.close()  # ty: ignore[unresolved-attribute] - a coroutine
+        call.awaitable.close()  # ty: ignore[missing-attribute] - a coroutine
 
 
 # The placeholder a process's first render would get from a predictable nonce: user text equal to it

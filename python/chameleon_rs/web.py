@@ -41,7 +41,7 @@ class ErrorPage(TemplateError):
     def __reduce__(self) -> tuple[Any, ...]:
         # An exception's own `__reduce__` calls the class with `args`, here only the message. This
         # makes the copy without `__init__`, so it suits subclasses with other parameters too.
-        return copyreg.__newobj__, (type(self), *self.args), self.__dict__  # ty: ignore[unresolved-attribute]
+        return copyreg.__newobj__, (type(self), *self.args), self.__dict__  # ty: ignore[missing-attribute]
 
 
 class NotFound(ErrorPage):

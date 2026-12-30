@@ -52,7 +52,7 @@ class Methods:
         return f'm{args}'
 
     def fails(self) -> str:
-        return self.missing  # ty: ignore[unresolved-attribute] - raises AttributeError on purpose
+        return self.missing  # ty: ignore[missing-attribute] - raises AttributeError on purpose
 
     @property
     def prop(self) -> Any:
@@ -356,7 +356,7 @@ def non_strict(engine: Any, source: str) -> Any:
         return engine.PageTemplate(source, strict=False)()
     except Exception as e:  # noqa: BLE001 - comparing exceptions across engines
         # A TemplateError of either engine.
-        return (type(e).__name__, e.offset, str(e.token), tuple(e.location), e.args[0])  # ty: ignore[unresolved-attribute]
+        return (type(e).__name__, e.offset, str(e.token), tuple(e.location), e.args[0])  # ty: ignore[missing-attribute]
 
 
 @pytest.mark.parametrize('source', NON_STRICT)

@@ -70,7 +70,7 @@ class Token(str):
         return Token(s, self.pos, self.source, self.filename)
 
     # `list[Token]`, as in Chameleon; not a `list[str]` (lists are invariant).
-    def split(  # ty: ignore[invalid-method-override]
+    def split(  # ty: ignore[incompatible-method-override]
         self, sep: Optional[str] = None, maxsplit: SupportsIndex = -1
     ) -> list[Token]:
         l_ = str.split(self, sep, maxsplit)

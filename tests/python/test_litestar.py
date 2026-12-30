@@ -323,7 +323,7 @@ def test_async_handlers_do_not_block_the_loop(folder: Path) -> None:
 
     async def run() -> tuple[list[str], float]:
         # httpx's transport: Litestar's AsyncTestClient sends one request at a time.
-        transport = httpx.ASGITransport(app=Litestar([index]))
+        transport = httpx.ASGITransport(app=Litestar([index]))  # ty: ignore[invalid-argument-type] - an ASGI app
         async with httpx.AsyncClient(transport=transport, base_url='http://test') as client:
             start = time.perf_counter()
             responses = await asyncio.gather(*(client.get(f'/{n}') for n in range(5)))
@@ -346,7 +346,7 @@ def test_signature_for_litestar(folder: Path) -> None:
     assert signature.parameters['request'].annotation is Request
     assert signature.return_annotation is Response
     assert decorated.__annotations__ == {'n': 'int', 'b': 'str', 'request': Request, 'return': Response}
-    assert decorated.__wrapped__ is view  # ty: ignore[unresolved-attribute]
+    assert decorated.__wrapped__ is view  # ty: ignore[missing-attribute]
     # The handler's own `request` is kept, not added again; **kwargs stay last.
 
     def with_request(request: Request, **extra: Any) -> dict[str, Any]:

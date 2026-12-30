@@ -507,7 +507,7 @@ def test_a_folder_added_to_the_search_path(folder: Path) -> None:
     more = folder.parent / 'more'
     site(more, {'q.pt': '<b metal:use-macro="load: r.pt"/>', 'r.pt': '<i>r</i>'})
     templates = chameleon_rs.starlette.Templates([str(folder)])
-    templates.loader.search_path.append(str(more))  # ty: ignore[unresolved-attribute]
+    templates.loader.search_path.append(str(more))  # ty: ignore[missing-attribute]
     assert templates.get_template('q.pt')() == '<i>r</i>'
 
 
@@ -529,7 +529,7 @@ def test_spellings_in_load_do_not_grow_the_cache(folder: Path) -> None:
     settings = chameleon_rs.configure(template_folder=str(folder))
     assert settings is not None
     page = settings.loader['a.pt']
-    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    loader = page._loader.func.__self__  # ty: ignore[missing-attribute]
     names = [f'{piece * i}ok.pt' for i in range(50) for piece in ('./', 'sub/../', '../templates/')]
     if (folder / 'OK.pt').exists():
         # A filesystem that ignores case.
@@ -565,7 +565,7 @@ def test_a_loaded_template_is_found_again_at_once(folder: Path, spelling: str, m
     monkeypatch.setattr(chameleon_rs.loader, 'find_inside', not_again)
     assert page(x=2) == '<i>2</i>'
     assert len(slow) == (0 if spelling.strip() == 'n.pt' else 1)
-    assert list(page._loader.func.__self__.registry) == [('n.pt',)]  # ty: ignore[unresolved-attribute]
+    assert list(page._loader.func.__self__.registry) == [('n.pt',)]  # ty: ignore[missing-attribute]
 
 
 def test_a_very_long_name_is_refused_at_once(folder: Path) -> None:
@@ -602,7 +602,7 @@ def test_dot_dots_past_the_root_do_not_grow_the_cache(folder: Path) -> None:
     settings = chameleon_rs.configure(template_folder=str(folder))
     assert settings is not None
     page = settings.loader['a/l.pt']
-    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    loader = page._loader.func.__self__  # ty: ignore[missing-attribute]
     drive, rest = os.path.splitdrive(str(folder / 'ok.pt'))
     for i in range(600):
         assert page(n='../' * (len(folder.parts) + i) + rest[1:]) == '<i>ok</i>', drive
@@ -623,7 +623,7 @@ def test_paths_through_links_do_not_grow_the_cache(folder: Path) -> None:
     settings = chameleon_rs.configure(template_folder=str(folder))
     assert settings is not None
     page = settings.loader['a.pt']
-    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    loader = page._loader.func.__self__  # ty: ignore[missing-attribute]
     for i in range(1000):
         path = '/'.join('r1' if i >> bit & 1 else 'r2' for bit in range(10))
         assert page(n=f'{folder.parent}/{path}/{folder.name}/sub/ok.pt') == '<i>in</i>'
@@ -685,7 +685,7 @@ def test_a_loader_starts_over_when_it_is_full(folder: Path, monkeypatch: pytest.
     settings = chameleon_rs.configure(template_folder=str(folder))
     assert settings is not None
     page = settings.loader['a.pt']
-    loader = page._loader.func.__self__  # ty: ignore[unresolved-attribute]
+    loader = page._loader.func.__self__  # ty: ignore[missing-attribute]
     for i in [*range(20), *range(20)]:
         assert page(n=f'{i}.pt') == f'<i>{i}</i>'
         assert len(loader.registry) <= 5
