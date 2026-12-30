@@ -1267,7 +1267,7 @@ changes while it isn't configured.
 
 - **Where the code lives.** `chameleon-core/src/markdown.rs`, behind the `markdown` cargo
   feature (on in `chameleon-py`, so in the wheel): `Settings` (the options) and `Profile`
-  (settings plus the comrak `Options` built from them, once). comrak 1.4, default features
+  (settings plus the comrak `Options` built from them, once). comrak 1.5, default features
   off (no syntect, no clap). `chameleon-py/src/markdown.rs`: the frozen pyclass
   `MarkdownProfile` (name, id, `Profile`), the conversion a render runs, and the cache.
 - **Compiled in, not looked up.** `configure(markdown=...)` validates the settings and builds
@@ -2128,7 +2128,7 @@ exactly. See the Phase 9 amendments.)*
 
 ## D12. Toolchain and conventions
 
-- Rust 1.100.1 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
+- Rust 1.101.0 pinned in `rust-toolchain.toml`; MSRV 1.90 (`rust-version`, above PyO3's 1.85)
   checked by `make msrv`. Edition 2024. `.cargo/config.toml` pins `PYO3_PYTHON` to `venv/bin/python` so
   cargo, clippy, rust-analyzer and maturin link the same libpython.
 - PyO3 0.30 without the deprecated `extension-module` feature (maturin 1.15 sets
