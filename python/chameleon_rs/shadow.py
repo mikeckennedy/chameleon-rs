@@ -127,7 +127,7 @@ class Installation:
         }
         # Stock Chameleon's classes are patched in place (and restored by `remove`).
         for cls in self.originals:
-            cls.render = self.wrap(cls)  # ty: ignore[unresolved-attribute]
+            cls.render = self.wrap(cls)  # ty: ignore[missing-attribute]
         base = sys.modules['chameleon.template'].BaseTemplate
         self.cook = base.__dict__['cook']
         bodies, twins, cook = self.bodies, self.twins, self.cook
@@ -138,13 +138,13 @@ class Installation:
             if not isinstance(template, stock.PageTemplateFile):
                 twins.pop(template, None)  # `write()`: the twin has the old source
 
-        remember_body.__wrapped__ = cook  # ty: ignore[unresolved-attribute]
+        remember_body.__wrapped__ = cook  # ty: ignore[missing-attribute]
         base.cook = remember_body
         self.base = base
 
     def remove(self) -> None:
         for cls, render in self.originals.items():
-            cls.render = render  # ty: ignore[unresolved-attribute]
+            cls.render = render  # ty: ignore[missing-attribute]
         self.base.cook = self.cook
 
     def twin(self, template: Any) -> Any:
@@ -197,7 +197,7 @@ class Installation:
                 return original(self, *args, **kw)
             return shadow.both(self, twin, original, args, kw)
 
-        render.__wrapped__ = original  # ty: ignore[unresolved-attribute]
+        render.__wrapped__ = original  # ty: ignore[missing-attribute]
         return render
 
     def both(

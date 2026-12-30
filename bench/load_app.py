@@ -16,7 +16,7 @@ from bench_render import make_videos
 
 STOCK = os.environ.get('ENGINE') == 'chameleon'
 if STOCK:
-    import chameleon_flask as chameleon  # ty: ignore[unresolved-import]
+    import chameleon_flask as chameleon  # ty: ignore[import-not-found]
     import chameleon_partials
     from chameleon_partials import render_partial
 

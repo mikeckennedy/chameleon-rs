@@ -203,7 +203,7 @@ class PythonExpr(TalesExpr):
     transform = ItemLookupOnAttributeErrorVisitor(transform_attribute)
 
     def parse(self, string):
-        return parse(string, 'eval').body  # ty: ignore[unresolved-attribute]
+        return parse(string, 'eval').body  # ty: ignore[missing-attribute]
 
     def translate(self, expression, target):
         # Strip spaces

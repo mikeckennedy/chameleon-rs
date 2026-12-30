@@ -103,7 +103,7 @@ def import_package_resource(name: str) -> Generator[Traversable, None, None]:
     # Closes the zip file that is the `root` of a `zipfile.Path`. `root` is not part of the
     # `Traversable` protocol: a namespace package's `MultiplexedPath` has none, so this raises
     # `AttributeError` for one, as in Chameleon.
-    root = path.root  # ty: ignore[unresolved-attribute]
+    root = path.root  # ty: ignore[missing-attribute]
     if hasattr(root, 'close'):
         root.close()
 
@@ -302,7 +302,7 @@ class TemplateLoader:
                             # `exists` (a `pathlib.Path` or `zipfile.Path` method) is not part
                             # of the `Traversable` protocol (a `MultiplexedPath` lacks it: as in
                             # Chameleon, see `import_package_resource`).
-                            if files.joinpath(path).joinpath(spec).exists():  # ty: ignore[unresolved-attribute]
+                            if files.joinpath(path).joinpath(spec).exists():  # ty: ignore[missing-attribute]
                                 spec = posixpath.join(path, spec)
                                 break
                     else:

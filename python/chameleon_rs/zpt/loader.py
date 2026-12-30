@@ -43,7 +43,7 @@ class TemplateLoader(BaseLoader):
         super().__init__(search_path, default_extension, **kwargs)
 
     # Chameleon names the argument `filename` here and `spec` in the base class.
-    def load(  # ty: ignore[invalid-method-override]
+    def load(  # ty: ignore[lost-keyword-for-regular-parameter]
         self, filename: str | os.PathLike[str], format: Optional[str] = None
     ) -> PageTemplateFile:
         """Load and return a template file.

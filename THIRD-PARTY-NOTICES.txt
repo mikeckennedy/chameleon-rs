@@ -4,7 +4,7 @@ projects is in COPYRIGHT.txt.
 
 ================================================================================
 BSD 2-Clause "Simplified" License
-Used by: comrak 1.4.0
+Used by: comrak 1.5.0
 ================================================================================
 
 Copyright (c) <year> <owner> 
@@ -471,7 +471,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: finl_unicode 1.5.1, once_cell 1.21.4, portable-atomic 1.15.0, proc-macro2 1.0.107, quote 1.0.47, syn 3.0.10, thiserror-impl 2.0.21, thiserror 2.0.21, unicode-ident 1.0.27
+Used by: finl_unicode 1.5.1, once_cell 1.21.4, portable-atomic 1.15.0, proc-macro2 1.0.113, quote 1.0.47, syn 3.0.13, thiserror-impl 2.0.27, thiserror 2.0.27, unicode-ident 1.0.27
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -501,7 +501,7 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 MIT License
-Used by: siphasher 1.0.5
+Used by: siphasher 1.0.6
 ================================================================================
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

@@ -583,8 +583,8 @@ class BaseTemplateFile(BaseTemplate):
 
                 # Assume this is a zip-like path object (a `zipfile.Path`: `at` and `root` are
                 # not part of the `Traversable` protocol):
-                filename = joined.at  # ty: ignore[unresolved-attribute]
-                timetuple = path.root.getinfo(filename).date_time  # ty: ignore[unresolved-attribute]
+                filename = joined.at  # ty: ignore[missing-attribute]
+                timetuple = path.root.getinfo(filename).date_time  # ty: ignore[missing-attribute]
                 return datetime.datetime(*timetuple).timestamp()
         try:
             return os.path.getmtime(filename)
@@ -779,7 +779,7 @@ class PageTemplate(BaseTemplate):
         return self.macros[name]
 
     @property
-    def engine(self) -> Callable[[], ExpressionEngine]:  # ty: ignore[invalid-property-type-override]
+    def engine(self) -> Callable[[], ExpressionEngine]:  # ty: ignore[incompatible-property-override]
         """Chameleon's expression engine factory for this template's expression types.
 
         Used by code that evaluates expressions dynamically, such as
@@ -796,7 +796,7 @@ class PageTemplate(BaseTemplate):
 
     # Read-only here, a writable class attribute in BaseTemplate: as in Chameleon.
     @property
-    def builtins(self) -> dict[str, Any]:  # ty: ignore[invalid-property-type-override]
+    def builtins(self) -> dict[str, Any]:  # ty: ignore[incompatible-property-override]
         """The template builtins: names every expression can use (overridden by render keywords)."""
         return self._builtins()
 
@@ -902,7 +902,7 @@ class PageTemplate(BaseTemplate):
                 # For a value that is not bytes this is `simple_translate` itself: the native
                 # conversion takes its fast path (chameleon_partials and the integrations
                 # render with `encoding='utf-8'`).
-                translate.__chameleon_rs_simple__ = True  # ty: ignore[unresolved-attribute] - a function attribute
+                translate.__chameleon_rs_simple__ = True  # ty: ignore[missing-attribute] - a function attribute
 
             def decode(inst: bytes, encoding: str = encoding) -> str:
                 return bytes.decode(inst, encoding, 'ignore')
@@ -1103,12 +1103,12 @@ class PageTextTemplateFile(PageTemplateFile):
     mode = 'text'
 
     # `bytes` where the base class returns `str`, as Chameleon's PageTextTemplateFile does.
-    def render(self, encoding: Optional[str] = None, **kw: Any) -> bytes:  # ty: ignore[invalid-method-override]
+    def render(self, encoding: Optional[str] = None, **kw: Any) -> bytes:  # ty: ignore[incompatible-method-override]
         result = super().render(encoding, **kw)
         return result.encode(self.encoding or 'utf-8')
 
     # `bytes`, as `render`.
-    async def render_async(  # ty: ignore[invalid-method-override]
+    async def render_async(  # ty: ignore[incompatible-method-override]
         self, encoding: Optional[str] = None, *, offload: bool = False, **kw: Any
     ) -> bytes:
         if type(self).render is not PageTextTemplateFile.render:

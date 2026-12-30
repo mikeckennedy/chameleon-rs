@@ -296,7 +296,7 @@ def test_render_function_set_on_the_instance() -> None:
         calls.append(kw)
         stream.append(f'rendered {econtext["a"]}')
 
-    template._render = _render  # ty: ignore[invalid-assignment] - Chameleon's render protocol
+    template._render = _render  # Chameleon's render protocol
     assert template(a=1) == 'rendered 1'
     assert calls == [{'target_language': None}]
 
@@ -525,7 +525,7 @@ def test_cook_check_and_auto_reload_are_thread_safe(tmp_path: Path) -> None:
         time.sleep(0.001)  # widen the window in which another thread could see a half-cooked template
         original(body)
 
-    template.cook = counting_cook  # ty: ignore[invalid-assignment]
+    template.cook = counting_cook
     stop = threading.Event()
     errors: list[BaseException] = []
     outputs: set[str] = set()
@@ -570,7 +570,7 @@ def test_many_threads_compile_a_file_template_once(tmp_path: Path) -> None:
         time.sleep(0.01)
         original(body)
 
-    template.cook = counting_cook  # ty: ignore[invalid-assignment]
+    template.cook = counting_cook
     barrier = threading.Barrier(16)
     results: list[str] = []
 

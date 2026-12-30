@@ -313,7 +313,7 @@ class ExceptionFormatter:
             # This is a nested error that has already been wrapped. We must unwrap it before
             # trying to format it to prevent recursion
             # (`_original__str__` is set by `create_formatted_exception`.)
-            exc = create_formatted_exception(exc, type(exc), exc._original__str__)  # ty: ignore[unresolved-attribute]
+            exc = create_formatted_exception(exc, type(exc), exc._original__str__)  # ty: ignore[missing-attribute]
         formatted = traceback.format_exception_only(type(exc), exc)[-1]
         formatted_class = f'{type(exc).__name__}:'
 

@@ -442,9 +442,7 @@ def test_text_template_and_text_file(tmp_path: Path) -> None:
 def test_render_protocol_instance_renders_synchronously() -> None:
     template = chameleon_rs.template.BaseTemplate()
     template._cooked = True
-    template._render = lambda stream, econtext, rcontext, **kw: stream.append(  # ty: ignore[invalid-assignment]
-        str(econtext['x'])
-    )
+    template._render = lambda stream, econtext, rcontext, **kw: stream.append(str(econtext['x']))
     assert run(template.render_async(x=5)) == '5'
 
 

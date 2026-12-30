@@ -412,7 +412,7 @@ def test_included_macro_does_not_share_a_scope_its_caller_holds() -> None:
     results = []
     for engine in (chameleon, chameleon_rs):
         template = engine.PageTemplate(source)
-        scope = engine.utils.Scope(x='old', __translate=None, __decode=None, __on_error_handler=None)  # ty: ignore[unresolved-attribute]
+        scope = engine.utils.Scope(x='old', __translate=None, __decode=None, __on_error_handler=None)  # ty: ignore[missing-union-attribute]
         scope['ctx'] = scope
         scope['macros'] = template.macros
         stream: list[str] = []

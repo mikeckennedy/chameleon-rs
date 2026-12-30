@@ -326,7 +326,7 @@ def bare_template(view: Callable[..., Any], folder: str) -> str:
     module_name = view.__module__
     if '.' in module_name:
         module_name = module_name.split('.')[-1]
-    view_name = view.__name__  # ty: ignore[unresolved-attribute] - views are functions
+    view_name = view.__name__  # ty: ignore[missing-attribute] - views are functions
     name = f'{module_name}/{view_name}.html'
     if not os.path.exists(os.path.join(folder, name)):
         name = f'{module_name}/{view_name}.pt'
@@ -445,7 +445,7 @@ def find_in_package(folder: str, filename: str) -> Any:
     try:
         with import_package_resource(package) as files:
             resource = files.joinpath(path).joinpath(filename)
-            if not resource.exists():  # ty: ignore[unresolved-attribute]
+            if not resource.exists():  # ty: ignore[missing-attribute]
                 return MISSING
             if not resource.is_file():
                 return None

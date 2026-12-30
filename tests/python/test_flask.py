@@ -642,7 +642,7 @@ def test_quart_correct_order(folder: Path) -> None:
         return {'a': 'q'}
 
     async def run() -> tuple[int, str]:
-        async with app.test_app() as test_app:
+        async with app.test_app() as test_app:  # ty: ignore[invalid-context-manager] - Quart's protocol stub
             resp = await test_app.test_client().get('/')
             return resp.status_code, await resp.get_data(as_text=True)
 

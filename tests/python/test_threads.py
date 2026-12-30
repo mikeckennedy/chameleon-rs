@@ -43,7 +43,7 @@ def test_free_threaded_builds_keep_the_gil_disabled() -> None:
     # the GIL on a free-threaded interpreter (with a RuntimeWarning).
     if not sysconfig.get_config_var('Py_GIL_DISABLED'):
         pytest.skip('not a free-threaded interpreter')
-    assert not sys._is_gil_enabled()  # ty: ignore[unresolved-attribute] - Python 3.13+
+    assert not sys._is_gil_enabled()  # ty: ignore[missing-attribute] - Python 3.13+
 
 
 ERROR_PAGE = (
@@ -377,7 +377,7 @@ def test_a_translator_set_during_a_render_isnt_kept_for_another(encoding: Option
     class Page(chameleon_rs.PageTemplate):
         interrupted = False
 
-        def _render_defaults(self, *args: Any) -> dict[str, Any]:  # ty: ignore[invalid-method-override]
+        def _render_defaults(self, *args: Any) -> dict[str, Any]:  # ty: ignore[incompatible-method-override]
             if not self.interrupted:
                 self.interrupted = True
                 self.translate = two  # another thread, after the settings were read
